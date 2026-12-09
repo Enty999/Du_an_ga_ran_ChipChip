@@ -699,6 +699,62 @@ const swaggerSpec = {
         responses: { 200: { description: "Số liệu kinh doanh thời gian thực" } },
       },
     },
+    "/api/v1/admin/ai/cau-hinh": {
+      get: {
+        tags: ["9. Trợ lý AI & AI Studio"],
+        summary: "Lấy cấu hình Model AI đang áp dụng (Model chính, dự phòng, tạo ảnh)",
+        responses: { 200: { description: "Thông tin cấu hình Model AI hiện tại" } },
+      },
+      put: {
+        tags: ["9. Trợ lý AI & AI Studio"],
+        summary: "Lưu và áp dụng nóng cấu hình Model AI mới lên MongoDB (không cần restart server)",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["proxyModel"],
+                properties: {
+                  proxyModel: { type: "string", example: "ag/gemini-3-flash" },
+                  proxyBackupModel: { type: "string", example: "ag/gemini-4-hydrogen-low" },
+                  imageModel: { type: "string", example: "ag/gemini-3.1-flash-image" },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: "Đã lưu và kích hoạt cấu hình AI mới tức thì" } },
+      },
+    },
+    "/api/v1/admin/ai/models": {
+      get: {
+        tags: ["9. Trợ lý AI & AI Studio"],
+        summary: "Lấy danh sách toàn bộ Model AI khả dụng trực tiếp từ máy chủ 9Router",
+        responses: { 200: { description: "Danh sách model khả dụng" } },
+      },
+    },
+    "/api/v1/admin/ai/kiem-tra-model": {
+      post: {
+        tags: ["9. Trợ lý AI & AI Studio"],
+        summary: "Kiểm tra kết nối sống và đo tốc độ phản hồi (ms) của một Model AI bất kỳ",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["model"],
+                properties: {
+                  model: { type: "string", example: "ag/gemini-4-hydrogen-low" },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: "Kết quả kiểm tra hoạt động và thời gian phản hồi" } },
+      },
+    },
   },
 };
 

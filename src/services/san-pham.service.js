@@ -1,5 +1,6 @@
 // Service Sản Phẩm: Xử lý toàn bộ nghiệp vụ món ăn / gà rán ChipChip
 const SanPham = require("../models/san-pham.model");
+const DonHang = require("../models/don-hang.model");
 const { taoSlug } = require("../utils/dinh-dang.util");
 const { phatThongBaoAdmin } = require("../config/socket.config");
 
@@ -240,6 +241,21 @@ class SanPhamService {
     const tonKhoMoi = soLuongTon !== undefined && soLuongTon !== "" ? Math.max(0, Number(soLuongTon)) : undefined;
     let trangThaiMoi = trangThai;
 
+    // Kiểm tra chéo giá khuyến mãi vs giá gốc hiện có trong DB (tránh lọt khi cập nhật từng phần)
+    const spHienTai = await SanPham.findById(id).select("giaGoc giaKhuyenMai");
+    if (!spHienTai) {
+      return null;
+    }
+    const giaGocKiemTra =
+      giaGoc !== undefined && giaGoc !== "" ? Number(giaGoc) : Number(spHienTai.giaGoc || 0);
+    const giaKmKiemTra =
+      giaKhuyenMai !== undefined
+        ? Number(giaKhuyenMai) || 0
+        : Number(spHienTai.giaKhuyenMai || 0);
+    if (giaKmKiemTra > 0 && giaKmKiemTra >= giaGocKiemTra) {
+      throw new Error("Giá khuyến mãi phải nhỏ hơn giá gốc (nhập 0 nếu không giảm giá)!");
+    }
+
     // Đồng bộ thông minh giữa tồn kho và trạng thái bán
     if (tonKhoMoi !== undefined) {
       if (tonKhoMoi === 0 && trangThaiMoi === "dang-ban") {
@@ -310,16 +326,36 @@ class SanPhamService {
   }
 
   /**
-   * Xóa món ăn
+   * Xóa món ăn (Chặn xóa nếu món đang nằm trong đơn hàng chưa hoàn tất)
    */
   async xoa(id) {
+    const sp = await SanPham.findById(id);
+    if (!sp) {
+      throw new Error("Không tìm thấy món ăn cần xóa!");
+    }
+    const donDangXuLy = await DonHang.countDocuments({
+      "danhSachMon.maSanPham": id,
+      trangThaiDonHang: { $in: ["cho-xac-nhan", "da-xac-nhan", "dang-che-bien", "dang-giao"] },
+    });
+    if (donDangXuLy > 0) {
+      throw new Error(
+        `Món "${sp.tenSanPham}" đang nằm trong ${donDangXuLy} đơn hàng đang xử lý — vui lòng gạt Ngừng bán thay vì xóa!`
+      );
+    }
     return await SanPham.findByIdAndDelete(id);
   }
 
   /**
-   * Đổi trạng thái nhanh (dang-ban, het-hang, ngung-ban)
+   * Đổi trạng thái nhanh (Chặn bật bán nếu tồn kho = 0)
    */
   async doiTrangThai(id, trangThaiMoi) {
+    const sp = await SanPham.findById(id);
+    if (!sp) {
+      throw new Error("Không tìm thấy món ăn!");
+    }
+    if (trangThaiMoi === "dang-ban" && (sp.soLuongTon || 0) <= 0) {
+      throw new Error("Món ăn đang hết tồn kho (0 phần) — vui lòng nhập thêm kho trước khi mở bán!");
+    }
     return await SanPham.findByIdAndUpdate(
       id,
       { trangThai: trangThaiMoi },

@@ -54,7 +54,7 @@ class ThanhToanController {
         maSanPham: item.id || item.maSanPham,
         soLuong: Math.max(1, Number(item.soLuong) || 1),
         khauPhan: item.khauPhan || "",
-        capDoCay: item.capDoCay || "",
+        capDoCay: item.capDoCay || item.doCay || "",
       }));
 
       // Kiểm tra và tính tiền giảm giá thật từ Database (đồng bộ hạn sử dụng, lượt dùng & giá biến thể)
@@ -140,7 +140,7 @@ class ThanhToanController {
       });
     } catch (error) {
       console.error("[LỖI ĐẶT HÀNG]:", error);
-      return res.status(500).json({
+      return res.status(400).json({
         thanhCong: false,
         thongBao: error.message || "Đặt hàng thất bại, vui lòng thử lại!",
       });
@@ -193,11 +193,18 @@ class ThanhToanController {
   async xacNhanThanhToan(req, res) {
     try {
       const { maDonHang } = req.body;
+      const donCheck = await DonHang.findOne({ maDonHang });
+      if (!donCheck) {
+        return res.status(404).json({ thanhCong: false, thongBao: "Không tìm thấy đơn hàng" });
+      }
+      if (donCheck.trangThaiDonHang === "da-huy") {
+        return res.status(400).json({ thanhCong: false, thongBao: "Đơn hàng đã bị hủy, không thể xác nhận thanh toán" });
+      }
       const donHang = await DonHang.findOneAndUpdate(
         { maDonHang },
         {
           trangThaiThanhToan: "da-thanh-toan",
-          trangThaiDonHang: "da-xac-nhan",
+          ...(donCheck.trangThaiDonHang === "cho-xac-nhan" ? { trangThaiDonHang: "da-xac-nhan" } : {}),
         },
         { returnDocument: "after" }
       );
@@ -313,10 +320,16 @@ class ThanhToanController {
         return res.status(404).json({ hopLe: false, thongBao: "Mã giảm giá không tồn tại hoặc đã hết hạn!" });
       }
 
-      // Kiểm tra hạn sử dụng
+      // Kiểm tra hạn sử dụng & lượt sử dụng
       const homNay = new Date();
+      if (voucher.ngayBatDau && new Date(voucher.ngayBatDau) > homNay) {
+        return res.status(400).json({ hopLe: false, thongBao: "Mã giảm giá chưa đến ngày bắt đầu áp dụng!" });
+      }
       if (voucher.ngayKetThuc && new Date(voucher.ngayKetThuc) < homNay) {
         return res.status(400).json({ hopLe: false, thongBao: "Mã giảm giá này đã hết hạn sử dụng!" });
+      }
+      if (voucher.soLuong > 0 && (voucher.daSuDung || 0) >= voucher.soLuong) {
+        return res.status(400).json({ hopLe: false, thongBao: "Mã giảm giá đã hết lượt sử dụng!" });
       }
 
       // Kiểm tra đơn hàng tối thiểu

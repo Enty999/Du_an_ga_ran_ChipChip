@@ -73,12 +73,18 @@ function initSidebarToggle() {
  * ==========================================================================
  */
 window.adminApi = {
+  _taoLoi(res, data) {
+    const err = new Error(data.message || `Lỗi HTTP ${res.status}`);
+    err.status = res.status;
+    return err;
+  },
+
   async get(url) {
     const res = await fetch(url, {
       headers: { "Accept": "application/json" },
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.message || `Lỗi HTTP ${res.status}`);
+    if (!res.ok) throw this._taoLoi(res, data);
     return data;
   },
 
@@ -90,7 +96,7 @@ window.adminApi = {
       body: isFormData ? body : JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.message || `Lỗi HTTP ${res.status}`);
+    if (!res.ok) throw this._taoLoi(res, data);
     return data;
   },
 
@@ -102,7 +108,7 @@ window.adminApi = {
       body: isFormData ? body : JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.message || `Lỗi HTTP ${res.status}`);
+    if (!res.ok) throw this._taoLoi(res, data);
     return data;
   },
 
@@ -114,7 +120,7 @@ window.adminApi = {
       body: isFormData ? body : JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.message || `Lỗi HTTP ${res.status}`);
+    if (!res.ok) throw this._taoLoi(res, data);
     return data;
   },
 
@@ -124,7 +130,7 @@ window.adminApi = {
       headers: { "Accept": "application/json" },
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.message || `Lỗi HTTP ${res.status}`);
+    if (!res.ok) throw this._taoLoi(res, data);
     return data;
   },
 };
@@ -162,13 +168,16 @@ function initDeleteConfirm() {
       if (submitBtn) submitBtn.disabled = true;
 
       try {
-        // Gửi RESTful DELETE tới API endpoint
+        // Gửi RESTful DELETE tới API endpoint (Chỉ fallback POST khi 404/405, giữ nguyên lỗi nghiệp vụ 400)
         let res;
         try {
           res = await window.adminApi.delete(url);
         } catch (delErr) {
-          // Fallback nếu route cần POST
-          res = await window.adminApi.post(url, {});
+          if (delErr && (delErr.status === 404 || delErr.status === 405)) {
+            res = await window.adminApi.post(url, {});
+          } else {
+            throw delErr;
+          }
         }
 
         if (typeof Swal !== "undefined") {
@@ -607,11 +616,15 @@ window.toggleTrangThaiApi = async function (checkbox, url, activeText, inactiveT
 
   try {
     let res;
-    // Thử gọi chuẩn RESTful PATCH trước, fallback POST
+    // Thử gọi chuẩn RESTful PATCH trước (Chỉ fallback POST nếu 404/405, giữ nguyên lỗi 400)
     try {
       res = await window.adminApi.patch(url, { trangThai: newVal });
     } catch (e1) {
-      res = await window.adminApi.post(url, { trangThai: newVal, isAjax: true });
+      if (e1 && (e1.status === 404 || e1.status === 405)) {
+        res = await window.adminApi.post(url, { trangThai: newVal, isAjax: true });
+      } else {
+        throw e1;
+      }
     }
 
     // Cập nhật nhãn chữ
@@ -763,6 +776,15 @@ window.capNhatTrangThaiDonHangApi = async function (selectEl, donId) {
       }
     }
 
+    const tipWrap = selectEl.closest("[data-bb-tip]") || selectEl.parentElement;
+    if (tipWrap) {
+      if (newVal === "da-giao") {
+        tipWrap.setAttribute("data-bb-tip", "Đơn đã giao thành công — đã khóa không thể hủy hoặc đổi ngược");
+      } else if (newVal === "da-huy") {
+        tipWrap.setAttribute("data-bb-tip", "Đơn đã hủy và hoàn tồn kho — không thể đổi trạng thái");
+      }
+    }
+
     if (typeof window.pushAdminNotification === "function") {
       window.pushAdminNotification({
         titleHtml: `Đã cập nhật trạng thái đơn hàng sang <strong>${newVal}</strong>.`,
@@ -781,6 +803,11 @@ window.capNhatTrangThaiDonHangApi = async function (selectEl, donId) {
         timer: 2000,
         timerProgressBar: true,
       });
+    }
+
+    // Nếu chuyển sang trạng thái chốt cuối (Hoàn tất / Đã hủy), làm mới nhẹ để đồng bộ nút Xóa, huy hiệu Thanh toán & badge sidebar
+    if (newVal === "da-giao" || newVal === "da-huy") {
+      setTimeout(() => window.location.reload(), 1000);
     }
   } catch (err) {
     console.error("Lỗi cập nhật trạng thái đơn:", err);
@@ -1309,6 +1336,9 @@ window.goiYVoucherAi = async function (btnEl, formId = "modalThemKhuyenMai") {
       setVal("donHangToiThieu", v.donHangToiThieu);
       setVal("soLuong", v.soLuong);
       setVal("moTa", v.moTa);
+      if (typeof window.dongBoLoaiGiamGiaUI === "function") {
+        window.dongBoLoaiGiamGiaUI(formId === "modalSuaKhuyenMai" ? "edit" : "add");
+      }
 
       if (typeof Swal !== "undefined") {
         Swal.fire({

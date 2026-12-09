@@ -176,6 +176,7 @@ block content
                       data-diachi=u.diaChi || '',
                       data-ghichugiaohang=u.ghiChuGiaoHang || '',
                       data-anhdaidien=u.anhDaiDien || '',
+                      data-chinhminh=(locals.nguoiDung && String(u._id) === String(locals.nguoiDung._id) ? '1' : '0'),
                       onclick="moModalSuaNguoiDung(this)"
                     )
                       i.fa-solid.fa-pen-to-square
@@ -253,8 +254,16 @@ block content
               label.form-label-with-icon
                 span.label-icon-badge.badge-yellow
                   i.fa-solid.fa-key
-                | Mật khẩu ban đầu
-              input.form-control-custom(type="password", name="password", placeholder="Mặc định: 123456")
+                | Mật khẩu ban đầu 
+                span(style="color: #D32F2F; font-weight: 700;") *
+              input.form-control-custom(
+                type="password",
+                name="password",
+                autocomplete="new-password",
+                minlength="6",
+                placeholder="Nhập tối thiểu 6 ký tự (VD: ChipChip@123)",
+                required
+              )
 
             //- Số điện thoại
             .form-group-modal
@@ -300,7 +309,7 @@ block content
                   img#previewThemUserAnh(src="/images/trang-chu/thuc-don-01.jpg", alt="Avatar", onerror="this.src='/images/trang-chu/thuc-don-01.jpg'")
                 .bb-media-controls(style="justify-content: center !important;")
                   .bb-media-line
-                    input#inputThemUserAnh.bb-compact-input(type="text", name="anhDaiDien", placeholder="Đường dẫn ảnh đại diện hoặc tải ảnh từ máy...")
+                    input#inputThemUserAnh.bb-compact-input(type="text", name="anhDaiDien", autocomplete="off", placeholder="Dán link ảnh từ web (https://...) hoặc bấm Tải ảnh...")
                     label.bb-btn-upload-sm
                       i.fa-solid.fa-cloud-arrow-up
                       span Tải ảnh từ máy
@@ -380,7 +389,7 @@ block content
               input#edit_u_SDT.form-control-custom(type="tel", name="SDT")
 
             //- Phân quyền
-            .form-group-modal
+            .form-group-modal#edit_u_wrapVaiTro
               label.form-label-with-icon
                 span.label-icon-badge.badge-purple
                   i.fa-solid.fa-shield-halved
@@ -391,7 +400,7 @@ block content
                 option(value="admin") 🛡️ Quản trị viên (Toàn quyền hệ thống)
 
             //- Trạng thái
-            .form-group-modal
+            .form-group-modal#edit_u_wrapTrangThai
               label.form-label-with-icon
                 span.label-icon-badge.badge-teal
                   i.fa-solid.fa-toggle-on
@@ -482,8 +491,32 @@ block content
       document.getElementById("edit_u_hoTen").value = d.hoten || "";
       document.getElementById("edit_u_email").value = d.email || "";
       document.getElementById("edit_u_SDT").value = d.sdt || "";
-      document.getElementById("edit_u_vaiTro").value = d.vaitro || "khach-hang";
-      document.getElementById("edit_u_trangThai").value = d.trangthai || "hoat-dong";
+      const elVaiTro = document.getElementById("edit_u_vaiTro");
+      const elTrangThai = document.getElementById("edit_u_trangThai");
+      const wrapVaiTro = document.getElementById("edit_u_wrapVaiTro");
+      const wrapTrangThai = document.getElementById("edit_u_wrapTrangThai");
+      const laChinhMinh = d.chinhminh === "1";
+
+      if (elVaiTro) {
+        elVaiTro.value = d.vaitro || "khach-hang";
+        elVaiTro.disabled = laChinhMinh;
+        elVaiTro.style.opacity = laChinhMinh ? "0.65" : "1";
+        elVaiTro.style.cursor = laChinhMinh ? "not-allowed" : "";
+      }
+      if (elTrangThai) {
+        elTrangThai.value = d.trangthai || "hoat-dong";
+        elTrangThai.disabled = laChinhMinh;
+        elTrangThai.style.opacity = laChinhMinh ? "0.65" : "1";
+        elTrangThai.style.cursor = laChinhMinh ? "not-allowed" : "";
+      }
+      if (wrapVaiTro) {
+        if (laChinhMinh) wrapVaiTro.setAttribute("data-bb-tip", "Không thể tự hạ quyền tài khoản đang đăng nhập của chính bạn");
+        else wrapVaiTro.removeAttribute("data-bb-tip");
+      }
+      if (wrapTrangThai) {
+        if (laChinhMinh) wrapTrangThai.setAttribute("data-bb-tip", "Không thể tự khóa tài khoản đang đăng nhập của chính bạn");
+        else wrapTrangThai.removeAttribute("data-bb-tip");
+      }
       document.getElementById("edit_u_diaChi").value = d.diachi || "";
       document.getElementById("edit_u_ghiChuGiaoHang").value = d.ghichugiaohang || "";
       const elPassMoi = document.getElementById("edit_u_matKhauMoi");

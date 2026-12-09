@@ -33,9 +33,12 @@ const kiemTraDuLieuNguoiDung = (body, laCapNhat = false) => {
     }
   }
 
-  const matKhauKiemTra = laCapNhat ? matKhauMoi : password;
-  if (matKhauKiemTra !== undefined && matKhauKiemTra !== "" && String(matKhauKiemTra).trim().length < 6) {
-    errors.push("Mật khẩu phải có độ dài tối thiểu 6 ký tự!");
+  if (!laCapNhat) {
+    if (!password || String(password).trim().length < 6) {
+      errors.push("Vui lòng nhập mật khẩu tối thiểu 6 ký tự cho tài khoản mới!");
+    }
+  } else if (matKhauMoi !== undefined && matKhauMoi !== "" && String(matKhauMoi).trim().length < 6) {
+    errors.push("Mật khẩu mới phải có độ dài tối thiểu 6 ký tự!");
   }
 
   if (SDT !== undefined && SDT.trim() !== "" && !/^[0-9+() -]{9,15}$/.test(SDT.trim())) {

@@ -228,7 +228,7 @@ block content
                 span.label-icon-badge.badge-blue
                   i.fa-solid.fa-percent
                 | Loại giảm giá
-              select.form-control-custom(name="loaiGiamGia")
+              select#add_km_loaiGiamGia.form-control-custom(name="loaiGiamGia", onchange="window.dongBoLoaiGiamGiaUI('add')")
                 option(value="phan-tram") Theo phần trăm (%)
                 option(value="tien-mat") Theo số tiền cố định (VNĐ)
 
@@ -237,17 +237,17 @@ block content
               label.form-label-with-icon
                 span.label-icon-badge.badge-yellow
                   i.fa-solid.fa-tag
-                | Giá trị giảm 
-                span(style="color: #D32F2F; font-weight: 700;") *
-              input.form-control-custom(type="number", name="giaTriGiam", placeholder="Ví dụ: 20 hoặc 30000", min="1", required)
+                span#add_km_lblGiaTri Mức giảm (%) (1–100%)
+                span(style="color: #D32F2F; font-weight: 700; margin-left: 3px;") *
+              input#add_km_giaTriGiam.form-control-custom(type="number", name="giaTriGiam", placeholder="Ví dụ: 20", min="1", max="100", required)
 
             //- Giảm tối đa
-            .form-group-modal
+            .form-group-modal#add_km_wrapGiamToiDa
               label.form-label-with-icon
                 span.label-icon-badge.badge-green
                   i.fa-solid.fa-money-bill-wave
                 | Giảm tối đa (VNĐ)
-              input.form-control-custom(type="number", name="giamToiDa", placeholder="0 nếu không giới hạn", value="0")
+              input#add_km_giamToiDa.form-control-custom(type="number", name="giamToiDa", placeholder="0 nếu không giới hạn", value="0", min="0")
 
             //- Đơn hàng tối thiểu
             .form-group-modal
@@ -352,7 +352,7 @@ block content
                 span.label-icon-badge.badge-blue
                   i.fa-solid.fa-percent
                 | Loại giảm giá
-              select#edit_km_loaiGiamGia.form-control-custom(name="loaiGiamGia")
+              select#edit_km_loaiGiamGia.form-control-custom(name="loaiGiamGia", onchange="window.dongBoLoaiGiamGiaUI('edit')")
                 option(value="phan-tram") Theo phần trăm (%)
                 option(value="tien-mat") Theo số tiền cố định (VNĐ)
 
@@ -361,17 +361,17 @@ block content
               label.form-label-with-icon
                 span.label-icon-badge.badge-yellow
                   i.fa-solid.fa-tag
-                | Giá trị giảm 
-                span(style="color: #D32F2F; font-weight: 700;") *
+                span#edit_km_lblGiaTri Mức giảm (%) (1–100%)
+                span(style="color: #D32F2F; font-weight: 700; margin-left: 3px;") *
               input#edit_km_giaTriGiam.form-control-custom(type="number", name="giaTriGiam", min="1", required)
 
             //- Giảm tối đa
-            .form-group-modal
+            .form-group-modal#edit_km_wrapGiamToiDa
               label.form-label-with-icon
                 span.label-icon-badge.badge-green
                   i.fa-solid.fa-money-bill-wave
                 | Giảm tối đa (VNĐ)
-              input#edit_km_giamToiDa.form-control-custom(type="number", name="giamToiDa")
+              input#edit_km_giamToiDa.form-control-custom(type="number", name="giamToiDa", min="0")
 
             //- Đơn hàng tối thiểu
             .form-group-modal
@@ -465,8 +465,41 @@ block content
       document.getElementById("edit_km_ngayBatDau").value = d.batdau || "";
       document.getElementById("edit_km_ngayKetThuc").value = d.ketthuc || "";
       document.getElementById("edit_km_moTa").value = d.mota || "";
+      window.dongBoLoaiGiamGiaUI("edit");
 
       window.openAdminModal("modalSuaKhuyenMai");
     }
+
+    window.dongBoLoaiGiamGiaUI = function (prefix) {
+      const sel = document.getElementById(prefix + "_km_loaiGiamGia");
+      const lbl = document.getElementById(prefix + "_km_lblGiaTri");
+      const inpGiaTri = document.getElementById(prefix + "_km_giaTriGiam");
+      const inpToiDa = document.getElementById(prefix + "_km_giamToiDa");
+      const wrapToiDa = document.getElementById(prefix + "_km_wrapGiamToiDa");
+      if (!sel) return;
+
+      const laTienMat = sel.value === "tien-mat";
+      if (lbl) lbl.textContent = laTienMat ? "Số tiền giảm (VNĐ)" : "Mức giảm (%) (1–100%)";
+      if (inpGiaTri) {
+        if (laTienMat) {
+          inpGiaTri.removeAttribute("max");
+          inpGiaTri.placeholder = "Ví dụ: 30000";
+        } else {
+          inpGiaTri.setAttribute("max", "100");
+          inpGiaTri.placeholder = "Ví dụ: 20";
+        }
+      }
+      if (inpToiDa && wrapToiDa) {
+        inpToiDa.readOnly = laTienMat;
+        inpToiDa.style.opacity = laTienMat ? "0.55" : "1";
+        inpToiDa.style.cursor = laTienMat ? "not-allowed" : "";
+        if (laTienMat) {
+          inpToiDa.value = 0;
+          wrapToiDa.setAttribute("data-bb-tip", "Chỉ áp dụng mức trần giảm tối đa khi giảm theo phần trăm (%)");
+        } else {
+          wrapToiDa.removeAttribute("data-bb-tip");
+        }
+      }
+    };
 
 

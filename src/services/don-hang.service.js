@@ -151,13 +151,22 @@ class DonHangService {
       capNhat.trangThaiThanhToan = "da-thanh-toan";
     }
 
-    // 2. Hoàn lại tồn kho và giảm số lượng đã bán nếu đơn hàng bị chuyển sang "da-huy"
+    // 2. Hoàn lại tồn kho và giảm số lượng đã bán (không âm) nếu đơn hàng bị chuyển sang "da-huy"
     if (trangThaiDonHang && trangThaiCu !== "da-huy" && trangThaiDonHang === "da-huy") {
       for (const item of donHienTai.danhSachMon || []) {
         if (item.maSanPham) {
-          await SanPham.findByIdAndUpdate(item.maSanPham, {
-            $inc: { soLuongTon: item.soLuong, daBan: -item.soLuong },
-          });
+          const sp = await SanPham.findById(item.maSanPham);
+          if (sp) {
+            const tonMoi = (sp.soLuongTon || 0) + (item.soLuong || 0);
+            const daBanMoi = Math.max(0, (sp.daBan || 0) - (item.soLuong || 0));
+            await SanPham.findByIdAndUpdate(sp._id, {
+              $set: {
+                soLuongTon: tonMoi,
+                daBan: daBanMoi,
+                ...(sp.trangThai === "het-hang" && tonMoi > 0 ? { trangThai: "dang-ban" } : {}),
+              },
+            });
+          }
         }
       }
     }
@@ -331,9 +340,18 @@ class DonHangService {
     if (don.trangThaiDonHang !== "da-huy") {
       for (const item of don.danhSachMon || []) {
         if (item.maSanPham) {
-          await SanPham.findByIdAndUpdate(item.maSanPham, {
-            $inc: { soLuongTon: item.soLuong, daBan: -item.soLuong },
-          });
+          const sp = await SanPham.findById(item.maSanPham);
+          if (sp) {
+            const tonMoi = (sp.soLuongTon || 0) + (item.soLuong || 0);
+            const daBanMoi = Math.max(0, (sp.daBan || 0) - (item.soLuong || 0));
+            await SanPham.findByIdAndUpdate(sp._id, {
+              $set: {
+                soLuongTon: tonMoi,
+                daBan: daBanMoi,
+                ...(sp.trangThai === "het-hang" && tonMoi > 0 ? { trangThai: "dang-ban" } : {}),
+              },
+            });
+          }
         }
       }
     }

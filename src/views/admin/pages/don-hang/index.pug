@@ -268,22 +268,24 @@ block content
                 span.label-icon-badge.badge-green
                   i.fa-solid.fa-truck-fast
                 | Tiến trình đơn hàng
-              select#modal_dh_trangThaiDH.form-control-custom(name="trangThaiDonHang", onchange="kiemTraHienLyDoHuy(this.value)")
-                option(value="cho-xac-nhan") 🟠 Chờ xác nhận đơn
-                option(value="da-xac-nhan") 🔵 Đã nhận đơn &amp; chuyển bếp
-                option(value="dang-che-bien") 🟣 Bếp đang chiên gà
-                option(value="dang-giao") 🚚 Shipper đang giao tới khách
-                option(value="da-giao") 🟢 Hoàn tất đơn hàng thành công
-                option(value="da-huy") 🔴 Hủy đơn hàng (Tự động hoàn kho)
+              #modal_dh_wrapDH.w-100
+                select#modal_dh_trangThaiDH.form-control-custom(name="trangThaiDonHang", onchange="kiemTraHienLyDoHuy(this.value)")
+                  option(value="cho-xac-nhan") 🟠 Chờ xác nhận đơn
+                  option(value="da-xac-nhan") 🔵 Đã nhận đơn &amp; chuyển bếp
+                  option(value="dang-che-bien") 🟣 Bếp đang chiên gà
+                  option(value="dang-giao") 🚚 Shipper đang giao tới khách
+                  option(value="da-giao") 🟢 Hoàn tất đơn hàng thành công
+                  option(value="da-huy") 🔴 Hủy đơn hàng (Tự động hoàn kho)
 
             .col-12.col-md-6
               label.form-label-with-icon
                 span.label-icon-badge.badge-yellow
                   i.fa-solid.fa-credit-card
                 | Trạng thái thanh toán
-              select#modal_dh_trangThaiTT.form-control-custom(name="trangThaiThanhToan")
-                option(value="chua-thanh-toan") ⏳ Chưa thanh toán
-                option(value="da-thanh-toan") 💳 Đã thanh toán xong
+              #modal_dh_wrapTT.w-100
+                select#modal_dh_trangThaiTT.form-control-custom(name="trangThaiThanhToan")
+                  option(value="chua-thanh-toan") ⏳ Chưa thanh toán
+                  option(value="da-thanh-toan") 💳 Đã thanh toán xong
 
             .col-12#modal_dh_lyDoHuyBox(style="display: none;")
               label.form-label-with-icon
@@ -335,6 +337,43 @@ block content
       }
     });
 
+    function apDungKhoaModalDonHang(trangThaiDH) {
+      const selDH = document.getElementById("modal_dh_trangThaiDH");
+      const wrapDH = document.getElementById("modal_dh_wrapDH");
+      const selTT = document.getElementById("modal_dh_trangThaiTT");
+      const wrapTT = document.getElementById("modal_dh_wrapTT");
+      const lyDoInput = document.getElementById("modal_dh_lyDoHuy");
+
+      if (selDH && typeof window.khoaOptionTrangThaiDon === "function") {
+        window.khoaOptionTrangThaiDon(selDH, trangThaiDH);
+      }
+      if (wrapDH) {
+        if (trangThaiDH === "da-giao") {
+          wrapDH.setAttribute("data-bb-tip", "Đơn đã giao thành công — đã khóa không thể hủy hoặc đổi ngược");
+        } else if (trangThaiDH === "da-huy") {
+          wrapDH.setAttribute("data-bb-tip", "Đơn đã hủy và hoàn tồn kho — không thể đổi lại trạng thái");
+        } else {
+          wrapDH.removeAttribute("data-bb-tip");
+        }
+      }
+      if (selTT && wrapTT) {
+        const khoaTT = trangThaiDH === "da-giao" || trangThaiDH === "da-huy";
+        selTT.disabled = khoaTT;
+        selTT.style.opacity = khoaTT ? "0.75" : "1";
+        selTT.style.cursor = khoaTT ? "not-allowed" : "";
+        if (trangThaiDH === "da-giao") {
+          wrapTT.setAttribute("data-bb-tip", "Đơn đã hoàn tất & thu tiền — không thể đổi về chưa thanh toán");
+        } else if (trangThaiDH === "da-huy") {
+          wrapTT.setAttribute("data-bb-tip", "Đơn đã hủy — không thể cập nhật thanh toán");
+        } else {
+          wrapTT.removeAttribute("data-bb-tip");
+        }
+      }
+      if (lyDoInput) {
+        lyDoInput.readOnly = trangThaiDH === "da-huy";
+      }
+    }
+
     function kiemTraHienLyDoHuy(trangThai) {
       const box = document.getElementById("modal_dh_lyDoHuyBox");
       if (box) {
@@ -369,6 +408,7 @@ block content
       if (elTrangThaiTT) elTrangThaiTT.value = d.trangthaitt || "chua-thanh-toan";
 
       kiemTraHienLyDoHuy(d.trangthaidh);
+      apDungKhoaModalDonHang(d.trangthaidh || "cho-xac-nhan");
 
       const ghiChuBox = document.getElementById("modal_dh_ghiChuBox");
       const ghiChu = document.getElementById("modal_dh_ghiChu");
@@ -400,6 +440,7 @@ block content
           if (don.trangThaiDonHang && document.getElementById("modal_dh_trangThaiDH")) {
             document.getElementById("modal_dh_trangThaiDH").value = don.trangThaiDonHang;
             kiemTraHienLyDoHuy(don.trangThaiDonHang);
+            apDungKhoaModalDonHang(don.trangThaiDonHang);
           }
           if (don.trangThaiThanhToan && document.getElementById("modal_dh_trangThaiTT")) {
             document.getElementById("modal_dh_trangThaiTT").value = don.trangThaiThanhToan;

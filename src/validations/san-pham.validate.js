@@ -41,8 +41,13 @@ const kiemTraDuLieuSanPham = (body, laCapNhat = false) => {
   if (giaKhuyenMai !== undefined && giaKhuyenMai !== null && giaKhuyenMai !== "") {
     if (isNaN(giaKhuyenMai) || Number(giaKhuyenMai) < 0) {
       errors.push("Giá khuyến mãi phải là số không âm!");
-    } else if (giaGoc !== undefined && Number(giaGoc) > 0 && Number(giaKhuyenMai) > Number(giaGoc)) {
-      errors.push("Giá khuyến mãi không được lớn hơn giá gốc!");
+    } else if (
+      giaGoc !== undefined &&
+      Number(giaGoc) > 0 &&
+      Number(giaKhuyenMai) > 0 &&
+      Number(giaKhuyenMai) >= Number(giaGoc)
+    ) {
+      errors.push("Giá khuyến mãi phải nhỏ hơn giá gốc (nhập 0 nếu không giảm giá)!");
     }
   }
 

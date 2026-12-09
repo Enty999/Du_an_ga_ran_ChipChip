@@ -107,7 +107,7 @@ const sanPhamApi = {
       const sp = await sanPhamService.doiTrangThai(req.params.id, req.body.trangThai);
       return guiPhanHoiThanhCong(res, 200, "Đã cập nhật trạng thái món ăn!", sp);
     } catch (error) {
-      return guiPhanHoiLoi(res, 500, "Lỗi cập nhật trạng thái món ăn", error.message);
+      return guiPhanHoiLoi(res, 400, error.message || "Lỗi cập nhật trạng thái món ăn", error.message);
     }
   },
 
@@ -117,7 +117,7 @@ const sanPhamApi = {
       await sanPhamService.xoa(req.params.id);
       return guiPhanHoiThanhCong(res, 200, "Đã xóa món ăn thành công!");
     } catch (error) {
-      return guiPhanHoiLoi(res, 500, "Lỗi khi xóa món ăn", error.message);
+      return guiPhanHoiLoi(res, 400, error.message || "Lỗi khi xóa món ăn", error.message);
     }
   },
 };
@@ -178,7 +178,7 @@ const danhMucApi = {
       const dm = await danhMucService.doiTrangThai(req.params.id, req.body.trangThai);
       return guiPhanHoiThanhCong(res, 200, "Đã cập nhật trạng thái danh mục!", dm);
     } catch (error) {
-      return guiPhanHoiLoi(res, 500, "Lỗi cập nhật trạng thái danh mục", error.message);
+      return guiPhanHoiLoi(res, 400, error.message || "Lỗi cập nhật trạng thái danh mục", error.message);
     }
   },
 
@@ -249,7 +249,7 @@ const khuyenMaiApi = {
       const km = await khuyenMaiService.doiTrangThai(req.params.id, req.body.trangThai);
       return guiPhanHoiThanhCong(res, 200, "Đã cập nhật trạng thái voucher!", km);
     } catch (error) {
-      return guiPhanHoiLoi(res, 500, "Lỗi cập nhật trạng thái voucher", error.message);
+      return guiPhanHoiLoi(res, 400, error.message || "Lỗi cập nhật trạng thái voucher", error.message);
     }
   },
 
@@ -259,7 +259,7 @@ const khuyenMaiApi = {
       await khuyenMaiService.xoa(req.params.id);
       return guiPhanHoiThanhCong(res, 200, "Đã xóa mã khuyến mãi thành công!");
     } catch (error) {
-      return guiPhanHoiLoi(res, 500, "Lỗi khi xóa mã khuyến mãi", error.message);
+      return guiPhanHoiLoi(res, 400, error.message || "Lỗi khi xóa mã khuyến mãi", error.message);
     }
   },
 };
@@ -409,7 +409,7 @@ const donHangApi = {
       await donHangService.xoa(req.params.id);
       return guiPhanHoiThanhCong(res, 200, "Đã xóa đơn hàng và hoàn kho thành công!");
     } catch (error) {
-      return guiPhanHoiLoi(res, 500, "Lỗi khi xóa đơn hàng", error.message);
+      return guiPhanHoiLoi(res, 400, error.message || "Lỗi khi xóa đơn hàng", error.message);
     }
   },
 };

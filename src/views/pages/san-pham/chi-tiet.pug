@@ -216,17 +216,23 @@ block content
             placeholder="Ví dụ: Ít đá, nhiều tương ớt, xin thêm tương cà, chiên giòn..."
             maxlength="150"
           )
-        //- Nút đặt hàng & Tăng giảm số lượng
+        //- Nút đặt hàng & Tăng giảm số lượng (Đồng bộ tồn kho & trạng thái bán từ Admin)
+        - const hetHang = sanPham.trangThai !== 'dang-ban' || (sanPham.soLuongTon || 0) <= 0
         .p-3.bg-light.rounded-4.mb-3
           .d-flex.align-items-center.gap-3
             .input-group(style="width: 120px;")
-              button.btn.btn-outline-secondary.btn-sm#btn-minus(type="button") -
+              button.btn.btn-outline-secondary.btn-sm#btn-minus(type="button", disabled=hetHang) -
               input.form-control.form-control-sm.text-center.fw-bold#qty-input(type="text", value="1", readonly)
-              button.btn.btn-outline-secondary.btn-sm#btn-plus(type="button") +
-            button.btn.btn-chipchip-red.btn-lg.fw-bold.rounded-pill.flex-grow-1#btn-add-to-cart(type="button")
-              i.fas.fa-shopping-bag.me-2
-              span#btn-cart-text  
-                | Thêm vào giỏ hàng - #{ (sanPham.giaKhuyenMai || sanPham.giaGoc).toLocaleString('vi-VN') }đ
+              button.btn.btn-outline-secondary.btn-sm#btn-plus(type="button", disabled=hetHang) +
+            if hetHang
+              button.btn.btn-secondary.btn-lg.fw-bold.rounded-pill.flex-grow-1(type="button", disabled, style="cursor: not-allowed;")
+                i.fas.fa-ban.me-2
+                span Tạm hết hàng / Ngừng phục vụ
+            else
+              button.btn.btn-chipchip-red.btn-lg.fw-bold.rounded-pill.flex-grow-1#btn-add-to-cart(type="button")
+                i.fas.fa-shopping-bag.me-2
+                span#btn-cart-text  
+                  | Thêm vào giỏ hàng - #{ (sanPham.giaKhuyenMai || sanPham.giaGoc).toLocaleString('vi-VN') }đ
 
         p.text-muted.text-center(style="font-size: 11px;")
           i.fas.fa-shield-alt.me-1
@@ -278,8 +284,8 @@ block scripts
       function updateTotalPrice() {
         const total = currentPortionPrice * quantity;
         const formatted = total.toLocaleString("vi-VN") + "đ";
-        priceDisplay.textContent = formatted;
-        btnCartText.textContent = `Thêm vào giỏ hàng - ${formatted}`;
+        if (priceDisplay) priceDisplay.textContent = formatted;
+        if (btnCartText) btnCartText.textContent = `Thêm vào giỏ hàng - ${formatted}`;
       }
 
       // Chọn khẩu phần (nếu có)

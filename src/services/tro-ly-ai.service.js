@@ -488,7 +488,7 @@ function layDanhSachCongCu() {
           trang_dich: {
             type: "STRING",
             description:
-              "Mã trang đích: tong_quan, san_pham, them_san_pham, sua_san_pham, danh_muc, them_danh_muc, sua_danh_muc, don_hang, chi_tiet_don_hang, voucher, them_voucher, sua_voucher, nguoi_dung, them_nguoi_dung, sua_nguoi_dung, trang_chu_client",
+              "Mã trang đích: tong_quan, san_pham, them_san_pham, sua_san_pham, danh_muc, them_danh_muc, sua_danh_muc, don_hang, chi_tiet_don_hang, voucher, them_voucher, sua_voucher, nguoi_dung, them_nguoi_dung, sua_nguoi_dung, cau_hinh_ai, trang_chu_client",
           },
           id_doi_tuong: {
             type: "STRING",
@@ -1119,6 +1119,7 @@ async function chuanBiThaoTacCrudHoacDieuHuong(tenCongCu, thamSo = {}, adminKey 
         url: idDoiTuong ? `/admin/nguoi-dung?openEdit=${idDoiTuong}` : "/admin/nguoi-dung",
         label: "Mở form Sửa người dùng",
       },
+      cau_hinh_ai: { url: "/admin/cau-hinh-ai", label: "Trung tâm Cấu hình Model AI" },
       trang_chu_client: { url: "/", label: "Trang chủ Website Gà Rán ChipChip" },
     };
 
@@ -1362,6 +1363,34 @@ async function chuanBiThaoTacCrudHoacDieuHuong(tenCongCu, thamSo = {}, adminKey 
     if (!dh) {
       return { loai: "ERROR", error: `Không tìm thấy đơn hàng "${thamSo.ma_hoac_id_don}".` };
     }
+    const luongHopLe = {
+      "cho-xac-nhan": ["da-xac-nhan", "dang-che-bien", "da-huy"],
+      "da-xac-nhan": ["dang-che-bien", "dang-giao", "da-huy"],
+      "dang-che-bien": ["dang-giao", "da-giao", "da-huy"],
+      "dang-giao": ["da-giao", "da-huy"],
+      "da-giao": [],
+      "da-huy": [],
+    };
+    const ttCu = dh.trangThaiDonHang;
+    const ttMoi = thamSo.trang_thai_moi;
+    if (ttCu === "da-giao") {
+      return {
+        loai: "ERROR",
+        error: `Đơn hàng #${dh.maDonHang} đã giao thành công nên đã được khóa, không thể hủy hoặc đổi ngược trạng thái!`,
+      };
+    }
+    if (ttCu === "da-huy") {
+      return {
+        loai: "ERROR",
+        error: `Đơn hàng #${dh.maDonHang} đã bị hủy và hoàn tồn kho nên không thể chuyển sang trạng thái khác!`,
+      };
+    }
+    if (ttMoi !== ttCu && !(luongHopLe[ttCu] || []).includes(ttMoi)) {
+      return {
+        loai: "ERROR",
+        error: `Đơn #${dh.maDonHang} đang ở trạng thái "${ttCu}", không thể nhảy trực tiếp sang "${ttMoi}". Vui lòng chuyển theo đúng quy trình!`,
+      };
+    }
     const tenKhach = dh.thongTinNguoiNhan?.hoTen || "Khách hàng";
     const sdtKhach = dh.thongTinNguoiNhan?.soDienThoai || "";
     theXacNhan = {
@@ -1385,6 +1414,12 @@ async function chuanBiThaoTacCrudHoacDieuHuong(tenCongCu, thamSo = {}, adminKey 
     const dh = await timDonHangTheoMaHoacId(thamSo.ma_hoac_id_don);
     if (!dh) {
       return { loai: "ERROR", error: `Không tìm thấy đơn hàng "${thamSo.ma_hoac_id_don}".` };
+    }
+    if (dh.trangThaiDonHang === "da-giao" && thamSo.trang_thai_thanh_toan !== "da-thanh-toan") {
+      return {
+        loai: "ERROR",
+        error: `Đơn #${dh.maDonHang} đã giao thành công nên không thể đổi về chưa thanh toán!`,
+      };
     }
     const tenKhach = dh.thongTinNguoiNhan?.hoTen || "Khách hàng";
     theXacNhan = {
@@ -1410,6 +1445,12 @@ async function chuanBiThaoTacCrudHoacDieuHuong(tenCongCu, thamSo = {}, adminKey 
     const dh = await timDonHangTheoMaHoacId(thamSo.ma_hoac_id_don);
     if (!dh) {
       return { loai: "ERROR", error: `Không tìm thấy đơn hàng "${thamSo.ma_hoac_id_don}".` };
+    }
+    if (dh.trangThaiDonHang === "da-giao") {
+      return {
+        loai: "ERROR",
+        error: `Đơn #${dh.maDonHang} đã giao thành công nên không thể xóa để bảo toàn báo cáo doanh thu!`,
+      };
     }
     theXacNhan = {
       id: actionId,
@@ -2229,6 +2270,7 @@ async function xuLyThongMinhNoiBo({ message = "", adminKey = "", soLieu }) {
     else if (q.includes("danh mục")) dich = "danh_muc";
     else if (q.includes("khuyến mãi") || q.includes("voucher") || q.includes("giảm giá")) dich = "voucher";
     else if (q.includes("người dùng") || q.includes("tài khoản") || q.includes("khách")) dich = "nguoi_dung";
+    else if (q.includes("cấu hình") || q.includes("model ai") || q.includes("cài đặt ai")) dich = "cau_hinh_ai";
     const kq = await chuanBiThaoTacCrudHoacDieuHuong("dieu_huong_trang_admin", { trang_dich: dich }, adminKey);
     navigateObj = kq.navigate;
     reply = `🚀 Đang chuyển tới **${navigateObj.label}** ngay cho bạn...`;
@@ -2307,16 +2349,17 @@ async function xuLyChatAgent({
 - Món sắp hết trong bếp (<= 5): ${spSapHetTomTat}
 - Tài khoản: ${soLieu.tongKhachHang} khách hàng, ${soLieu.tongNhanVien} nhân viên, ${soLieu.tongAdmin} quản trị viên.${nguCanhGanNhat}
 
-[6 CHỨC NĂNG DUY NHẤT CỦA HỆ THỐNG WEB CHIPCHIP]:
+[7 CHỨC NĂNG DUY NHẤT CỦA HỆ THỐNG WEB CHIPCHIP]:
 1. Báo cáo & Thống kê doanh thu (/admin)
-2. Quản lý món ăn / Thực đơn (/admin/san-pham): Xem, thêm món mới, sửa giá/tồn kho, bật/tắt bán, xóa món.
-3. Quản lý danh mục thực đơn (/admin/danh-muc): Xem, thêm, sửa, ẩn/hiện, xóa danh mục.
-4. Quản lý đơn hàng (/admin/don-hang): Tra cứu đơn #CC-..., chuyển trạng thái đơn (cho-xac-nhan, da-xac-nhan, dang-che-bien, dang-giao, da-giao, da-huy), xác nhận thanh toán, xóa đơn.
-5. Quản lý mã khuyến mãi / Voucher (/admin/khuyen-mai): Xem, tạo mã mới, sửa mã, bật/tắt, xóa mã.
-6. Quản lý người dùng (/admin/nguoi-dung): Tra cứu, thêm tài khoản, sửa thông tin/vai trò, khóa/mở khóa (trang_thai: "khoa" hoặc "hoat-dong"), xóa tài khoản.
+2. Quản lý món ăn / Thực đơn (/admin/san-pham): Xem, thêm món mới, sửa giá/tồn kho, bật/tắt bán, xóa món (chặn xóa món đang có đơn chưa giao; giá khuyến mãi phải nhỏ hơn giá gốc; hết tồn kho 0 thì không bật bán).
+3. Quản lý danh mục thực đơn (/admin/danh-muc): Xem, thêm, sửa, ẩn/hiện, xóa danh mục (chặn xóa danh mục đang còn món ăn).
+4. Quản lý đơn hàng (/admin/don-hang): Tra cứu đơn #CC-..., chuyển trạng thái theo quy trình (Chờ xác nhận → Đã xác nhận → Đang chiên gà → Đang giao → Đã giao; đơn Đã giao/Đã hủy đã chốt cứng không thể hủy/đổi ngược; chỉ được xóa đơn Đã hủy).
+5. Quản lý mã khuyến mãi / Voucher (/admin/khuyen-mai): Xem, tạo mã mới, sửa mã, bật/tắt, xóa mã (chặn xóa mã đã có khách sử dụng).
+6. Quản lý người dùng (/admin/nguoi-dung): Tra cứu, thêm tài khoản, sửa thông tin/vai trò, khóa/mở khóa (chặn tự khóa hoặc tự hạ quyền chính mình).
+7. Trung tâm Cấu hình & Model AI (/admin/cau-hinh-ai): Mở trang quản lý model AI, xem model đang chạy hoặc chuyển hướng quản trị viên sang cài đặt model AI khi được yêu cầu.
 
 [QUY TẮC BẮT BUỘC TUYỆT ĐỐI]:
-1. **CHỈ TRẢ LỜI TRONG 6 CHỨC NĂNG CỦA QUÁN**: Nếu người dùng hỏi bất kỳ chủ đề nào ngoài 6 chức năng quản lý cửa hàng Gà Rán ChipChip (ví dụ: hỏi chuyện vui bên ngoài, con bò ăn gì, viết code, thời tiết...), hãy trả lời **thật duyên dáng, hài hước, thân thiện kèm emoji dễ thương** (😄🍗✨) trong 1-2 câu ngắn rồi khéo léo rủ người dùng quay lại xem thực đơn gà rán hoặc đơn hàng của quán.
+1. **CHỈ TRẢ LỜI TRONG 7 CHỨC NĂNG CỦA QUÁN**: Nếu người dùng hỏi bất kỳ chủ đề nào ngoài 7 chức năng quản lý cửa hàng Gà Rán ChipChip (ví dụ: hỏi chuyện vui bên ngoài, con bò ăn gì, viết code, thời tiết...), hãy trả lời **thật duyên dáng, hài hước, thân thiện kèm emoji dễ thương** (😄🍗✨) trong 1-2 câu ngắn rồi khéo léo rủ người dùng quay lại xem thực đơn gà rán hoặc đơn hàng của quán. Khi vừa gọi công cụ chuyển trang điều hướng, hãy xác nhận thân thiện rằng đã mở đúng trang đó giúp quản trị viên.
 2. **NGẮN GỌN, THÂN THIỆN & LUÔN CÓ EMOJI / ICON SINH ĐỘNG**:
    - Trả lời ngắn gọn (3-5 dòng), giọng điệu lễ phép, gần gũi, nhiệt tình.
    - Luôn chèn các icon/emoji phù hợp ở đầu câu và đầu mỗi dòng (👋, 🍗, 🍔, 🍟, 📊, 📦, 🎟️, 💰, ✨, 🔥, ✅).

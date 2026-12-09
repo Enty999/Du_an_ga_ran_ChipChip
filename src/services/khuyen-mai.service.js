@@ -103,6 +103,27 @@ class KhuyenMaiService {
       trangThai,
     } = duLieu;
 
+    const hienTai = await KhuyenMai.findById(id);
+    if (!hienTai) {
+      return null;
+    }
+
+    if (soLuong !== undefined && soLuong !== "" && Number(soLuong) < (hienTai.daSuDung || 0)) {
+      throw new Error(
+        `Số lượng phát hành (${soLuong}) không thể nhỏ hơn số lượt khách đã sử dụng (${hienTai.daSuDung})!`
+      );
+    }
+
+    const ngayKtKiemTra =
+      ngayKetThuc !== undefined
+        ? ngayKetThuc
+          ? new Date(ngayKetThuc)
+          : null
+        : hienTai.ngayKetThuc;
+    if ((trangThai || hienTai.trangThai) === "hoat-dong" && ngayKtKiemTra && new Date(ngayKtKiemTra) < new Date()) {
+      throw new Error("Mã đã quá ngày kết thúc — vui lòng gia hạn Ngày kết thúc trước khi đặt Đang áp dụng!");
+    }
+
     let codeUpper;
     if (maCode && maCode.trim()) {
       codeUpper = maCode.trim().toUpperCase();
@@ -135,16 +156,38 @@ class KhuyenMaiService {
   }
 
   /**
-   * Xóa khuyến mãi
+   * Xóa khuyến mãi (Chặn xóa nếu mã đã có khách áp dụng để giữ lịch sử đối soát)
    */
   async xoa(id) {
+    const km = await KhuyenMai.findById(id);
+    if (!km) {
+      throw new Error("Không tìm thấy mã khuyến mãi cần xóa!");
+    }
+    if ((km.daSuDung || 0) > 0) {
+      throw new Error(
+        `Mã "${km.maCode}" đã được áp dụng cho ${km.daSuDung} đơn hàng — vui lòng gạt Tạm dừng thay vì xóa!`
+      );
+    }
     return await KhuyenMai.findByIdAndDelete(id);
   }
 
   /**
-   * Đổi trạng thái nhanh voucher (hoat-dong / tam-dung / het-han)
+   * Đổi trạng thái nhanh voucher (Chặn bật lại mã đã hết hạn hoặc hết lượt nếu chưa gia hạn)
    */
   async doiTrangThai(id, trangThaiMoi) {
+    const km = await KhuyenMai.findById(id);
+    if (!km) {
+      throw new Error("Không tìm thấy mã khuyến mãi!");
+    }
+    if (trangThaiMoi === "hoat-dong") {
+      const homNay = new Date();
+      if (km.ngayKetThuc && new Date(km.ngayKetThuc) < homNay) {
+        throw new Error("Mã đã quá hạn sử dụng — vui lòng bấm Sửa để gia hạn ngày kết thúc trước khi bật!");
+      }
+      if (km.soLuong > 0 && (km.daSuDung || 0) >= km.soLuong) {
+        throw new Error("Mã đã hết lượt phát hành — vui lòng bấm Sửa để tăng số lượng trước khi bật!");
+      }
+    }
     return await KhuyenMai.findByIdAndUpdate(
       id,
       { trangThai: trangThaiMoi },

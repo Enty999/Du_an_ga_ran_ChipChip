@@ -39,15 +39,21 @@ block content
       button.btn-export-excel(onclick="window.print()", type="button")
         i.fa-solid.fa-print
         span In hóa đơn
-      form.form-xac-nhan-xoa.m-0(
-        action=`/admin/api/don-hang/${donHang._id}`,
-        method="POST",
-        data-ten-muc=`Đơn hàng #${donHang.maDonHang}`,
-        data-redirect-url="/admin/don-hang"
-      )
-        button.btn-mini-action.btn-mini-delete(type="submit", style="width: auto; height: 38px; padding: 0 14px; border-radius: 8px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;", title="Xóa đơn hàng này")
-          i.fa-solid.fa-trash-can
-          span Xóa đơn
+      if donHang.trangThaiDonHang === 'da-huy'
+        form.form-xac-nhan-xoa.m-0(
+          action=`/admin/api/don-hang/${donHang._id}`,
+          method="POST",
+          data-ten-muc=`Đơn hàng #${donHang.maDonHang}`,
+          data-redirect-url="/admin/don-hang"
+        )
+          button.btn-mini-action.btn-mini-delete(type="submit", style="width: auto; height: 38px; padding: 0 14px; border-radius: 8px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;", title="Xóa đơn hàng đã hủy")
+            i.fa-solid.fa-trash-can
+            span Xóa đơn
+      else
+        span.bb-locked-wrap(data-bb-tip="Chỉ được xóa đơn đã hủy để bảo toàn lịch sử & doanh thu")
+          button.btn-mini-action.btn-mini-delete.btn-mini-locked(type="button", disabled, style="width: auto; height: 38px; padding: 0 14px; border-radius: 8px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;")
+            i.fa-solid.fa-trash-can
+            span Xóa đơn
       a.btn-filter-reset(href="/admin/don-hang")
         i.fa-solid.fa-arrow-left
         span Quay lại danh sách
@@ -119,22 +125,31 @@ block content
           h3(style="font-family: 'Playfair Display', serif; font-size: 16px; margin: 0; color: #4A3E3D; font-weight: 700;")
             | Cập nhật trạng thái đơn
         .p-3
+          - const isChotChiTiet = donHang.trangThaiDonHang === 'da-giao' || donHang.trangThaiDonHang === 'da-huy';
+          - const tipDHChiTiet = donHang.trangThaiDonHang === 'da-giao' ? 'Đơn đã giao thành công — đã khóa không thể hủy hoặc đổi ngược' : (donHang.trangThaiDonHang === 'da-huy' ? 'Đơn đã hủy và hoàn tồn kho — không thể đổi trạng thái' : null);
+          - const tipTTChiTiet = donHang.trangThaiDonHang === 'da-giao' ? 'Đơn đã hoàn tất & thu tiền — không thể đổi về chưa thanh toán' : (donHang.trangThaiDonHang === 'da-huy' ? 'Đơn đã hủy — không thể cập nhật thanh toán' : null);
           form(action=`/admin/don-hang/cap-nhat-trang-thai/${donHang._id}`, method="POST")
             .mb-3
               label.form-label-custom Tiến trình đơn hàng
-              select.form-control-custom(name="trangThaiDonHang")
-                option(value="cho-xac-nhan", selected=donHang.trangThaiDonHang === 'cho-xac-nhan') 🟠 1. Chờ xác nhận
-                option(value="da-xac-nhan", selected=donHang.trangThaiDonHang === 'da-xac-nhan') 🔵 2. Đã xác nhận
-                option(value="dang-che-bien", selected=donHang.trangThaiDonHang === 'dang-che-bien') 🟣 3. Đang chiên gà
-                option(value="dang-giao", selected=donHang.trangThaiDonHang === 'dang-giao') 🚚 4. Đang giao hàng
-                option(value="da-giao", selected=donHang.trangThaiDonHang === 'da-giao') 🟢 5. Đã giao thành công
-                option(value="da-huy", selected=donHang.trangThaiDonHang === 'da-huy') 🔴 6. Hủy đơn hàng
+              .w-100(data-bb-tip=tipDHChiTiet)
+                select#chiTiet_trangThaiDH.form-control-custom(name="trangThaiDonHang", data-current-val=donHang.trangThaiDonHang, onchange="const b=document.getElementById('chiTiet_lyDoHuyBox');if(b)b.style.display=this.value==='da-huy'?'block':'none';")
+                  option(value="cho-xac-nhan", selected=donHang.trangThaiDonHang === 'cho-xac-nhan') 🟠 1. Chờ xác nhận
+                  option(value="da-xac-nhan", selected=donHang.trangThaiDonHang === 'da-xac-nhan') 🔵 2. Đã xác nhận
+                  option(value="dang-che-bien", selected=donHang.trangThaiDonHang === 'dang-che-bien') 🟣 3. Đang chiên gà
+                  option(value="dang-giao", selected=donHang.trangThaiDonHang === 'dang-giao') 🚚 4. Đang giao hàng
+                  option(value="da-giao", selected=donHang.trangThaiDonHang === 'da-giao') 🟢 5. Đã giao thành công
+                  option(value="da-huy", selected=donHang.trangThaiDonHang === 'da-huy') 🔴 6. Hủy đơn hàng
+
+            .mb-3#chiTiet_lyDoHuyBox(style=donHang.trangThaiDonHang === 'da-huy' ? 'display:block;' : 'display:none;')
+              label.form-label-custom Lý do hủy đơn
+              input.form-control-custom(type="text", name="lyDoHuy", value=donHang.lyDoHuy || '', readonly=isChotChiTiet, placeholder="Nhập lý do hủy đơn (khách đổi ý, không liên lạc được...)")
 
             .mb-3
               label.form-label-custom Trạng thái thanh toán
-              select.form-control-custom(name="trangThaiThanhToan")
-                option(value="chua-thanh-toan", selected=donHang.trangThaiThanhToan === 'chua-thanh-toan') ⏳ Chưa thanh toán
-                option(value="da-thanh-toan", selected=donHang.trangThaiThanhToan === 'da-thanh-toan') 💳 Đã thanh toán xong
+              .w-100(data-bb-tip=tipTTChiTiet)
+                select.form-control-custom(name="trangThaiThanhToan", disabled=isChotChiTiet, style=isChotChiTiet ? 'opacity:0.75;cursor:not-allowed;' : '')
+                  option(value="chua-thanh-toan", selected=donHang.trangThaiThanhToan === 'chua-thanh-toan') ⏳ Chưa thanh toán
+                  option(value="da-thanh-toan", selected=donHang.trangThaiThanhToan === 'da-thanh-toan') 💳 Đã thanh toán xong
 
             .mb-3
               label.form-label-custom Ghi chú nội bộ
@@ -142,7 +157,7 @@ block content
 
             button.btn-submit-custom.w-100(type="submit")
               i.fa-solid.fa-floppy-disk
-              span Lưu cập nhật
+              span= isChotChiTiet ? 'Lưu ghi chú nội bộ' : 'Lưu cập nhật'
 
       //- Khung thông tin khách hàng
       .bb-card
@@ -176,3 +191,11 @@ block content
               i.fa-solid.fa-triangle-exclamation.me-1
               strong Lý do hủy: 
               span= donHang.lyDoHuy
+
+  script.
+    document.addEventListener("DOMContentLoaded", function () {
+      const sel = document.getElementById("chiTiet_trangThaiDH");
+      if (sel && typeof window.khoaOptionTrangThaiDon === "function") {
+        window.khoaOptionTrangThaiDon(sel, sel.getAttribute("data-current-val") || sel.value);
+      }
+    });
