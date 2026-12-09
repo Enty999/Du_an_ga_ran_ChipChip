@@ -392,7 +392,7 @@ block content
                 span.label-icon-badge.badge-yellow
                   i.fa-solid.fa-key
                 | Mật khẩu mới (Nếu cần đổi)
-              input.form-control-custom(type="password", name="matKhauMoi", placeholder="Để trống nếu không đổi")
+              input#edit_u_matKhauMoi.form-control-custom(type="password", name="matKhauMoi", autocomplete="new-password", placeholder="Để trống nếu không đổi")
 
             //- Ảnh đại diện (Compact Media Box)
             .col-full
@@ -472,6 +472,8 @@ block content
       document.getElementById("edit_u_trangThai").value = d.trangthai || "hoat-dong";
       document.getElementById("edit_u_diaChi").value = d.diachi || "";
       document.getElementById("edit_u_ghiChuGiaoHang").value = d.ghichugiaohang || "";
+      const elPassMoi = document.getElementById("edit_u_matKhauMoi");
+      if (elPassMoi) elPassMoi.value = "";
       const elAvatar = document.getElementById("edit_u_anhDaiDien");
       if (elAvatar) elAvatar.value = d.anhdaidien || "";
       const previewAvatar = document.getElementById("edit_u_imgPreview");

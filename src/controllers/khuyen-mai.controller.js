@@ -1,5 +1,5 @@
 // Controller Khuyến Mãi (Phía Khách Hàng)
-const KhuyenMai = require("../models/khuyen-mai.model");
+const khuyenMaiService = require("../services/khuyen-mai.service");
 
 class KhuyenMaiController {
   /**
@@ -9,17 +9,15 @@ class KhuyenMaiController {
     try {
       const homNay = new Date();
 
-      // Lấy các mã khuyến mãi đang 'hoat-dong' và còn hạn sử dụng
-      const danhSachKhuyenMai = await KhuyenMai.find({
+      // Đồng bộ tự động các mã quá hạn/hết lượt và chỉ lấy mã còn hiệu lực
+      const danhSachKhuyenMai = await khuyenMaiService.layDanhSach({
         trangThai: "hoat-dong",
         $or: [
           { ngayKetThuc: null },
           { ngayKetThuc: { $exists: false } },
           { ngayKetThuc: { $gte: homNay } },
         ],
-      })
-        .sort({ createdAt: -1 })
-        .lean();
+      });
 
       res.render("pages/khuyen-mai/khuyen-mai", {
         title: "Ưu Đãi & Khuyến Mãi - Gà Rán ChipChip",

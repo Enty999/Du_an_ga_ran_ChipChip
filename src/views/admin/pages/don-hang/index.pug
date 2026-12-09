@@ -382,6 +382,15 @@ block content
           const don = res.data || {};
           const monList = don.danhSachMon || [];
 
+          // Luôn đồng bộ trạng thái mới nhất từ DB (tránh cũ sau khi vừa đổi trên bảng)
+          if (don.trangThaiDonHang && document.getElementById("modal_dh_trangThaiDH")) {
+            document.getElementById("modal_dh_trangThaiDH").value = don.trangThaiDonHang;
+            kiemTraHienLyDoHuy(don.trangThaiDonHang);
+          }
+          if (don.trangThaiThanhToan && document.getElementById("modal_dh_trangThaiTT")) {
+            document.getElementById("modal_dh_trangThaiTT").value = don.trangThaiThanhToan;
+          }
+
           if (document.getElementById("modal_dh_ghiChuInput")) {
             document.getElementById("modal_dh_ghiChuInput").value = don.ghiChu || "";
           }

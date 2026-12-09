@@ -74,9 +74,9 @@ class ThanhToanController {
           (!voucher.ngayKetThuc || new Date(voucher.ngayKetThuc) >= homNay);
         const conLuot =
           voucher &&
-          (!voucher.soLuotToiDa ||
-            voucher.soLuotToiDa === 0 ||
-            (voucher.daSuDung || 0) < voucher.soLuotToiDa);
+          (!voucher.soLuong ||
+            voucher.soLuong === 0 ||
+            (voucher.daSuDung || 0) < voucher.soLuong);
 
         if (voucher && conHan && conLuot) {
           // Tính tổng tiền các món từ giá thật trong DB (bao gồm biến thể kích cỡ)

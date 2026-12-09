@@ -3,6 +3,8 @@ const DanhMuc = require("../models/danh-muc.model");
 const SanPham = require("../models/san-pham.model");
 const { taoSlug } = require("../utils/dinh-dang.util");
 
+const escapeRegex = (str = "") => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 class DanhMucService {
   /**
    * Lấy tất cả danh mục kèm số lượng món ăn (Tối ưu bằng 1 câu Aggregate duy nhất, chống N+1 query)
@@ -51,9 +53,9 @@ class DanhMucService {
     let { tenDanhMuc, moTa, bieuTuong, hinhAnh, thuTu, trangThai } = duLieu;
     const tenChuan = tenDanhMuc.trim();
 
-    // Kiểm tra trùng tên danh mục
+    // Kiểm tra trùng tên danh mục (an toàn với mọi ký tự đặc biệt như +, (), ...)
     const trungTen = await DanhMuc.findOne({
-      tenDanhMuc: { $regex: new RegExp(`^${tenChuan}$`, "i") },
+      tenDanhMuc: { $regex: new RegExp(`^${escapeRegex(tenChuan)}$`, "i") },
     });
     if (trungTen) {
       throw new Error(`Danh mục "${tenChuan}" đã tồn tại trong hệ thống!`);
@@ -85,7 +87,7 @@ class DanhMucService {
     if (tenDanhMuc && tenDanhMuc.trim() !== "") {
       const tenChuan = tenDanhMuc.trim();
       const trungTen = await DanhMuc.findOne({
-        tenDanhMuc: { $regex: new RegExp(`^${tenChuan}$`, "i") },
+        tenDanhMuc: { $regex: new RegExp(`^${escapeRegex(tenChuan)}$`, "i") },
         _id: { $ne: id },
       });
       if (trungTen) {
