@@ -746,6 +746,7 @@ window.initRealtimeTableFilter = function ({
   clearBtnId = "realtime-search-clear",
   selectIds = [],
   countBadgeId = "realtime-count-badge",
+  pageSizeDefault = 20,
 }) {
   const table = document.querySelector(tableSelector);
   const searchInput = document.getElementById(searchInputId);
@@ -755,24 +756,99 @@ window.initRealtimeTableFilter = function ({
 
   if (!table) return;
 
-  const rows = Array.from(table.querySelectorAll("tbody tr")).filter((r) => !r.classList.contains("empty-row"));
-  const totalRows = rows.length;
+  let currentPage = 1;
+  let pageSize = Number(pageSizeDefault) || 20;
 
-  function locDuLieu() {
+  // Tạo thanh phân trang thông minh gắn ngay dưới bảng (.bb-card)
+  const cardWrap = table.closest(".bb-card") || table.parentElement;
+  let pagerEl = cardWrap ? cardWrap.querySelector(".bb-smart-pager") : null;
+  if (cardWrap && !pagerEl) {
+    pagerEl = document.createElement("div");
+    pagerEl.className = "bb-smart-pager";
+    cardWrap.appendChild(pagerEl);
+  }
+
+  function layDanhSachHang() {
+    return Array.from(table.querySelectorAll("tbody tr")).filter(
+      (r) => !r.classList.contains("empty-row") && !r.classList.contains("realtime-empty-row") && r.querySelectorAll("td").length > 1
+    );
+  }
+
+  function veThanhPhanTrang(matchedCount, totalRows, startIdx, endIdx, totalPages) {
+    if (!pagerEl) return;
+    if (totalRows === 0) {
+      pagerEl.style.display = "none";
+      return;
+    }
+    pagerEl.style.display = "flex";
+
+    const hienTu = matchedCount === 0 ? 0 : startIdx + 1;
+    const hienDen = Math.min(endIdx, matchedCount);
+
+    let pageBtnsHtml = "";
+    if (totalPages > 1) {
+      pageBtnsHtml += `<button type="button" class="bb-sp-btn" ${currentPage <= 1 ? "disabled" : ""} data-page="${currentPage - 1}" title="Trang trước"><i class="fa-solid fa-chevron-left"></i></button>`;
+      for (let p = 1; p <= totalPages; p++) {
+        if (totalPages <= 7 || p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1) {
+          pageBtnsHtml += `<button type="button" class="bb-sp-btn ${p === currentPage ? "is-active" : ""}" data-page="${p}">${p}</button>`;
+        } else if (Math.abs(p - currentPage) === 2) {
+          pageBtnsHtml += `<span class="bb-sp-dots">…</span>`;
+        }
+      }
+      pageBtnsHtml += `<button type="button" class="bb-sp-btn" ${currentPage >= totalPages ? "disabled" : ""} data-page="${currentPage + 1}" title="Trang sau"><i class="fa-solid fa-chevron-right"></i></button>`;
+    }
+
+    pagerEl.innerHTML = `
+      <div class="bb-sp-left">
+        <span>Hiển thị <strong>${hienTu}–${hienDen}</strong> trên <strong>${matchedCount}</strong> mục${matchedCount < totalRows ? ` (lọc từ ${totalRows})` : ""}</span>
+        <select class="bb-sp-size" title="Số dòng mỗi trang">
+          <option value="10" ${pageSize === 10 ? "selected" : ""}>10 dòng / trang</option>
+          <option value="20" ${pageSize === 20 ? "selected" : ""}>20 dòng / trang</option>
+          <option value="50" ${pageSize === 50 ? "selected" : ""}>50 dòng / trang</option>
+        </select>
+      </div>
+      <div class="bb-sp-right">${pageBtnsHtml}</div>
+    `;
+
+    const sizeSel = pagerEl.querySelector(".bb-sp-size");
+    if (sizeSel) {
+      sizeSel.addEventListener("change", () => {
+        pageSize = Number(sizeSel.value) || 20;
+        currentPage = 1;
+        locDuLieu(false);
+      });
+    }
+
+    pagerEl.querySelectorAll(".bb-sp-btn[data-page]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = Number(btn.getAttribute("data-page"));
+        if (target >= 1 && target <= totalPages && target !== currentPage) {
+          currentPage = target;
+          locDuLieu(false);
+          const topEl = table.closest(".bb-card");
+          if (topEl) topEl.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      });
+    });
+  }
+
+  function locDuLieu(resetPage = true) {
+    if (resetPage) currentPage = 1;
+
+    const rows = layDanhSachHang();
+    const totalRows = rows.length;
     const keyword = searchInput ? searchInput.value.trim().toLowerCase() : "";
 
-    // Hiển thị / ẩn nút xóa từ khóa
     if (clearBtn) {
       clearBtn.style.display = keyword ? "inline-block" : "none";
     }
 
-    // Lấy giá trị của từng select
     const selectValues = selects.map((sel) => ({
       filterKey: sel.getAttribute("data-filter-key") || "",
       val: sel.value,
     }));
 
-    let visibleCount = 0;
+    const matchedRows = [];
 
     rows.forEach((row) => {
       const text = row.textContent.toLowerCase();
@@ -787,29 +863,39 @@ window.initRealtimeTableFilter = function ({
               matchSelects = false;
               break;
             }
-          } else {
-            // Kiểm tra trong nội dung text của hàng
-            if (!text.includes(s.val.toLowerCase())) {
-              matchSelects = false;
-              break;
-            }
+          } else if (!text.includes(s.val.toLowerCase())) {
+            matchSelects = false;
+            break;
           }
         }
       }
 
-      const show = matchKeyword && matchSelects;
-      row.style.display = show ? "" : "none";
-      if (show) visibleCount++;
+      if (matchKeyword && matchSelects) {
+        matchedRows.push(row);
+      } else {
+        row.style.display = "none";
+      }
     });
 
-    // Cập nhật số lượng
+    const visibleCount = matchedRows.length;
+    const totalPages = Math.max(1, Math.ceil(visibleCount / pageSize));
+    if (currentPage > totalPages) currentPage = totalPages;
+
+    const startIdx = (currentPage - 1) * pageSize;
+    const endIdx = startIdx + pageSize;
+
+    matchedRows.forEach((row, idx) => {
+      row.style.display = idx >= startIdx && idx < endIdx ? "" : "none";
+    });
+
     if (countBadge) {
       countBadge.innerHTML = `<i class="fa-solid fa-filter" style="font-size: 10px; color: #8E9F8E;"></i> Hiển thị <b>${visibleCount}</b> / ${totalRows}`;
     }
 
-    // Xử lý thông báo không tìm thấy
+    veThanhPhanTrang(visibleCount, totalRows, startIdx, endIdx, totalPages);
+
     let emptyRow = table.querySelector(".realtime-empty-row");
-    if (visibleCount === 0) {
+    if (visibleCount === 0 && totalRows > 0) {
       if (!emptyRow) {
         emptyRow = document.createElement("tr");
         emptyRow.className = "realtime-empty-row";
@@ -825,34 +911,30 @@ window.initRealtimeTableFilter = function ({
       } else {
         emptyRow.style.display = "";
       }
-    } else {
-      if (emptyRow) {
-        emptyRow.style.display = "none";
-      }
+    } else if (emptyRow) {
+      emptyRow.style.display = "none";
     }
   }
 
-  // Lắng nghe sự kiện gõ tìm kiếm realtime
+  window.refreshAdminTablePagination = (resetPage = false) => locDuLieu(resetPage);
+
   if (searchInput) {
-    searchInput.addEventListener("input", locDuLieu);
+    searchInput.addEventListener("input", () => locDuLieu(true));
   }
 
-  // Nút xóa nhanh từ khóa
   if (clearBtn && searchInput) {
     clearBtn.addEventListener("click", () => {
       searchInput.value = "";
-      locDuLieu();
+      locDuLieu(true);
       searchInput.focus();
     });
   }
 
-  // Lắng nghe sự kiện đổi select realtime
   selects.forEach((sel) => {
-    sel.addEventListener("change", locDuLieu);
+    sel.addEventListener("change", () => locDuLieu(true));
   });
 
-  // Chạy lần đầu
-  locDuLieu();
+  locDuLieu(true);
 };
 
 /**

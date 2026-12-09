@@ -706,6 +706,9 @@ block content
         const sttCell = tr.querySelector(".col-stt-sp");
         if (sttCell) sttCell.textContent = "#" + (idx + 1);
       });
+      if (typeof window.refreshAdminTablePagination === "function") {
+        window.refreshAdminTablePagination(true);
+      }
     };
 
     function moModalSuaSanPham(btn) {
