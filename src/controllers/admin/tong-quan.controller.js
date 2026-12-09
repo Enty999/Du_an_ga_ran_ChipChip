@@ -4,12 +4,22 @@ const { dinhDangTien, dinhDangNgay } = require("../../utils/dinh-dang.util");
 
 const index = async (req, res) => {
   try {
-    const duLieuThongKe = await thongKeService.layTongQuan();
+    const khoangThoiGian = req.query.khoangThoiGian || "tat-ca";
+    const tuNgay = req.query.tuNgay || "";
+    const denNgay = req.query.denNgay || "";
+    const duLieuThongKe = await thongKeService.layTongQuan({
+      khoangThoiGian,
+      tuNgay,
+      denNgay,
+    });
 
     res.render("admin/pages/tong-quan/index", {
       title: "Bảng điều khiển - ChipChip Admin",
       activeMenu: "tong-quan",
       thongKe: duLieuThongKe,
+      khoangThoiGian: duLieuThongKe.khoangThoiGian,
+      tuNgay,
+      denNgay,
       dinhDangTien,
       dinhDangNgay,
       thongBao: req.query.thongBao || null,

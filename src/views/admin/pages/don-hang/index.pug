@@ -13,14 +13,16 @@ block content
         span.stat-pill.stat-pill-total(title="Tổng số đơn hàng")
           i.fa-solid.fa-boxes-stacked
           | #{tongSo} đơn
-        if boLoc.trangThaiDonHang && boLoc.trangThaiDonHang !== 'tat-ca'
-          span.stat-pill.stat-pill-out(title="Đang lọc theo trạng thái")
-            i.fa-solid.fa-traffic-light
-            | #{boLoc.trangThaiDonHang}
-        if boLoc.trangThaiThanhToan && boLoc.trangThaiThanhToan !== 'tat-ca'
-          span.stat-pill.stat-pill-active(title="Đang lọc theo thanh toán")
+        if thongKeNhanh
+          span.stat-pill.stat-pill-out(title="Đơn đang chờ duyệt")
+            i.fa-solid.fa-clock
+            | #{thongKeNhanh.choDuyet} chờ duyệt
+          span.stat-pill.stat-pill-active(title="Đơn đã hoàn tất")
+            i.fa-solid.fa-circle-check
+            | #{thongKeNhanh.hoanTat} hoàn tất
+          span.stat-pill.stat-pill-user(title="Đơn đã thanh toán")
             i.fa-solid.fa-credit-card
-            | #{boLoc.trangThaiThanhToan}
+            | #{thongKeNhanh.daThanhToan} đã trả
 
   //- ========================================================
   //- 2. BỘ LỌC TỰ ĐỘNG REALTIME (CHUẨN BATHBOOM - KHÔNG DÙNG NÚT LỌC)
@@ -239,24 +241,61 @@ block content
                   span.text-muted(style="font-size: 12px;") Ngày đặt món:
                   span#modal_dh_ngay(style="font-size: 12px; color: #7B6E6D;") -
 
+            //- Danh sách món ăn trong đơn (Tải tự động từ RESTful API)
             .col-12
+              .p-3(style="background: #FCFAF8; border: 1.5px solid #E6DCD2; border-radius: 12px;")
+                .d-flex.align-items-center.justify-content-between.mb-2
+                  .d-flex.align-items-center.gap-2
+                    span.label-icon-badge.badge-blue
+                      i.fa-solid.fa-utensils
+                    strong(style="color: #4A3E3D; font-size: 13px;") Chi tiết món ăn đã đặt
+                  span.small.text-muted#modal_dh_soMon Đang tải...
+                #modal_dh_danhSachMon(style="max-height: 175px; overflow-y: auto; font-size: 12.5px;")
+                  .text-center.py-2.text-muted
+                    i.fa-solid.fa-spinner.fa-spin.me-1
+                    | Đang tải chi tiết món ăn...
+
+            .col-12.col-md-6
               label.form-label-with-icon
                 span.label-icon-badge.badge-green
                   i.fa-solid.fa-truck-fast
-                | Trạng thái đơn hàng
-              select#modal_dh_trangThaiDH.form-control-custom(name="trangThaiDonHang")
+                | Tiến trình đơn hàng
+              select#modal_dh_trangThaiDH.form-control-custom(name="trangThaiDonHang", onchange="kiemTraHienLyDoHuy(this.value)")
                 option(value="cho-xac-nhan") 🟠 Chờ xác nhận đơn
                 option(value="da-xac-nhan") 🔵 Đã nhận đơn &amp; chuyển bếp
                 option(value="dang-che-bien") 🟣 Bếp đang chiên gà
                 option(value="dang-giao") 🚚 Shipper đang giao tới khách
                 option(value="da-giao") 🟢 Hoàn tất đơn hàng thành công
-                option(value="da-huy") 🔴 Hủy đơn hàng
+                option(value="da-huy") 🔴 Hủy đơn hàng (Tự động hoàn kho)
+
+            .col-12.col-md-6
+              label.form-label-with-icon
+                span.label-icon-badge.badge-yellow
+                  i.fa-solid.fa-credit-card
+                | Trạng thái thanh toán
+              select#modal_dh_trangThaiTT.form-control-custom(name="trangThaiThanhToan")
+                option(value="chua-thanh-toan") ⏳ Chưa thanh toán
+                option(value="da-thanh-toan") 💳 Đã thanh toán xong
+
+            .col-12#modal_dh_lyDoHuyBox(style="display: none;")
+              label.form-label-with-icon
+                span.label-icon-badge.badge-pink
+                  i.fa-solid.fa-triangle-exclamation
+                | Lý do hủy đơn hàng
+              input#modal_dh_lyDoHuy.form-control-custom(type="text", name="lyDoHuy", placeholder="Nhập lý do hủy đơn (khách đổi ý, hết món...)")
+
+            .col-12
+              label.form-label-with-icon
+                span.label-icon-badge.badge-purple
+                  i.fa-solid.fa-pen
+                | Ghi chú nội bộ cửa hàng
+              input#modal_dh_ghiChuInput.form-control-custom(type="text", name="ghiChu", placeholder="Ghi chú giao hàng, xử lý đơn...")
 
             .col-12#modal_dh_ghiChuBox(style="display: none;")
               label.form-label-with-icon
                 span.label-icon-badge.badge-yellow
                   i.fa-solid.fa-note-sticky
-                | Ghi chú của khách
+                | Lời nhắn của khách khi đặt
               .p-2.small#modal_dh_ghiChu(style="background: #FFFDF8; border: 1px dashed #E8DCC8; border-radius: 8px; color: #665;") -
 
         .modal-footer
@@ -282,7 +321,19 @@ block content
       }
     });
 
-    function moModalXemDonHang(btn) {
+    function kiemTraHienLyDoHuy(trangThai) {
+      const box = document.getElementById("modal_dh_lyDoHuyBox");
+      if (box) {
+        box.style.display = trangThai === "da-huy" ? "block" : "none";
+      }
+    }
+
+    async function moModalXemDonHang(btnOrId) {
+      let btn = btnOrId;
+      if (typeof btnOrId === "string") {
+        btn = document.querySelector(`.btn-mini-view[data-id="${btnOrId}"]`);
+      }
+      if (!btn || !btn.dataset) return;
       const d = btn.dataset;
       const form = document.getElementById("formCapNhatDonHang");
       if (!form) return;
@@ -300,6 +351,11 @@ block content
       document.getElementById("modal_dh_ngay").textContent = d.ngay || "-";
       document.getElementById("modal_dh_trangThaiDH").value = d.trangthaidh || "cho-xac-nhan";
 
+      const elTrangThaiTT = document.getElementById("modal_dh_trangThaiTT");
+      if (elTrangThaiTT) elTrangThaiTT.value = d.trangthaitt || "chua-thanh-toan";
+
+      kiemTraHienLyDoHuy(d.trangthaidh);
+
       const ghiChuBox = document.getElementById("modal_dh_ghiChuBox");
       const ghiChu = document.getElementById("modal_dh_ghiChu");
       if (d.ghichu && d.ghichu.trim()) {
@@ -315,5 +371,49 @@ block content
       }
 
       window.openAdminModal("modalChiTietDonHang");
+
+      // Gọi RESTful API lấy chi tiết danh sách món ăn trong đơn
+      const dsMonContainer = document.getElementById("modal_dh_danhSachMon");
+      const soMonBadge = document.getElementById("modal_dh_soMon");
+      if (dsMonContainer) {
+        dsMonContainer.innerHTML = `<div class="text-center py-2 text-muted"><i class="fa-solid fa-spinner fa-spin me-1"></i> Đang tải danh sách món...</div>`;
+        try {
+          const res = await window.adminApi.get("/admin/api/don-hang/" + d.id);
+          const don = res.data || {};
+          const monList = don.danhSachMon || [];
+
+          if (document.getElementById("modal_dh_ghiChuInput")) {
+            document.getElementById("modal_dh_ghiChuInput").value = don.ghiChu || "";
+          }
+          if (document.getElementById("modal_dh_lyDoHuy")) {
+            document.getElementById("modal_dh_lyDoHuy").value = don.lyDoHuy || "";
+          }
+
+          if (soMonBadge) soMonBadge.textContent = `${monList.length} món`;
+
+          if (monList.length > 0) {
+            dsMonContainer.innerHTML = monList
+              .map(
+                (m) => `
+                  <div class="d-flex justify-content-between align-items-center py-1" style="border-bottom: 1px dashed #ECE2D8;">
+                    <div class="d-flex align-items-center gap-2">
+                      <img src="${m.hinhAnh || '/images/trang-chu/thuc-don-01.jpg'}" style="width: 28px; height: 28px; border-radius: 5px; object-fit: cover;" onerror="this.src='/images/trang-chu/thuc-don-01.jpg'"/>
+                      <div>
+                        <strong style="color: #4A3E3D;">${m.soLuong}x</strong>
+                        <span style="color: #2B2523; font-weight: 500;">${m.tenSanPham}</span>
+                      </div>
+                    </div>
+                    <strong style="color: #4A3E3D;">${Number(m.thanhTien || 0).toLocaleString('vi-VN')}đ</strong>
+                  </div>
+                `
+              )
+              .join("");
+          } else {
+            dsMonContainer.innerHTML = `<div class="text-muted small">Không có dữ liệu món ăn.</div>`;
+          }
+        } catch (err) {
+          dsMonContainer.innerHTML = `<div class="text-danger small">Không thể tải danh sách món.</div>`;
+        }
+      }
     }
 

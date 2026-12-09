@@ -138,20 +138,34 @@ block content
               = sanPham.giaGoc.toLocaleString('vi-VN') + 'đ'
             span.badge.bg-danger.rounded-pill Tiết kiệm 12%
 
-        //- 1. Chọn khẩu phần
-        - const danhMucSlug = sanPham.maDanhMuc ? sanPham.maDanhMuc.slug : ''
+        //- 1. Chọn khẩu phần / kích cỡ (Đồng bộ 100% cấu hình từ Admin, giữ fallback cho món gà cũ)
+        - const danhMucSlug = sanPham.maDanhMuc ? (sanPham.maDanhMuc.slug || '') : ''
         - const laMonGa = danhMucSlug.includes('ga')
+        - const laDoUong = danhMucSlug.includes('uong') || danhMucSlug.includes('tra') || danhMucSlug.includes('nuoc')
+        - const bienTheAdmin = Array.isArray(sanPham.bienTheKhauPhan) && sanPham.bienTheKhauPhan.length > 0 ? sanPham.bienTheKhauPhan : []
+        - const tuyChonAdmin = Array.isArray(sanPham.tuyChonThem) && sanPham.tuyChonThem.length > 0 ? sanPham.tuyChonThem : []
 
-        //- 1. Chọn khẩu phần / Kích cỡ (Chỉ hiện options khi là món gà)
-        if laMonGa
+        if bienTheAdmin.length > 0
+          .mb-4
+            .d-flex.justify-content-between.align-items-center.mb-2
+              span.fw-bold.small= laDoUong ? '1. Chọn kích cỡ ly:' : '1. Chọn khẩu phần:'
+              span.text-muted.small#selected-portion-text= bienTheAdmin[0].ten
+            .row.g-2#portion-group
+              each bt, idx in bienTheAdmin
+                - const colClass = bienTheAdmin.length === 2 ? 'col-6' : (bienTheAdmin.length >= 4 ? 'col-6 col-md-3' : 'col-4')
+                div(class=colClass)
+                  .portion-card.text-center.p-2.rounded-3(class=idx === 0 ? 'active' : '', data-price=bt.gia, data-name=bt.ten)
+                    .fw-bold.small= bt.ten
+                    .small.text-muted= Number(bt.gia || 0).toLocaleString('vi-VN') + 'đ'
+        else if laMonGa
           .mb-4
             .d-flex.justify-content-between.align-items-center.mb-2
               span.fw-bold.small 1. Chọn khẩu phần:
-              span.text-muted.small#selected-portion-text Tiêu chuẩn (2 miếng)
+              span.text-muted.small#selected-portion-text= sanPham.khauPhan ? `Tiêu chuẩn (${sanPham.khauPhan})` : 'Tiêu chuẩn (2 miếng)'
             .row.g-2#portion-group
               .col-4
-                .portion-card.active.text-center.p-2.rounded-3(data-price=sanPham.giaGoc, data-name="Tiêu chuẩn (2 miếng)")
-                  .fw-bold.small 2 Miếng
+                .portion-card.active.text-center.p-2.rounded-3(data-price=(sanPham.giaKhuyenMai || sanPham.giaGoc), data-name=(sanPham.khauPhan || '2 Miếng'))
+                  .fw-bold.small= sanPham.khauPhan || '2 Miếng'
                   .small.text-muted= (sanPham.giaKhuyenMai || sanPham.giaGoc).toLocaleString('vi-VN') + 'đ'
               .col-4
                 .portion-card.text-center.p-2.rounded-3(data-price=(sanPham.giaGoc * 1.8), data-name="Phần lớn (4 miếng)")
@@ -162,8 +176,16 @@ block content
                   .fw-bold.small Nửa con
                   .small.text-muted= (sanPham.giaGoc * 2.5).toLocaleString('vi-VN') + 'đ'
 
-        //- 2. Cấp độ cay sốt (Chỉ hiện khi là món gà)
-        if laMonGa
+        //- 2. Tùy chọn đi kèm linh hoạt theo danh mục (Cấp độ cay / Mức đá đường / Sốt chấm)
+        if tuyChonAdmin.length > 0
+          .mb-4
+            span.fw-bold.small.d-block.mb-2= laDoUong ? '2. Chọn mức đá / đường & tùy chọn:' : (laMonGa ? '2. Cấp độ cay sốt:' : '2. Tùy chọn đi kèm:')
+            .row.g-2#spicy-group
+              each tc, idx in tuyChonAdmin
+                .col-6
+                  .spicy-card.p-2.rounded-3(class=idx === 0 ? 'active' : '', data-spicy=tc)
+                    .fw-semibold.small= tc
+        else if laMonGa
           .mb-4
             span.fw-bold.small.d-block.mb-2 2. Cấp độ cay sốt:
             .row.g-2#spicy-group

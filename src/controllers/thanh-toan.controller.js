@@ -51,25 +51,40 @@ class ThanhToanController {
       }
 
       const danhSachMonChuanHoa = danhSachMon.map((item) => ({
-        maSanPham: item.id,
-        soLuong: Number(item.soLuong) || 1,
+        maSanPham: item.id || item.maSanPham,
+        soLuong: Math.max(1, Number(item.soLuong) || 1),
+        khauPhan: item.khauPhan || "",
+        capDoCay: item.capDoCay || "",
       }));
 
-            // Kiểm tra tính tiền giảm giá thật từ Database
+      // Kiểm tra và tính tiền giảm giá thật từ Database (đồng bộ hạn sử dụng, lượt dùng & giá biến thể)
       let tienGiamGia = 0;
       let maGiamGiaChuan = "";
+      let voucherHopLe = null;
       if (maGiamGia && maGiamGia.trim()) {
+        const homNay = new Date();
         const voucher = await KhuyenMai.findOne({
           maCode: maGiamGia.trim().toUpperCase(),
           trangThai: "hoat-dong",
         });
-        if (voucher) {
-          // Tính tổng tiền các món từ giá thật trong DB
+
+        const conHan =
+          voucher &&
+          (!voucher.ngayBatDau || new Date(voucher.ngayBatDau) <= homNay) &&
+          (!voucher.ngayKetThuc || new Date(voucher.ngayKetThuc) >= homNay);
+        const conLuot =
+          voucher &&
+          (!voucher.soLuotToiDa ||
+            voucher.soLuotToiDa === 0 ||
+            (voucher.daSuDung || 0) < voucher.soLuotToiDa);
+
+        if (voucher && conHan && conLuot) {
+          // Tính tổng tiền các món từ giá thật trong DB (bao gồm biến thể kích cỡ)
           let tongTienMon = 0;
           for (const item of danhSachMonChuanHoa) {
             const sp = await SanPham.findById(item.maSanPham);
             if (sp) {
-              const gia = (sp.giaKhuyenMai && sp.giaKhuyenMai > 0) ? sp.giaKhuyenMai : sp.giaGoc;
+              const gia = donHangService.tinhGiaThucTeMon(sp, item.khauPhan);
               tongTienMon += gia * item.soLuong;
             }
           }
@@ -77,6 +92,7 @@ class ThanhToanController {
           // Kiểm tra điều kiện đơn hàng tối thiểu
           if (tongTienMon >= (voucher.donHangToiThieu || 0)) {
             maGiamGiaChuan = voucher.maCode;
+            voucherHopLe = voucher;
             if (voucher.loaiGiamGia === "phan-tram") {
               tienGiamGia = Math.round((tongTienMon * voucher.giaTriGiam) / 100);
               if (voucher.giamToiDa > 0 && tienGiamGia > voucher.giamToiDa) {
@@ -85,8 +101,6 @@ class ThanhToanController {
             } else {
               tienGiamGia = voucher.giaTriGiam;
             }
-            // Tăng số lượt đã sử dụng của mã
-            await KhuyenMai.findByIdAndUpdate(voucher._id, { $inc: { daSuDung: 1 } });
           }
         }
       }
@@ -106,6 +120,11 @@ class ThanhToanController {
         tienGiamGia,
         phuongThucThanhToan: phuongThucThanhToan || "tien-mat",
       });
+
+      // Chỉ tăng lượt đã sử dụng của mã khi tạo đơn hàng thành công
+      if (voucherHopLe) {
+        await KhuyenMai.findByIdAndUpdate(voucherHopLe._id, { $inc: { daSuDung: 1 } });
+      }
 
       // Xác định đường dẫn chuyển hướng tiếp theo
       let redirectUrl = `/thanh-toan/thanh-cong?maDonHang=${donHangMoi.maDonHang}`;

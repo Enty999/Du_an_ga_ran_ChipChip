@@ -92,10 +92,22 @@ block content
                 )
 
               .col-12
-                label.form-label-custom Mô tả hương vị &amp; nguyên liệu
+                .bb-desc-toolbar
+                  label.form-label-custom.m-0 Mô tả hương vị &amp; nguyên liệu
+                  .bb-desc-ai-group
+                    input#aiDescPromptPageThem.bb-compact-input.bb-compact-input--ai(
+                      type="text",
+                      placeholder="✨ Ghi chú cho AI viết mô tả (tùy chọn)..."
+                    )
+                    button.bb-ai-magic-btn(
+                      type="button",
+                      onclick="window.taoMoTaAiSanPham(this, { promptSelector: '#aiDescPromptPageThem' })"
+                    )
+                      i.fa-solid.fa-wand-magic-sparkles
+                      span AI Viết mô tả
                 textarea.form-control-custom(
                   name="moTa",
-                  rows="4",
+                  rows="3",
                   placeholder="Mô tả độ giòn tan, nước sốt đặc trưng hoặc thành phần..."
                 )
 
@@ -108,16 +120,40 @@ block content
               | Hình ảnh &amp; Trạng thái
           .p-4
             .d-flex.flex-column.align-items-center.gap-2.mb-3
-              .image-preview-wrapper(style="width: 100px; height: 100px; border-radius: 12px; border: 2px solid #DCD4CC;")
+              .image-preview-wrapper(
+                style="width: 110px; height: 110px; border-radius: 12px; border: 2px solid #DCD4CC; cursor: zoom-in;",
+                onclick="window.openImageLightbox(document.getElementById('img-preview').src, 'Xem trước ảnh món ăn 1:1')"
+              )
                 img#img-preview(
                   src="/images/trang-chu/thuc-don-01.jpg",
                   alt="Xem trước ảnh",
                   style="width: 100%; height: 100%; object-fit: cover;"
                 )
-              small.text-muted(style="font-size: 11px;") Xem trước hiển thị trên Menu
+              small.text-muted(style="font-size: 11px;") Nhấn vào ảnh để phóng to 1:1
 
             .mb-3
-              label.form-label-custom Đường dẫn ảnh (URL)
+              label.form-label-custom Hình ảnh món ăn
+              .d-flex.flex-column.gap-2.mb-2
+                .d-flex.gap-2
+                  label.bb-btn-upload-sm.flex-fill.justify-content-center
+                    i.fa-solid.fa-cloud-arrow-up
+                    span Tải ảnh từ máy
+                    input(
+                      type="file",
+                      accept="image/*",
+                      style="display: none;",
+                      onchange="window.xuLiTaiAnhNen(this, 'input-hinh-anh', 'img-preview', 'san-pham')"
+                    )
+                  button.bb-ai-magic-btn.flex-fill.justify-content-center(
+                    type="button",
+                    onclick="window.renderAnhAiSanPham(this, { promptSelector: '#aiImgPromptPageThem', inputUrlId: 'input-hinh-anh', previewImgId: 'img-preview' })"
+                  )
+                    i.fa-solid.fa-wand-magic-sparkles
+                    span Tạo ảnh AI 1:1
+                input#aiImgPromptPageThem.bb-compact-input.bb-compact-input--ai(
+                  type="text",
+                  placeholder="✨ Gợi ý thêm cho AI vẽ ảnh (tùy chọn)..."
+                )
               input#input-hinh-anh.form-control-custom(
                 type="text",
                 name="hinhAnh",

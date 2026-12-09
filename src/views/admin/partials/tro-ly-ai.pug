@@ -1,0 +1,1694 @@
+//- ============================================================================
+//- WIDGET TRỢ LÝ AI CỬA HÀNG GÀ RÁN CHIPCHIP
+//- (Phong cách Luxury Rose-Gold & Champagne LED • Đồng bộ 100% màu Web BATHBOOM)
+//- ============================================================================
+.bb-ai-widget#bbAiWidget
+  //- Nút nổi góc phải dưới (Tách biệt vị trí riêng với khung chat, không bao giờ nằm đè giữa bảng)
+  button.bb-ai-fab#bbAiFab(type="button", title="Nhấn để mở Trợ lý AI • Giữ chuột để kéo dọc mép màn hình")
+    span.bb-ai-fab-led
+    span.bb-ai-fab-inner
+      span.bb-ai-fab-orb
+        i.fa-solid.fa-wand-magic-sparkles
+      span.bb-ai-fab-text
+        span.bb-ai-fab-label Trợ lý AI
+        span.bb-ai-fab-sub ChipChip
+      span.bb-ai-fab-live
+
+  //- Cửa sổ Chat AI (Kéo di chuyển bằng Header + Kéo thu phóng kích thước 8 cạnh/góc)
+  .bb-ai-window#bbAiWindow
+    //- 8 tay nắm kéo thu phóng kích thước hộp chat (Resize Handles)
+    .bb-ai-resize-handle.bb-resize-n(data-resize="n", title="Kéo để thay đổi chiều cao")
+    .bb-ai-resize-handle.bb-resize-s(data-resize="s", title="Kéo để thay đổi chiều cao")
+    .bb-ai-resize-handle.bb-resize-w(data-resize="w", title="Kéo để thay đổi chiều rộng")
+    .bb-ai-resize-handle.bb-resize-e(data-resize="e", title="Kéo để thay đổi chiều rộng")
+    .bb-ai-resize-handle.bb-resize-nw(data-resize="nw", title="Kéo góc để thu phóng hộp chat")
+    .bb-ai-resize-handle.bb-resize-ne(data-resize="ne", title="Kéo góc để thu phóng hộp chat")
+    .bb-ai-resize-handle.bb-resize-sw(data-resize="sw", title="Kéo góc để thu phóng hộp chat")
+    .bb-ai-resize-handle.bb-resize-se(data-resize="se", title="Kéo góc để thu phóng hộp chat")
+
+    .bb-ai-window-led
+    .bb-ai-window-body
+      //- Header (Thanh nắm kéo thả vị trí)
+      .bb-ai-header#bbAiDragHandle(title="Giữ chuột tại thanh tiêu đề để kéo di chuyển • Kéo các viền/góc để thu phóng")
+        .bb-ai-header-shimmer
+        .bb-ai-header-info
+          .bb-ai-avatar
+            .bb-ai-avatar-ring
+            i.fa-solid.fa-wand-magic-sparkles
+            span.bb-ai-online-dot
+          .bb-ai-header-text
+            .bb-ai-title-row
+              h4.bb-ai-title Trợ lý ChipChip
+              span.bb-ai-badge-pro AI
+            p.bb-ai-subtitle Trực tuyến • Hỗ trợ quản lý cửa hàng
+        .bb-ai-header-actions(onmousedown="event.stopPropagation()", ontouchstart="event.stopPropagation()")
+          button.bb-ai-icon-btn#bbAiExpandBtn(type="button", onclick="toggleBbAiExpand()", title="Phóng to / Thu nhỏ khung chat")
+            i.fa-solid.fa-up-right-and-down-left-from-center
+          button.bb-ai-icon-btn(type="button", onclick="clearBbAiChat()", title="Làm mới cuộc trò chuyện")
+            i.fa-solid.fa-rotate-right
+          button.bb-ai-icon-btn(type="button", onclick="toggleBbAiChat(false)", title="Thu gọn cửa sổ")
+            i.fa-solid.fa-xmark
+
+      //- Thanh gợi ý thao tác nhanh
+      .bb-ai-quickbar#bbAiQuickbar
+        button.bb-ai-chip(type="button", onclick="sendBbAiQuickPrompt('Báo cáo doanh thu và đơn hàng hôm nay của quán')")
+          i.fa-solid.fa-chart-pie
+          | Doanh thu
+        button.bb-ai-chip(type="button", onclick="sendBbAiQuickPrompt('Kiểm tra các đơn hàng đang chờ xác nhận')")
+          i.fa-solid.fa-receipt
+          | Đơn chờ duyệt
+        button.bb-ai-chip(type="button", onclick="sendBbAiQuickPrompt('Món nào bán chạy nhất và món nào sắp hết hàng?')")
+          i.fa-solid.fa-drumstick-bite
+          | Thực đơn
+        button.bb-ai-chip(type="button", onclick="sendBbAiQuickPrompt('Xem các mã giảm giá khuyến mãi đang áp dụng')")
+          i.fa-solid.fa-ticket
+          | Mã giảm giá
+
+      //- Danh sách tin nhắn
+      .bb-ai-messages#bbAiMessages
+
+      //- Thanh xem trước ảnh khi dán Ctrl+V hoặc chọn ảnh
+      .bb-ai-image-bar#bbAiImageBar(style="display: none;")
+        .bb-ai-image-thumb-wrap
+          img#bbAiImagePreview(src="", alt="Ảnh đính kèm")
+          button.bb-ai-image-remove(type="button", onclick="clearBbAiPastedImage()", title="Gỡ ảnh") &times;
+        .bb-ai-image-meta
+          span.bb-ai-image-title Đã đính kèm hình ảnh
+          span.bb-ai-image-sub Trợ lý sẽ xem ảnh và đối chiếu thông tin quán
+
+      //- Khung nhập tin nhắn
+      form.bb-ai-input-area#bbAiForm(onsubmit="handleBbAiSubmit(event)")
+        label.bb-ai-attach-btn#bbAiAttachLabel(title="Gửi ảnh món ăn / hóa đơn (hoặc nhấn Ctrl+V để dán ảnh)")
+          i.fa-regular.fa-image
+          input#bbAiFileInput(type="file", accept="image/*", style="display: none;", onchange="handleBbAiFileSelect(this)")
+        input.bb-ai-input#bbAiInput(
+          type="text",
+          placeholder="Hỏi doanh thu, kiểm tra đơn, thêm/sửa món hoặc dán ảnh...",
+          autocomplete="off"
+        )
+        button.bb-ai-send-btn#bbAiSendBtn(type="submit", title="Gửi yêu cầu")
+          i.fa-solid.fa-paper-plane
+
+style.
+  /* ==========================================================================
+     1. HIỆU ỨNG CHUYỂN TRANG ADMIN (PAGE TRANSITION & LASER PROGRESS BAR)
+     ========================================================================== */
+  @keyframes bbLaserProgress {
+    0% { width: 0%; opacity: 1; }
+    40% { width: 65%; opacity: 1; }
+    85% { width: 90%; opacity: 1; }
+    100% { width: 96%; opacity: 1; }
+  }
+  @keyframes bbPageEnter {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .admin-container {
+    animation: bbPageEnter 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .bb-page-loader-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 3.5px;
+    width: 0%;
+    z-index: 99999;
+    background: linear-gradient(90deg, #C98F91, #E5C185, #8E9F8E, #C98F91);
+    background-size: 200% 100%;
+    box-shadow: 0 0 12px rgba(201, 143, 145, 0.8), 0 0 6px rgba(229, 193, 133, 0.8);
+    opacity: 0;
+    pointer-events: none;
+    transition: width 0.25s ease, opacity 0.25s ease;
+  }
+  .bb-page-loader-bar.is-loading {
+    opacity: 1;
+    animation: bbLaserProgress 1.6s cubic-bezier(0.16, 1, 0.3, 1) forwards, bbGradientFlow 2s linear infinite;
+  }
+  .bb-page-transition-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 99980;
+    background: rgba(251, 246, 240, 0.62);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease;
+  }
+  .bb-page-transition-overlay.is-active {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .bb-page-loader-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 22px;
+    border-radius: 18px;
+    background: #FFFDFB;
+    border: 2px solid #C98F91;
+    box-shadow: 0 16px 42px rgba(74, 62, 61, 0.16), 0 0 0 4px rgba(201, 143, 145, 0.15);
+    transform: translateY(6px) scale(0.98);
+    transition: transform 0.22s ease;
+  }
+  .bb-page-transition-overlay.is-active .bb-page-loader-card {
+    transform: translateY(0) scale(1);
+  }
+  .bb-page-loader-orb {
+    position: relative;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #FCEEEF, #FAF0E4);
+    color: #B97A7D;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+  }
+  .bb-page-loader-ring {
+    position: absolute;
+    inset: -2px;
+    border-radius: 50%;
+    border: 2.5px solid transparent;
+    border-top-color: #C98F91;
+    border-right-color: #D4AF37;
+    animation: bbLedSpin 0.85s linear infinite;
+  }
+  .bb-page-loader-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .bb-page-loader-title {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: #4A3E3D;
+  }
+  .bb-page-loader-sub {
+    font-size: 11px;
+    font-weight: 600;
+    color: #8D7B6F;
+  }
+
+  /* ==========================================================================
+     2. WIDGET TRỢ LÝ AI PHONG CÁCH LUXURY ROSE-GOLD & CHAMPAGNE LED
+     ========================================================================== */
+  @keyframes bbLedSpin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+  @keyframes bbGradientFlow {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+  @keyframes bbFloatSlow {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-3px); }
+  }
+  @keyframes bbOrbBreath {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(201, 143, 145, 0.45), 0 4px 12px rgba(201, 143, 145, 0.35); transform: scale(1); }
+    50% { box-shadow: 0 0 0 5px rgba(229, 193, 133, 0.25), 0 6px 18px rgba(201, 143, 145, 0.55); transform: scale(1.04); }
+  }
+  @keyframes bbShimmerSweep {
+    0% { transform: translateX(-130%) skewX(-20deg); }
+    100% { transform: translateX(230%) skewX(-20deg); }
+  }
+  @keyframes bbOrbCorePulse {
+    0%, 100% { transform: scale(0.94); }
+    50% { transform: scale(1.06); }
+  }
+  @keyframes bbOrbWaveBar {
+    0%, 100% { height: 5px; opacity: 0.45; }
+    50% { height: 15px; opacity: 1; }
+  }
+
+  .bb-ai-widget {
+    position: fixed;
+    right: 22px;
+    bottom: 22px;
+    z-index: 9990;
+    font-family: 'Be Vietnam Pro', 'Plus Jakarta Sans', sans-serif;
+    user-select: none;
+  }
+
+  /* NÚT NỔI (FAB) CỐ ĐỊNH GỌN Ở GÓC PHẢI DƯỚI - TÔNG HỒNG ĐẤT & VÀNG CHAMPAGNE */
+  .bb-ai-fab {
+    position: fixed;
+    right: 22px;
+    bottom: 22px;
+    z-index: 9991;
+    padding: 2.5px;
+    border-radius: 999px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    overflow: hidden;
+    box-shadow: 0 10px 26px rgba(138, 92, 94, 0.32), 0 2px 8px rgba(74, 62, 61, 0.15);
+    animation: bbFloatSlow 3.4s ease-in-out infinite;
+    transition: transform 0.22s ease, box-shadow 0.22s ease;
+  }
+  .bb-ai-widget.is-chat-open .bb-ai-fab {
+    display: none !important;
+  }
+  .bb-ai-fab:hover {
+    transform: translateY(-2px) scale(1.03);
+    box-shadow: 0 14px 32px rgba(138, 92, 94, 0.44);
+  }
+  .bb-ai-fab-led {
+    position: absolute;
+    inset: -120%;
+    background: conic-gradient(
+      from 0deg,
+      #C98F91,
+      #E5C185,
+      #FFF8F0,
+      #8E9F8E,
+      #D4A373,
+      #C98F91
+    );
+    animation: bbLedSpin 4s linear infinite;
+    z-index: 0;
+  }
+  .bb-ai-fab-inner {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 16px 8px 10px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #4A3E3D 0%, #5E4E4C 55%, #7A5C5D 100%);
+    color: #FFFDFB;
+    overflow: hidden;
+  }
+  .bb-ai-fab-inner::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 45%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 248, 240, 0.22), transparent);
+    animation: bbShimmerSweep 3.8s infinite;
+  }
+  .bb-ai-fab-orb {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #E5C185 0%, #C98F91 100%);
+    color: #3D312E;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    animation: bbOrbBreath 2.8s ease-in-out infinite;
+  }
+  .bb-ai-fab-text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 1.15;
+  }
+  .bb-ai-fab-label {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #FFFDFB;
+  }
+  .bb-ai-fab-sub {
+    font-size: 10px;
+    font-weight: 600;
+    color: #F0DFC8;
+  }
+  .bb-ai-fab-live {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #66BB6A;
+    box-shadow: 0 0 8px #66BB6A;
+  }
+
+  /* KHUNG CỬA SỔ CHAT VIỀN LED ROSE-GOLD & CHAMPAGNE SANG TRỌNG */
+  .bb-ai-window {
+    position: fixed;
+    right: 22px;
+    bottom: 22px;
+    z-index: 9992;
+    display: none;
+    width: 415px;
+    min-width: 335px;
+    max-width: calc(100vw - 16px);
+    height: 590px;
+    min-height: 400px;
+    max-height: calc(100vh - 16px);
+    padding: 2.5px;
+    border-radius: 22px;
+    overflow: hidden;
+    box-shadow: 0 22px 60px rgba(60, 46, 44, 0.28), 0 0 0 1px rgba(141, 123, 111, 0.25);
+    user-select: text;
+  }
+  .bb-ai-window.is-open {
+    display: flex;
+    animation: bbAiSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .bb-ai-window-led {
+    position: absolute;
+    inset: -80%;
+    background: conic-gradient(
+      from 0deg,
+      #C98F91,
+      #E5C185,
+      #8E9F8E,
+      #F3D5B5,
+      #B87B7E,
+      #C98F91
+    );
+    animation: bbLedSpin 6s linear infinite;
+    z-index: 0;
+  }
+  .bb-ai-window-body {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    background: #FFFDFB;
+    border-radius: 19.5px;
+    overflow: hidden;
+  }
+
+  /* 8 TAY NẮM KÉO THU PHÓNG KÍCH THƯỚC (RESIZE HANDLES) */
+  .bb-ai-resize-handle { position: absolute; z-index: 20; }
+  .bb-resize-n { top: 0; left: 14px; right: 14px; height: 7px; cursor: ns-resize; }
+  .bb-resize-s { bottom: 0; left: 14px; right: 14px; height: 7px; cursor: ns-resize; }
+  .bb-resize-w { left: 0; top: 14px; bottom: 14px; width: 7px; cursor: ew-resize; }
+  .bb-resize-e { right: 0; top: 14px; bottom: 14px; width: 7px; cursor: ew-resize; }
+  .bb-resize-nw { top: 0; left: 0; width: 15px; height: 15px; cursor: nwse-resize; }
+  .bb-resize-ne { top: 0; right: 0; width: 15px; height: 15px; cursor: nesw-resize; }
+  .bb-resize-sw { bottom: 0; left: 0; width: 15px; height: 15px; cursor: nesw-resize; }
+  .bb-resize-se { bottom: 0; right: 0; width: 15px; height: 15px; cursor: nwse-resize; }
+
+  @keyframes bbAiSlideUp {
+    from { opacity: 0; transform: translateY(14px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  /* HEADER ESPRESSO & ROSE-GOLD ĐỒNG BỘ GIAO DIỆN ADMIN */
+  .bb-ai-header {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 13px 15px;
+    background: linear-gradient(135deg, #433635 0%, #5B4947 52%, #7D5E5F 100%);
+    color: #FFF8F0;
+    border-bottom: 1.5px solid #D9B89C;
+    cursor: grab;
+    user-select: none;
+    overflow: hidden;
+  }
+  .bb-ai-header:active { cursor: grabbing; }
+  .bb-ai-header-shimmer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 35%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 245, 235, 0.1), transparent);
+    animation: bbShimmerSweep 5s infinite;
+    pointer-events: none;
+  }
+  .bb-ai-header-info {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    position: relative;
+    z-index: 1;
+    min-width: 0;
+    flex: 1;
+  }
+  .bb-ai-header-text {
+    min-width: 0;
+    flex: 1;
+  }
+  .bb-ai-title-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .bb-ai-avatar {
+    position: relative;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #F5E1C8 0%, #D99B9E 100%);
+    color: #3D312E;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: 800;
+    animation: bbOrbBreath 3s ease-in-out infinite;
+    flex-shrink: 0;
+  }
+  .bb-ai-online-dot {
+    position: absolute;
+    bottom: -2px;
+    right: -2px;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: #66BB6A;
+    border: 2px solid #433635;
+  }
+  .bb-ai-title {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 800;
+    color: #FFFDF9;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bb-ai-badge-pro {
+    font-size: 9.5px;
+    font-weight: 800;
+    padding: 1.5px 7px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #F3D5B5, #E5C185);
+    color: #3D312E;
+    flex-shrink: 0;
+  }
+  .bb-ai-subtitle {
+    margin: 2px 0 0;
+    font-size: 11px;
+    color: #EAD8C8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bb-ai-header-actions {
+    display: flex;
+    gap: 5px;
+    position: relative;
+    z-index: 1;
+  }
+  .bb-ai-icon-btn {
+    width: 29px;
+    height: 29px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 248, 240, 0.22);
+    background: rgba(255, 248, 240, 0.1);
+    color: #FFF8F0;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    transition: all 0.2s;
+  }
+  .bb-ai-icon-btn:hover {
+    background: rgba(229, 193, 133, 0.28);
+    border-color: #E5C185;
+    transform: translateY(-1px);
+  }
+
+  /* THANH GỢI Ý NHANH */
+  .bb-ai-quickbar {
+    display: flex;
+    gap: 6px;
+    padding: 9px 12px;
+    background: #FAF5F0;
+    border-bottom: 1.5px solid #EAE0D5;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .bb-ai-quickbar::-webkit-scrollbar { display: none; }
+  .bb-ai-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid #DFCFC2;
+    background: #FFFFFF;
+    color: #4A3E3D;
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .bb-ai-chip i { color: #C98F91; }
+  .bb-ai-chip:hover:not(:disabled) {
+    background: #4A3E3D;
+    color: #FFF8F0;
+    border-color: #4A3E3D;
+    transform: translateY(-1px);
+  }
+  .bb-ai-chip:hover:not(:disabled) i { color: #E5C185; }
+  .bb-ai-chip:disabled, .bb-ai-sug-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed !important;
+    transform: none !important;
+  }
+
+  /* KHUNG TIN NHẮN */
+  .bb-ai-messages {
+    flex: 1;
+    padding: 14px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: #FCF9F6;
+  }
+  .bb-ai-msg {
+    display: flex;
+    flex-direction: column;
+    max-width: 91%;
+    font-size: 13px;
+    line-height: 1.58;
+    animation: bbAiSlideUp 0.2s ease-out;
+  }
+  .bb-ai-msg--user { align-self: flex-end; }
+  .bb-ai-msg--bot { align-self: flex-start; }
+  .bb-ai-bubble {
+    padding: 11px 14px;
+    border-radius: 16px;
+    word-break: break-word;
+  }
+  .bb-ai-msg--user .bb-ai-bubble {
+    background: linear-gradient(135deg, #4A3E3D 0%, #63514F 100%);
+    color: #FFF8F0;
+    border-bottom-right-radius: 4px;
+    box-shadow: 0 4px 12px rgba(74, 62, 61, 0.16);
+  }
+  .bb-ai-msg--bot .bb-ai-bubble {
+    background: #FFFFFF;
+    color: #3D3230;
+    border: 1.5px solid #EAE0D5;
+    border-bottom-left-radius: 4px;
+    box-shadow: 0 3px 10px rgba(141, 123, 111, 0.07);
+  }
+  .bb-ai-list-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    margin: 3px 0;
+    padding: 2px 0;
+  }
+  .bb-ai-list-bullet {
+    color: #C98F91;
+    font-weight: 800;
+    font-size: 11.5px;
+    line-height: 1.55;
+    flex-shrink: 0;
+  }
+  .bb-ai-code-pill {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 6px;
+    background: #F5EBE1;
+    color: #5A4338;
+    border: 1px solid #DFCBB8;
+    font-family: monospace;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .bb-ai-msg-img {
+    max-width: 175px;
+    max-height: 175px;
+    border-radius: 11px;
+    margin-bottom: 6px;
+    border: 1.5px solid rgba(255,255,255,0.3);
+    object-fit: cover;
+  }
+
+  /* HIỆU ỨNG QUẢ CẦU AI SUY NGHĨ (TÔNG ROSE-GOLD & CHAMPAGNE) */
+  .bb-thinking-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 14px;
+    background: linear-gradient(135deg, #FFFDFB 0%, #FAF2EA 100%);
+    color: #4A3E3D;
+    border-radius: 16px;
+    border-bottom-left-radius: 4px;
+    border: 1.5px solid #DFC4B2;
+    box-shadow: 0 6px 18px rgba(201, 143, 145, 0.15);
+  }
+  .bb-thinking-orb {
+    position: relative;
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .bb-orb-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    padding: 2.5px;
+    background: conic-gradient(from 0deg, #C98F91, #E5C185, #8E9F8E, #C98F91);
+    animation: bbLedSpin 1.35s linear infinite;
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+  }
+  .bb-orb-core {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #F3D5B5, #C98F91);
+    box-shadow: 0 0 10px rgba(201, 143, 145, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10.5px;
+    color: #3D312E;
+    animation: bbOrbCorePulse 1.8s ease-in-out infinite;
+  }
+  .bb-thinking-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1;
+  }
+  .bb-thinking-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #4A3E3D;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .bb-thinking-sub {
+    font-size: 11px;
+    color: #8D7B6F;
+  }
+  .bb-thinking-wave {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 15px;
+  }
+  .bb-thinking-wave span {
+    width: 3px;
+    height: 8px;
+    border-radius: 99px;
+    background: linear-gradient(180deg, #C98F91, #D4AF37);
+    animation: bbOrbWaveBar 1s ease-in-out infinite;
+  }
+  .bb-thinking-wave span:nth-child(2) { animation-delay: 0.15s; }
+  .bb-thinking-wave span:nth-child(3) { animation-delay: 0.3s; }
+  .bb-thinking-wave span:nth-child(4) { animation-delay: 0.45s; }
+
+  /* THẺ XÁC NHẬN THAO TÁC */
+  .bb-ai-action-card {
+    margin-top: 9px;
+    background: #FFFDFB;
+    border: 2px solid #C98F91;
+    border-radius: 15px;
+    padding: 12px 14px;
+    box-shadow: 0 6px 18px rgba(201, 143, 145, 0.15);
+  }
+  .bb-ai-action-title {
+    font-size: 13px;
+    font-weight: 800;
+    color: #4A3E3D;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 5px;
+  }
+  .bb-ai-action-summary {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #5C4438;
+    margin-bottom: 7px;
+  }
+  .bb-ai-action-details {
+    margin: 0 0 10px;
+    padding-left: 17px;
+    font-size: 12px;
+    color: #6B564C;
+  }
+  .bb-ai-action-btns {
+    display: flex;
+    gap: 8px;
+  }
+  .bb-ai-btn-confirm {
+    flex: 1;
+    padding: 7px 12px;
+    border-radius: 10px;
+    border: none;
+    background: #557A56;
+    color: #FFFFFF;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .bb-ai-btn-confirm:hover {
+    background: #436344;
+    transform: translateY(-1px);
+  }
+  .bb-ai-btn-cancel {
+    padding: 7px 12px;
+    border-radius: 10px;
+    border: 1px solid #D5C6B8;
+    background: #F7F1EB;
+    color: #5A4D4A;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .bb-ai-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .bb-ai-sug-btn {
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid #DFC8B8;
+    background: #FFF9F5;
+    color: #5A4338;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .bb-ai-sug-btn:hover:not(:disabled) {
+    background: #C98F91;
+    color: #FFFFFF;
+    border-color: #C98F91;
+    transform: translateY(-1px);
+  }
+
+  /* THANH ĐÍNH KÈM ẢNH & KHUNG NHẬP */
+  .bb-ai-image-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    background: #FFF6EC;
+    border-top: 1.5px solid #E6D5C3;
+  }
+  .bb-ai-image-thumb-wrap {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    border-radius: 9px;
+    overflow: hidden;
+    border: 1.5px solid #C98F91;
+    flex-shrink: 0;
+  }
+  .bb-ai-image-thumb-wrap img { width: 100%; height: 100%; object-fit: cover; }
+  .bb-ai-image-remove {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: none;
+    background: #D32F2F;
+    color: #FFF;
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .bb-ai-image-meta { display: flex; flex-direction: column; font-size: 11px; }
+  .bb-ai-image-title { font-weight: 700; color: #3D312E; }
+  .bb-ai-image-sub { color: #7D6D68; }
+  .bb-ai-input-area {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    background: #FFFFFF;
+    border-top: 1.5px solid #EBE0D5;
+  }
+  .bb-ai-input-area.is-busy { background: #F7F2EC; }
+  .bb-ai-attach-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    border: 1.5px solid #E4D7C9;
+    background: #FAF5F0;
+    color: #5A4D49;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.2s;
+  }
+  .bb-ai-attach-btn:hover { border-color: #C98F91; color: #C98F91; }
+  .bb-ai-attach-btn.is-disabled { opacity: 0.45; pointer-events: none; }
+  .bb-ai-input {
+    flex: 1;
+    border: 1.5px solid #E0D3C6;
+    border-radius: 11px;
+    padding: 9px 12px;
+    font-size: 12.5px;
+    outline: none;
+    background: #FCF9F5;
+    color: #2B2523;
+    transition: all 0.2s;
+  }
+  .bb-ai-input:focus {
+    border-color: #C98F91;
+    background: #FFFFFF;
+    box-shadow: 0 0 0 3px rgba(201, 143, 145, 0.16);
+  }
+  .bb-ai-input:disabled {
+    background: #EFE8E0;
+    color: #8C7B73;
+    cursor: not-allowed;
+  }
+  .bb-ai-send-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    border: none;
+    background: linear-gradient(135deg, #C98F91 0%, #B57678 100%);
+    color: #FFFDFB;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 14px;
+    box-shadow: 0 4px 12px rgba(201, 143, 145, 0.35);
+    transition: all 0.2s;
+  }
+  .bb-ai-send-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(201, 143, 145, 0.5);
+  }
+  .bb-ai-send-btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+script.
+  (function () {
+    const STORAGE_KEY = "chipchip_admin_ai_chat_v6";
+    const OPEN_STATE_KEY = "chipchip_admin_ai_open_v6";
+    const WIN_POS_KEY = "chipchip_admin_ai_win_pos_v6";
+    const SIZE_STATE_KEY = "chipchip_admin_ai_size_v6";
+    let chatHistory = [];
+    let pastedImageBase64 = "";
+    let isAiThinking = false;
+    let isExpandedMode = false;
+
+    /* ========================================================================
+       1. HIỆU ỨNG CHUYỂN TRANG MƯỢT MÀ (PAGE TRANSITION LOADER)
+       ======================================================================== */
+    window.triggerBbPageTransition = function (targetUrl, customLabel) {
+      const bar = document.getElementById("bbPageLoaderBar");
+      const overlay = document.getElementById("bbPageTransitionOverlay");
+      const titleEl = document.getElementById("bbPageLoaderTitle");
+      if (bar) bar.classList.add("is-loading");
+      if (titleEl && customLabel) titleEl.textContent = customLabel;
+      if (overlay) overlay.classList.add("is-active");
+      setTimeout(() => {
+        window.location.href = targetUrl;
+      }, 160);
+    };
+
+    function initAdminPageTransitions() {
+      // Ẩn overlay khi bấm nút Back trình duyệt (bfcache)
+      window.addEventListener("pageshow", () => {
+        const bar = document.getElementById("bbPageLoaderBar");
+        const overlay = document.getElementById("bbPageTransitionOverlay");
+        if (bar) bar.classList.remove("is-loading");
+        if (overlay) overlay.classList.remove("is-active");
+      });
+
+      document.addEventListener("click", (e) => {
+        const link = e.target.closest("a[href]");
+        if (!link) return;
+        const href = link.getAttribute("href") || "";
+        if (
+          !href ||
+          href.startsWith("#") ||
+          href.startsWith("javascript:") ||
+          link.target === "_blank" ||
+          e.ctrlKey ||
+          e.metaKey ||
+          e.shiftKey
+        ) {
+          return;
+        }
+        try {
+          const u = new URL(href, window.location.origin);
+          if (u.origin !== window.location.origin) return;
+          if (u.href === window.location.href) return;
+
+          const labelText = (link.textContent || "").trim();
+          const displayLabel = labelText
+            ? `Đang chuyển tới ${labelText}...`
+            : "Đang tải trang quản trị...";
+
+          e.preventDefault();
+          window.triggerBbPageTransition(u.href, displayLabel);
+        } catch (err) {}
+      });
+    }
+
+    /* ========================================================================
+       2. TRỢ LÝ AI CHAT & KÉO THẢ / THU PHÓNG
+       ======================================================================== */
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function decorateSuggestionLabel(rawLabel) {
+      const lbl = String(rawLabel || "").trim();
+      if (!lbl) return "✨ Gợi ý";
+      if (/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}✨🍗🍔🍟📊📦🎟️✅➕🔍🔥💰👋]/u.test(lbl)) {
+        return lbl;
+      }
+      const lower = lbl.toLowerCase();
+      if (lower.includes("doanh thu") || lower.includes("thống kê") || lower.includes("báo cáo")) return "📊 " + lbl;
+      if (lower.includes("duyệt") || lower.includes("xác nhận")) return "✅ " + lbl;
+      if (lower.includes("đơn")) return "📦 " + lbl;
+      if (lower.includes("thêm") || lower.includes("tạo")) return "➕ " + lbl;
+      if (lower.includes("thực đơn") || lower.includes("món") || lower.includes("gà")) return "🍗 " + lbl;
+      if (lower.includes("kho") || lower.includes("tồn")) return "🔥 " + lbl;
+      if (lower.includes("voucher") || lower.includes("khuyến mãi") || lower.includes("giảm giá")) return "🎟️ " + lbl;
+      if (lower.includes("khách") || lower.includes("người dùng") || lower.includes("tài khoản")) return "👤 " + lbl;
+      if (lower.includes("danh mục")) return "🏷️ " + lbl;
+      return "✨ " + lbl;
+    }
+
+    function formatMarkdown(text) {
+      const rawLines = String(text || "").split(/\r?\n/);
+      const htmlLines = [];
+
+      for (let line of rawLines) {
+        let s = escapeHtml(line.trim());
+        if (!s) {
+          htmlLines.push("<div style='height:5px;'></div>");
+          continue;
+        }
+        s = s.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+        s = s.replace(/`([^`]+)`/g, '<code class="bb-ai-code-pill">$1</code>');
+        s = s.replace(/(#CC-[A-Z0-9-]+)/g, '<code class="bb-ai-code-pill">$1</code>');
+
+        const bulletMatch = s.match(/^(\*|-|•)\s+(.+)$/);
+        if (bulletMatch) {
+          htmlLines.push(
+            `<div class="bb-ai-list-item"><span class="bb-ai-list-bullet">✦</span><div>${bulletMatch[2]}</div></div>`
+          );
+          continue;
+        }
+
+        const numMatch = s.match(/^(\d+)\.\s+(.+)$/);
+        if (numMatch) {
+          htmlLines.push(
+            `<div class="bb-ai-list-item"><span class="bb-ai-list-bullet">${numMatch[1]}.</span><div>${numMatch[2]}</div></div>`
+          );
+          continue;
+        }
+
+        htmlLines.push(`<div>${s}</div>`);
+      }
+
+      return htmlLines.join("");
+    }
+
+    function setAiBusyState(busy) {
+      isAiThinking = Boolean(busy);
+      const inp = document.getElementById("bbAiInput");
+      const sendBtn = document.getElementById("bbAiSendBtn");
+      const form = document.getElementById("bbAiForm");
+      const attachLabel = document.getElementById("bbAiAttachLabel");
+      const fileInp = document.getElementById("bbAiFileInput");
+
+      if (inp) {
+        inp.disabled = isAiThinking;
+        inp.placeholder = isAiThinking
+          ? "Trợ lý đang suy nghĩ, vui lòng chờ giây lát..."
+          : "Hỏi doanh thu, kiểm tra đơn, thêm/sửa món hoặc dán ảnh...";
+      }
+      if (sendBtn) sendBtn.disabled = isAiThinking;
+      if (fileInp) fileInp.disabled = isAiThinking;
+      if (form) form.classList.toggle("is-busy", isAiThinking);
+      if (attachLabel) attachLabel.classList.toggle("is-disabled", isAiThinking);
+
+      document.querySelectorAll(".bb-ai-chip, .bb-ai-sug-btn").forEach((btn) => {
+        btn.disabled = isAiThinking;
+      });
+    }
+
+    function saveHistory() {
+      try {
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(chatHistory.slice(-24)));
+      } catch (e) {}
+    }
+
+    function loadHistory() {
+      try {
+        const raw = sessionStorage.getItem(STORAGE_KEY);
+        if (raw) chatHistory = JSON.parse(raw) || [];
+      } catch (e) {
+        chatHistory = [];
+      }
+    }
+
+    function scrollToBottom() {
+      const box = document.getElementById("bbAiMessages");
+      if (box) box.scrollTop = box.scrollHeight;
+    }
+
+    function renderWelcomeMessage() {
+      const box = document.getElementById("bbAiMessages");
+      if (!box) return;
+      box.innerHTML = `
+        <div class="bb-ai-msg bb-ai-msg--bot">
+          <div class="bb-ai-bubble">
+            👋 Chào bạn! Mình là <strong>Trợ lý ChipChip</strong> 🍗<br>
+            Bạn cần kiểm tra <strong>doanh thu</strong>, duyệt <strong>đơn hàng</strong>, cập nhật <strong>món ăn</strong> hay tạo <strong>mã giảm giá</strong> cứ nhắn mình hoặc dán ảnh (<strong>Ctrl+V</strong>) vào đây nhé!
+          </div>
+        </div>
+      `;
+    }
+
+    function appendMessageToDom(item) {
+      const box = document.getElementById("bbAiMessages");
+      if (!box) return;
+
+      const wrap = document.createElement("div");
+      wrap.className = `bb-ai-msg ${item.role === "user" ? "bb-ai-msg--user" : "bb-ai-msg--bot"}`;
+
+      let inner = `<div class="bb-ai-bubble">`;
+      if (item.image) {
+        inner += `<img src="${item.image}" class="bb-ai-msg-img" alt="Ảnh đính kèm"><br>`;
+      }
+      inner += `${formatMarkdown(item.text)}</div>`;
+
+      if (Array.isArray(item.pendingActions) && item.pendingActions.length > 0) {
+        item.pendingActions.forEach((act) => {
+          const detailsHtml = (act.details || []).map((d) => `<li>${escapeHtml(d)}</li>`).join("");
+          inner += `
+            <div class="bb-ai-action-card" id="ai-act-${escapeHtml(act.id)}">
+              <div class="bb-ai-action-title">
+                <i class="fa-solid fa-wand-magic-sparkles" style="color:#C98F91;"></i>
+                <span>${escapeHtml(act.title || "Xác nhận thực hiện")}</span>
+              </div>
+              <div class="bb-ai-action-summary">${escapeHtml(act.summary || "")}</div>
+              ${detailsHtml ? `<ul class="bb-ai-action-details">${detailsHtml}</ul>` : ""}
+              <div class="bb-ai-action-btns">
+                <button type="button" class="bb-ai-btn-confirm" onclick="confirmBbAiAction('${escapeHtml(act.id)}')">
+                  <i class="fa-solid fa-check"></i> Đồng ý thực hiện
+                </button>
+                <button type="button" class="bb-ai-btn-cancel" onclick="cancelBbAiAction('${escapeHtml(act.id)}')">
+                  Để sau
+                </button>
+              </div>
+            </div>
+          `;
+        });
+      }
+
+      if (Array.isArray(item.suggestions) && item.suggestions.length > 0) {
+        const sugHtml = item.suggestions
+          .map(
+            (s) =>
+              `<button type="button" class="bb-ai-sug-btn" ${
+                isAiThinking ? "disabled" : ""
+              } onclick="sendBbAiQuickPrompt('${escapeHtml(s.prompt || s.label)}')">${escapeHtml(
+                decorateSuggestionLabel(s.label)
+              )}</button>`
+          )
+          .join("");
+        inner += `<div class="bb-ai-suggestions">${sugHtml}</div>`;
+      }
+
+      wrap.innerHTML = inner;
+      box.appendChild(wrap);
+      scrollToBottom();
+    }
+
+    function renderAllMessages() {
+      const box = document.getElementById("bbAiMessages");
+      if (!box) return;
+      box.innerHTML = "";
+      if (chatHistory.length === 0) {
+        renderWelcomeMessage();
+        return;
+      }
+      chatHistory.forEach((m) => appendMessageToDom(m));
+    }
+
+    function clampWindowWithinViewport() {
+      const win = document.getElementById("bbAiWindow");
+      if (!win || !win.classList.contains("is-open")) return;
+      if (!win.style.left || win.style.left === "auto") return;
+      const rect = win.getBoundingClientRect();
+      const maxX = Math.max(8, window.innerWidth - rect.width - 8);
+      const maxY = Math.max(8, window.innerHeight - rect.height - 8);
+      const curX = Math.min(Math.max(8, rect.left), maxX);
+      const curY = Math.min(Math.max(8, rect.top), maxY);
+      win.style.left = curX + "px";
+      win.style.top = curY + "px";
+      win.style.right = "auto";
+      win.style.bottom = "auto";
+    }
+
+    window.toggleBbAiChat = function (forceOpen) {
+      const widget = document.getElementById("bbAiWidget");
+      const win = document.getElementById("bbAiWindow");
+      if (!win || !widget) return;
+      const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : !win.classList.contains("is-open");
+      if (shouldOpen) {
+        win.classList.add("is-open");
+        widget.classList.add("is-chat-open");
+        sessionStorage.setItem(OPEN_STATE_KEY, "1");
+        clampWindowWithinViewport();
+        setTimeout(() => {
+          const inp = document.getElementById("bbAiInput");
+          if (inp && !inp.disabled) inp.focus();
+          scrollToBottom();
+        }, 80);
+      } else {
+        win.classList.remove("is-open");
+        widget.classList.remove("is-chat-open");
+        sessionStorage.setItem(OPEN_STATE_KEY, "0");
+      }
+    };
+
+    window.toggleBbAiExpand = function () {
+      const win = document.getElementById("bbAiWindow");
+      const btn = document.getElementById("bbAiExpandBtn");
+      if (!win) return;
+      isExpandedMode = !isExpandedMode;
+      if (isExpandedMode) {
+        win.style.width = Math.min(680, window.innerWidth - 28) + "px";
+        win.style.height = Math.min(760, window.innerHeight - 28) + "px";
+        if (btn) btn.innerHTML = '<i class="fa-solid fa-down-left-and-up-right-to-center"></i>';
+      } else {
+        win.style.width = "415px";
+        win.style.height = "590px";
+        if (btn) btn.innerHTML = '<i class="fa-solid fa-up-right-and-down-left-from-center"></i>';
+      }
+      clampWindowWithinViewport();
+      scrollToBottom();
+    };
+
+    // Khởi tạo Kéo thả riêng cho Cửa sổ Chat (`#bbAiWindow`) & Nút FAB luôn gọn ở góc dưới-phải
+    function initDraggableAndResizableWindow() {
+      const win = document.getElementById("bbAiWindow");
+      const header = document.getElementById("bbAiDragHandle");
+      const fab = document.getElementById("bbAiFab");
+      if (!win) return;
+
+      // Xóa sạch các key vị trí cũ từng gây lỗi nhảy nút FAB ra giữa màn hình
+      try {
+        sessionStorage.removeItem("chipchip_admin_ai_pos_v2");
+        sessionStorage.removeItem("chipchip_admin_ai_pos_v3");
+        sessionStorage.removeItem("chipchip_admin_ai_pos_v4");
+        sessionStorage.removeItem("chipchip_admin_ai_pos_v5");
+      } catch (e) {}
+
+      // Khôi phục kích thước cửa sổ chat
+      try {
+        const savedSize = JSON.parse(sessionStorage.getItem(SIZE_STATE_KEY) || "null");
+        if (savedSize && savedSize.width && savedSize.height) {
+          win.style.width = Math.min(savedSize.width, window.innerWidth - 20) + "px";
+          win.style.height = Math.min(savedSize.height, window.innerHeight - 20) + "px";
+        }
+      } catch (e) {}
+
+      // Khôi phục vị trí của riêng cửa sổ chat (không ảnh hưởng tới nút FAB)
+      try {
+        const savedPos = JSON.parse(sessionStorage.getItem(WIN_POS_KEY) || "null");
+        if (savedPos && typeof savedPos.left === "number" && typeof savedPos.top === "number") {
+          win.style.left = savedPos.left + "px";
+          win.style.top = savedPos.top + "px";
+          win.style.right = "auto";
+          win.style.bottom = "auto";
+          setTimeout(clampWindowWithinViewport, 50);
+        }
+      } catch (e) {}
+
+      // Click nút FAB để mở khung chat
+      if (fab) {
+        fab.addEventListener("click", function () {
+          window.toggleBbAiChat(true);
+        });
+      }
+
+      // 1. KÉO DI CHUYỂN CỬA SỔ CHAT BẰNG THANH HEADER
+      let isDragging = false;
+      let hasMoved = false;
+      let startX = 0;
+      let startY = 0;
+      let initialLeft = 0;
+      let initialTop = 0;
+
+      function startDrag(e) {
+        if (e.type === "mousedown" && e.button !== 0) return;
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        const rect = win.getBoundingClientRect();
+
+        isDragging = true;
+        hasMoved = false;
+        startX = clientX;
+        startY = clientY;
+        initialLeft = rect.left;
+        initialTop = rect.top;
+
+        document.addEventListener("mousemove", onDragMove);
+        document.addEventListener("mouseup", onDragEnd);
+        document.addEventListener("touchmove", onDragMove, { passive: false });
+        document.addEventListener("touchend", onDragEnd);
+      }
+
+      function onDragMove(e) {
+        if (!isDragging) return;
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        const dx = clientX - startX;
+        const dy = clientY - startY;
+
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) hasMoved = true;
+        if (!hasMoved) return;
+        if (e.cancelable) e.preventDefault();
+
+        const rect = win.getBoundingClientRect();
+        const maxX = Math.max(8, window.innerWidth - rect.width - 8);
+        const maxY = Math.max(8, window.innerHeight - rect.height - 8);
+        const newLeft = Math.min(Math.max(8, initialLeft + dx), maxX);
+        const newTop = Math.min(Math.max(8, initialTop + dy), maxY);
+
+        win.style.left = newLeft + "px";
+        win.style.top = newTop + "px";
+        win.style.right = "auto";
+        win.style.bottom = "auto";
+      }
+
+      function onDragEnd() {
+        if (!isDragging) return;
+        isDragging = false;
+        document.removeEventListener("mousemove", onDragMove);
+        document.removeEventListener("mouseup", onDragEnd);
+        document.removeEventListener("touchmove", onDragMove);
+        document.removeEventListener("touchend", onDragEnd);
+
+        if (hasMoved) {
+          const rect = win.getBoundingClientRect();
+          try {
+            sessionStorage.setItem(
+              WIN_POS_KEY,
+              JSON.stringify({ left: Math.round(rect.left), top: Math.round(rect.top) })
+            );
+          } catch (e) {}
+        }
+      }
+
+      if (header) {
+        header.addEventListener("mousedown", startDrag);
+        header.addEventListener("touchstart", startDrag, { passive: true });
+      }
+
+      // 2. KÉO THU PHÓNG KÍCH THƯỚC 8 HƯỚNG (8-WAY RESIZE)
+      let isResizing = false;
+      let resizeDir = "";
+      let rStartX = 0;
+      let rStartY = 0;
+      let rStartW = 0;
+      let rStartH = 0;
+      let rStartLeft = 0;
+      let rStartTop = 0;
+
+      win.querySelectorAll(".bb-ai-resize-handle").forEach((handle) => {
+        handle.addEventListener("mousedown", function (e) {
+          if (e.button !== 0) return;
+          e.preventDefault();
+          e.stopPropagation();
+
+          const rect = win.getBoundingClientRect();
+          win.style.left = rect.left + "px";
+          win.style.top = rect.top + "px";
+          win.style.right = "auto";
+          win.style.bottom = "auto";
+
+          isResizing = true;
+          resizeDir = handle.getAttribute("data-resize") || "se";
+          rStartX = e.clientX;
+          rStartY = e.clientY;
+          rStartW = win.offsetWidth;
+          rStartH = win.offsetHeight;
+          rStartLeft = rect.left;
+          rStartTop = rect.top;
+
+          document.addEventListener("mousemove", onResizeMove);
+          document.addEventListener("mouseup", onResizeEnd);
+        });
+      });
+
+      function onResizeMove(e) {
+        if (!isResizing) return;
+        const dx = e.clientX - rStartX;
+        const dy = e.clientY - rStartY;
+        const minW = 335;
+        const minH = 400;
+        const maxW = window.innerWidth - 16;
+        const maxH = window.innerHeight - 16;
+
+        let newW = rStartW;
+        let newH = rStartH;
+        let newLeft = rStartLeft;
+        let newTop = rStartTop;
+
+        if (resizeDir.includes("e")) newW = Math.min(maxW, Math.max(minW, rStartW + dx));
+        if (resizeDir.includes("s")) newH = Math.min(maxH, Math.max(minH, rStartH + dy));
+        if (resizeDir.includes("w")) {
+          const possibleW = Math.min(maxW, Math.max(minW, rStartW - dx));
+          newLeft = rStartLeft + (rStartW - possibleW);
+          newW = possibleW;
+        }
+        if (resizeDir.includes("n")) {
+          const possibleH = Math.min(maxH, Math.max(minH, rStartH - dy));
+          newTop = rStartTop + (rStartH - possibleH);
+          newH = possibleH;
+        }
+
+        if (newLeft < 6) newLeft = 6;
+        if (newTop < 6) newTop = 6;
+
+        win.style.width = newW + "px";
+        win.style.height = newH + "px";
+        win.style.left = newLeft + "px";
+        win.style.top = newTop + "px";
+      }
+
+      function onResizeEnd() {
+        if (!isResizing) return;
+        isResizing = false;
+        document.removeEventListener("mousemove", onResizeMove);
+        document.removeEventListener("mouseup", onResizeEnd);
+
+        const rect = win.getBoundingClientRect();
+        try {
+          sessionStorage.setItem(
+            SIZE_STATE_KEY,
+            JSON.stringify({ width: Math.round(win.offsetWidth), height: Math.round(win.offsetHeight) })
+          );
+          sessionStorage.setItem(
+            WIN_POS_KEY,
+            JSON.stringify({ left: Math.round(rect.left), top: Math.round(rect.top) })
+          );
+        } catch (e) {}
+      }
+
+      window.addEventListener("resize", clampWindowWithinViewport);
+    }
+
+    window.clearBbAiChat = async function () {
+      if (isAiThinking) return;
+      chatHistory = [];
+      saveHistory();
+      renderWelcomeMessage();
+      try {
+        await window.adminApi.post("/admin/api/ai/xoa-chat", {});
+      } catch (e) {}
+    };
+
+    window.clearBbAiPastedImage = function () {
+      pastedImageBase64 = "";
+      const bar = document.getElementById("bbAiImageBar");
+      const preview = document.getElementById("bbAiImagePreview");
+      const fileInput = document.getElementById("bbAiFileInput");
+      if (bar) bar.style.display = "none";
+      if (preview) preview.src = "";
+      if (fileInput) fileInput.value = "";
+    };
+
+    function setPastedImageDataUrl(dataUrl) {
+      pastedImageBase64 = dataUrl;
+      const bar = document.getElementById("bbAiImageBar");
+      const preview = document.getElementById("bbAiImagePreview");
+      if (preview) preview.src = dataUrl;
+      if (bar) bar.style.display = "flex";
+    }
+
+    window.handleBbAiFileSelect = function (inputEl) {
+      if (isAiThinking) return;
+      const file = inputEl && inputEl.files && inputEl.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => setPastedImageDataUrl(ev.target.result);
+      reader.readAsDataURL(file);
+    };
+
+    document.addEventListener("paste", function (e) {
+      if (isAiThinking) return;
+      const win = document.getElementById("bbAiWindow");
+      if (!win || !win.classList.contains("is-open")) return;
+      const items = (e.clipboardData || e.originalEvent?.clipboardData)?.items || [];
+      for (const item of items) {
+        if (item.type && item.type.indexOf("image") !== -1) {
+          const blob = item.getAsFile();
+          if (blob) {
+            const reader = new FileReader();
+            reader.onload = (ev) => setPastedImageDataUrl(ev.target.result);
+            reader.readAsDataURL(blob);
+            e.preventDefault();
+            break;
+          }
+        }
+      }
+    });
+
+    window.bbTryOpenModalInPlace = function (targetUrl) {
+      try {
+        const u = new URL(targetUrl, window.location.origin);
+        if (u.pathname !== window.location.pathname) return false;
+
+        const openModal = u.searchParams.get("openModal");
+        const openEdit = u.searchParams.get("openEdit");
+        const openOrder = u.searchParams.get("openOrder");
+
+        if (openModal === "them") {
+          const mapModal = {
+            "/admin/san-pham": "modalThemSanPham",
+            "/admin/danh-muc": "modalThemDanhMuc",
+            "/admin/khuyen-mai": "modalThemKhuyenMai",
+            "/admin/nguoi-dung": "modalThemNguoiDung",
+          };
+          const modalId = mapModal[u.pathname];
+          if (modalId && document.getElementById(modalId)) {
+            window.openAdminModal(modalId);
+            return true;
+          }
+        }
+
+        if (openEdit) {
+          const btn = document.querySelector(`.btn-mini-edit[data-id="${openEdit}"]`);
+          if (btn) {
+            btn.click();
+            return true;
+          }
+        }
+
+        if (openOrder) {
+          if (typeof window.moModalXemDonHang === "function") {
+            window.moModalXemDonHang(openOrder);
+            return true;
+          }
+        }
+      } catch (e) {}
+      return false;
+    };
+
+    window.sendBbAiQuickPrompt = function (promptText) {
+      if (isAiThinking) return;
+      const inp = document.getElementById("bbAiInput");
+      if (inp) inp.value = promptText;
+      window.toggleBbAiChat(true);
+      window.handleBbAiSubmit(new Event("submit"));
+    };
+
+    window.handleBbAiSubmit = async function (e) {
+      if (e && e.preventDefault) e.preventDefault();
+      if (isAiThinking) return;
+
+      const inp = document.getElementById("bbAiInput");
+      const msg = inp ? inp.value.trim() : "";
+      const imgData = pastedImageBase64;
+
+      if (!msg && !imgData) return;
+
+      if (inp) inp.value = "";
+      window.clearBbAiPastedImage();
+
+      const userItem = { role: "user", text: msg || "Xem giúp mình hình ảnh này nhé", image: imgData || "" };
+      chatHistory.push(userItem);
+      saveHistory();
+      appendMessageToDom(userItem);
+
+      setAiBusyState(true);
+
+      const box = document.getElementById("bbAiMessages");
+      const loadEl = document.createElement("div");
+      loadEl.className = "bb-ai-msg bb-ai-msg--bot";
+      loadEl.innerHTML = `
+        <div class="bb-thinking-card">
+          <div class="bb-thinking-orb">
+            <div class="bb-orb-ring"></div>
+            <div class="bb-orb-core"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
+          </div>
+          <div class="bb-thinking-info">
+            <div class="bb-thinking-title">
+              <span id="bbThinkingStepText">Đang phân tích yêu cầu của bạn...</span>
+              <div class="bb-thinking-wave"><span></span><span></span><span></span><span></span></div>
+            </div>
+            <div class="bb-thinking-sub">Trợ lý Cửa hàng ChipChip đang xử lý</div>
+          </div>
+        </div>
+      `;
+      if (box) {
+        box.appendChild(loadEl);
+        scrollToBottom();
+      }
+
+      const thinkingSteps = [
+        "Đang phân tích yêu cầu của bạn...",
+        "Đang kiểm tra số liệu cửa hàng...",
+        "Đang tổng hợp câu trả lời ngắn gọn...",
+      ];
+      let stepIdx = 0;
+      const stepTimer = setInterval(() => {
+        stepIdx = (stepIdx + 1) % thinkingSteps.length;
+        const stepEl = document.getElementById("bbThinkingStepText");
+        if (stepEl) stepEl.textContent = thinkingSteps[stepIdx];
+      }, 1500);
+
+      try {
+        const res = await window.adminApi.post("/admin/api/ai/chat", {
+          message: msg,
+          history: chatHistory.slice(-10).map((h) => ({ role: h.role, text: h.text })),
+          currentPage: window.location.pathname,
+          imageBase64: imgData,
+        });
+
+        clearInterval(stepTimer);
+        if (loadEl && loadEl.parentNode) loadEl.parentNode.removeChild(loadEl);
+
+        const botItem = {
+          role: "assistant",
+          text: res.reply || "Mình đã kiểm tra xong cho bạn rồi nhé!",
+          pendingActions: res.pendingActions || [],
+          suggestions: res.suggestions || [],
+        };
+        chatHistory.push(botItem);
+        saveHistory();
+        appendMessageToDom(botItem);
+
+        // Chuyển trang với hiệu ứng Page Transition mượt mà
+        if (res.navigate && res.navigate.url) {
+          setTimeout(() => {
+            const openedInPlace = window.bbTryOpenModalInPlace(res.navigate.url);
+            if (!openedInPlace) {
+              window.triggerBbPageTransition(
+                res.navigate.url,
+                res.navigate.reason || `Đang mở ${res.navigate.label || "trang quản trị"}...`
+              );
+            }
+          }, 550);
+        }
+      } catch (err) {
+        clearInterval(stepTimer);
+        if (loadEl && loadEl.parentNode) loadEl.parentNode.removeChild(loadEl);
+        const errItem = {
+          role: "assistant",
+          text: "⚠️ " + (err.message || "Hiện tại mình đang bận một chút, bạn thử lại sau vài giây nhé!"),
+        };
+        chatHistory.push(errItem);
+        saveHistory();
+        appendMessageToDom(errItem);
+      } finally {
+        setAiBusyState(false);
+        const inpFocus = document.getElementById("bbAiInput");
+        if (inpFocus) inpFocus.focus();
+      }
+    };
+
+    window.confirmBbAiAction = async function (actionId) {
+      const card = document.getElementById(`ai-act-${actionId}`);
+      if (card) {
+        card.innerHTML = `<div style="font-size:12.5px;color:#557A56;font-weight:700;"><i class="fa-solid fa-spinner fa-spin"></i> Đang lưu thay đổi vào cửa hàng...</div>`;
+      }
+      try {
+        const res = await window.adminApi.post("/admin/api/ai/xac-nhan-action", { actionId });
+        if (card) {
+          card.style.borderColor = "#557A56";
+          card.innerHTML = `<div style="font-size:12.5px;color:#557A56;font-weight:700;"><i class="fa-solid fa-circle-check"></i> ${escapeHtml(
+            res.message || "Đã lưu thành công!"
+          )}</div>`;
+        }
+        if (typeof window.pushAdminNotification === "function") {
+          window.pushAdminNotification({
+            titleHtml: `<strong>Trợ lý AI</strong> đã thực thi: <strong>${escapeHtml(res.message || "Thao tác hoàn tất")}</strong>`,
+            category: "he-thong",
+            type: "admin_action",
+          });
+        }
+        if (res.reload) {
+          setTimeout(() => {
+            window.triggerBbPageTransition(window.location.href, "Đang cập nhật dữ liệu mới...");
+          }, 700);
+        }
+      } catch (err) {
+        if (card) {
+          card.innerHTML = `<div style="font-size:12.5px;color:#D32F2F;font-weight:700;"><i class="fa-solid fa-triangle-exclamation"></i> ${escapeHtml(
+            err.message || "Chưa thể lưu thay đổi lúc này."
+          )}</div>`;
+        }
+      }
+    };
+
+    window.cancelBbAiAction = async function (actionId) {
+      const card = document.getElementById(`ai-act-${actionId}`);
+      try {
+        await window.adminApi.post("/admin/api/ai/huy-action", { actionId });
+      } catch (e) {}
+      if (card) {
+        card.style.borderColor = "#BDBDBD";
+        card.innerHTML = `<div style="font-size:12px;color:#757575;"><i class="fa-solid fa-ban"></i> Đã hủy thao tác theo ý bạn.</div>`;
+      }
+    };
+
+    document.addEventListener("DOMContentLoaded", function () {
+      initAdminPageTransitions();
+      loadHistory();
+      renderAllMessages();
+      initDraggableAndResizableWindow();
+
+      if (sessionStorage.getItem(OPEN_STATE_KEY) === "1") {
+        window.toggleBbAiChat(true);
+      }
+
+      if (window.location.search) {
+        setTimeout(() => {
+          window.bbTryOpenModalInPlace(window.location.href);
+        }, 250);
+      }
+    });
+  })();

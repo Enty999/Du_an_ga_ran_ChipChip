@@ -1,7 +1,9 @@
 require("dotenv").config();
 
+const http = require("http");
 const app = require("./src/app");
 const connectDatabase = require("./src/config/database");
+const { khoiTaoSocket } = require("./src/config/socket.config");
 
 const PORT = process.env.PORT || 3007;
 
@@ -21,10 +23,13 @@ const startServer = async () => {
 
   await connectDatabase();
 
-  app.listen(PORT, () => {
-    console.log(`Server dang chay tai http://localhost:${PORT}`);
+  // Tạo HTTP Server dùng chung cho cả Express và Socket.IO Realtime
+  const httpServer = http.createServer(app);
+  khoiTaoSocket(httpServer);
+
+  httpServer.listen(PORT, () => {
+    console.log(`Server dang chay tai http://localhost:${PORT} (Socket.IO Admin Realtime san sang)`);
   });
 };
-
 
 startServer();

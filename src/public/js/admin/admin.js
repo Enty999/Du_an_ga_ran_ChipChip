@@ -7,7 +7,32 @@ document.addEventListener("DOMContentLoaded", () => {
   initDeleteConfirm();
   initImagePreview();
   initFlashToast();
+  initAutoOpenModal();
 });
+
+/**
+ * Tự động mở Popup Modal khi trên URL có tham số ?openModal=them
+ */
+function initAutoOpenModal() {
+  const urlParams = new URLSearchParams(window.location.search);
+  const openModal = urlParams.get("openModal");
+  if (!openModal) return;
+
+  if (openModal === "them") {
+    const firstAddModal = document.querySelector(".modal-overlay[id^='modalThem']");
+    if (firstAddModal) {
+      window.openAdminModal(firstAddModal.id);
+    }
+  } else {
+    window.openAdminModal(openModal);
+  }
+
+  // Làm sạch query openModal trên thanh địa chỉ
+  urlParams.delete("openModal");
+  const cleanSearch = urlParams.toString();
+  const newUrl = window.location.pathname + (cleanSearch ? `?${cleanSearch}` : "");
+  window.history.replaceState({}, document.title, newUrl);
+}
 
 /**
  * Đóng mở Sidebar trên thiết bị di động
@@ -328,6 +353,145 @@ window.bindModalImagePreview = function (inputId, imgId) {
 };
 
 /**
+ * Nén ảnh trực tiếp trên trình duyệt (HTML5 Canvas -> WebP/JPEG nhẹ mượt)
+ * sau đó đẩy lên RESTful API (/admin/api/upload-anh -> Local hoặc Cloudinary)
+ */
+window.nenAnhClient = function (file, { maxWidth = 800, maxHeight = 800, quality = 0.82 } = {}) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith("image/")) {
+      return reject(new Error("Vui lòng chọn tệp hình ảnh hợp lệ (JPG, PNG, WEBP)!"));
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        let width = img.width;
+        let height = img.height;
+
+        if (width > maxWidth || height > maxHeight) {
+          const ratio = Math.min(maxWidth / width, maxHeight / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, width, height);
+
+        // Ưu tiên nén sang chuẩn WebP siêu nhẹ, fallback JPEG
+        let dataUrl = canvas.toDataURL("image/webp", quality);
+        if (!dataUrl.startsWith("data:image/webp")) {
+          dataUrl = canvas.toDataURL("image/jpeg", quality);
+        }
+
+        resolve(dataUrl);
+      };
+      img.onerror = () => reject(new Error("Không thể đọc dữ liệu ảnh!"));
+      img.src = e.target.result;
+    };
+    reader.onerror = () => reject(new Error("Lỗi khi đọc tệp từ máy tính!"));
+    reader.readAsDataURL(file);
+  });
+};
+
+/**
+ * Xử lý chọn file ảnh -> Nén nhẹ -> Upload lên API -> Gán URL vào input và hiển thị Preview
+ */
+window.xuLiTaiAnhNen = async function (fileInput, targetInputId, previewImgId, thuMuc = "san-pham") {
+  const file = fileInput.files && fileInput.files[0];
+  if (!file) return;
+
+  const targetInput = document.getElementById(targetInputId);
+  const previewImg = document.getElementById(previewImgId);
+  const labelBtn = fileInput.closest("label");
+  const originalLabelHtml = labelBtn ? labelBtn.innerHTML : "";
+
+  try {
+    if (labelBtn) {
+      labelBtn.classList.add("disabled");
+      labelBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Đang nén & tải...</span>`;
+    }
+
+    // 1. Nén ảnh ngay trên trình duyệt để tránh lag
+    const duLieuBase64 = await window.nenAnhClient(file, {
+      maxWidth: 800,
+      maxHeight: 800,
+      quality: 0.82,
+    });
+
+    // Hiển thị ảnh xem trước tức thì
+    if (previewImg) {
+      previewImg.src = duLieuBase64;
+    }
+
+    // 2. Gửi lên API Router (/admin/api/upload-anh)
+    const res = await window.adminApi.post("/admin/api/upload-anh", {
+      duLieuBase64,
+      tenFile: file.name,
+      thuMuc,
+    });
+
+    const urlAnhMoi = res.data && res.data.url ? res.data.url : "";
+    if (urlAnhMoi) {
+      if (targetInput) {
+        targetInput.value = urlAnhMoi;
+      }
+      if (previewImg) {
+        previewImg.src = urlAnhMoi;
+      }
+    }
+
+    if (typeof Swal !== "undefined") {
+      const kb = res.data && res.data.kichThuoc ? Math.round(res.data.kichThuoc / 1024) : 45;
+      const nguon = res.data && res.data.nguon === "cloudinary" ? "Cloudinary" : "Máy chủ";
+      Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon: "success",
+        title: `Đã nén (${kb}KB) & tải lên ${nguon}!`,
+        showConfirmButton: false,
+        timer: 2200,
+        timerProgressBar: true,
+      });
+    }
+  } catch (err) {
+    console.error("Lỗi upload ảnh:", err);
+    if (typeof Swal !== "undefined") {
+      Swal.fire({
+        icon: "error",
+        title: "Không thể tải ảnh!",
+        text: err.message || "Vui lòng kiểm tra lại định dạng ảnh.",
+        confirmButtonColor: "#C98F91",
+      });
+    } else {
+      alert("Lỗi tải ảnh: " + err.message);
+    }
+  } finally {
+    fileInput.value = "";
+    if (labelBtn) {
+      labelBtn.classList.remove("disabled");
+      labelBtn.innerHTML = originalLabelHtml;
+    }
+  }
+};
+
+/**
+ * Chọn nhanh ảnh từ kho ảnh mẫu có sẵn trên hệ thống
+ */
+window.chonNhanhAnhMau = function (selectEl, targetInputId, previewImgId) {
+  const val = selectEl.value;
+  if (!val) return;
+  const targetInput = document.getElementById(targetInputId);
+  const previewImg = document.getElementById(previewImgId);
+  if (targetInput) targetInput.value = val;
+  if (previewImg) previewImg.src = val;
+};
+
+/**
  * ==========================================================================
  * XỬ LÝ SUBMIT FORM MODAL BẰNG RESTFUL API (POST / PUT)
  * ==========================================================================
@@ -375,6 +539,14 @@ window.xuLiSubmitModalRestful = async function (formEl, options = {}) {
 
     if (modalId) {
       window.closeAdminModal(modalId);
+    }
+
+    if (typeof window.pushAdminNotification === "function") {
+      window.pushAdminNotification({
+        titleHtml: `<strong>Bạn</strong> vừa cập nhật dữ liệu thành công: <strong>${res.message || "Đã lưu thay đổi"}</strong>`,
+        category: "he-thong",
+        type: "admin_action",
+      });
     }
 
     if (typeof Swal !== "undefined") {
@@ -458,6 +630,13 @@ window.toggleTrangThaiApi = async function (checkbox, url, activeText, inactiveT
     }
 
     // Hiển thị toast thành công
+    if (typeof window.pushAdminNotification === "function") {
+      window.pushAdminNotification({
+        titleHtml: `Đã chuyển trạng thái công tắc sang <strong>${isChecked ? activeText : inactiveText}</strong>.`,
+        category: "he-thong",
+        type: "admin_action",
+      });
+    }
     if (typeof Swal !== "undefined") {
       Swal.fire({
         toast: true,
@@ -517,6 +696,14 @@ window.capNhatTrangThaiDonHangApi = async function (selectEl, donId) {
       } else {
         rowEl.classList.remove("row-disabled", "is-disabled");
       }
+    }
+
+    if (typeof window.pushAdminNotification === "function") {
+      window.pushAdminNotification({
+        titleHtml: `Đã cập nhật trạng thái đơn hàng sang <strong>${newVal}</strong>.`,
+        category: "don-hang",
+        type: "order_confirmed",
+      });
     }
 
     if (typeof Swal !== "undefined") {
@@ -702,5 +889,269 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   });
 });
+
+/**
+ * ==========================================================================
+ * LIGHTBOX XEM ẢNH PHÓNG TO 1:1 (1024x1024) CHO TRANG SẢN PHẨM & AI RENDER
+ * ==========================================================================
+ */
+window.openImageLightbox = function (src, caption = "Xem trước ảnh sản phẩm 1:1 (1024x1024)") {
+  if (!src) return;
+  let overlay = document.getElementById("bbImageLightbox");
+  if (!overlay) {
+    overlay = document.createElement("div");
+    overlay.id = "bbImageLightbox";
+    overlay.style.cssText =
+      "display:none;position:fixed;inset:0;z-index:99999;background:rgba(28,22,20,0.84);backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:24px;cursor:zoom-out;";
+    overlay.innerHTML = `
+      <div style="position:relative;max-width:560px;width:100%;background:#FFFDFB;border-radius:18px;padding:14px;box-shadow:0 25px 70px rgba(0,0,0,0.45);border:3px solid #6E5D53;cursor:default;" onclick="event.stopPropagation()">
+        <button type="button" onclick="window.closeImageLightbox()" style="position:absolute;top:-14px;right:-14px;width:36px;height:36px;border-radius:50%;border:2px solid #6E5D53;background:#FFFDFB;color:#4A3E3D;font-size:20px;font-weight:700;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.2);display:flex;align-items:center;justify-content:center;" title="Đóng (ESC)">&times;</button>
+        <div style="width:100%;aspect-ratio:1/1;border-radius:12px;overflow:hidden;background:#F9F5F0;border:1.5px solid #E6DCD2;display:flex;align-items:center;justify-content:center;">
+          <img id="bbLightboxImg" src="" alt="Preview 1:1" style="width:100%;height:100%;object-fit:cover;display:block;">
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;padding:0 4px;gap:10px;">
+          <span id="bbLightboxCaption" style="font-size:12.5px;font-weight:700;color:#4A3E3D;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+          <span style="font-size:11px;font-weight:700;color:#6E5536;background:#FDF3E7;border:1px solid #E5C185;padding:2px 9px;border-radius:20px;white-space:nowrap;">1:1 • 1024×1024</span>
+        </div>
+      </div>
+    `;
+    overlay.addEventListener("click", () => window.closeImageLightbox());
+    document.body.appendChild(overlay);
+  }
+
+  const img = document.getElementById("bbLightboxImg");
+  const cap = document.getElementById("bbLightboxCaption");
+  if (img) img.src = src;
+  if (cap) cap.textContent = caption;
+  overlay.style.display = "flex";
+};
+
+window.closeImageLightbox = function () {
+  const overlay = document.getElementById("bbImageLightbox");
+  if (overlay) overlay.style.display = "none";
+};
+
+/**
+ * ==========================================================================
+ * AI GỢI Ý MÔ TẢ MÓN ĂN & AI RENDER ẢNH STUDIO 1:1 (9ROUTER + CLOUDINARY)
+ * ==========================================================================
+ */
+window.taoMoTaAiSanPham = async function (btnEl, opts = {}) {
+  const form = btnEl.closest("form") || document;
+  const tenEl = opts.tenSelector ? document.querySelector(opts.tenSelector) : form.querySelector('[name="tenSanPham"]');
+  const dmEl = opts.danhMucSelector ? document.querySelector(opts.danhMucSelector) : form.querySelector('[name="maDanhMuc"]');
+  const giaEl = opts.giaSelector ? document.querySelector(opts.giaSelector) : form.querySelector('[name="giaGoc"]');
+  const khauPhanEl = opts.khauPhanSelector ? document.querySelector(opts.khauPhanSelector) : form.querySelector('[name="khauPhan"]');
+  const moTaEl = opts.moTaSelector ? document.querySelector(opts.moTaSelector) : form.querySelector('[name="moTa"]');
+  const promptEl = opts.promptSelector ? document.querySelector(opts.promptSelector) : null;
+
+  const tenSanPham = tenEl ? tenEl.value.trim() : "";
+  if (!tenSanPham) {
+    if (typeof Swal !== "undefined") {
+      Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon: "warning",
+        title: "Vui lòng nhập Tên món ăn trước khi gọi AI viết mô tả!",
+        showConfirmButton: false,
+        timer: 2600,
+      });
+    }
+    if (tenEl) tenEl.focus();
+    return;
+  }
+
+  let tenDanhMuc = "";
+  if (dmEl && dmEl.options && dmEl.selectedIndex >= 0) {
+    tenDanhMuc = dmEl.options[dmEl.selectedIndex].text.replace(/^--.*--$/, "").trim();
+  }
+
+  const oldHtml = btnEl.innerHTML;
+  btnEl.disabled = true;
+  btnEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Đang viết...</span>`;
+
+  try {
+    const res = await window.adminApi.post("/admin/api/ai/mo-ta", {
+      tenSanPham,
+      tenDanhMuc,
+      giaGoc: giaEl ? Number(giaEl.value || 0) : 0,
+      khauPhan: khauPhanEl ? khauPhanEl.value.trim() : "1 phần",
+      moTaHienTai: moTaEl ? moTaEl.value.trim() : "",
+      yeuCauThem: promptEl ? promptEl.value.trim() : "",
+    });
+
+    const moTaMoi = res.moTa || res.description || (res.data && res.data.moTa) || "";
+    if (moTaEl && moTaMoi) {
+      moTaEl.value = moTaMoi;
+      moTaEl.style.transition = "box-shadow 0.3s ease, border-color 0.3s ease";
+      moTaEl.style.borderColor = "#D4AF37";
+      moTaEl.style.boxShadow = "0 0 0 3px rgba(212, 175, 55, 0.22)";
+      setTimeout(() => {
+        moTaEl.style.borderColor = "";
+        moTaEl.style.boxShadow = "";
+      }, 1500);
+    }
+
+    if (typeof Swal !== "undefined") {
+      Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon: "success",
+        title: "✨ AI đã viết xong mô tả hương vị món ăn!",
+        showConfirmButton: false,
+        timer: 2200,
+      });
+    }
+  } catch (err) {
+    if (typeof Swal !== "undefined") {
+      Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon: "error",
+        title: err.message || "Không thể tạo mô tả AI lúc này",
+        showConfirmButton: false,
+        timer: 3000,
+      });
+    }
+  } finally {
+    btnEl.disabled = false;
+    btnEl.innerHTML = oldHtml;
+  }
+};
+
+window.renderAnhAiSanPham = async function (btnEl, opts = {}) {
+  const form = btnEl.closest("form") || document;
+  const tenEl = opts.tenSelector ? document.querySelector(opts.tenSelector) : form.querySelector('[name="tenSanPham"]');
+  const dmEl = opts.danhMucSelector ? document.querySelector(opts.danhMucSelector) : form.querySelector('[name="maDanhMuc"]');
+  const moTaEl = opts.moTaSelector ? document.querySelector(opts.moTaSelector) : form.querySelector('[name="moTa"]');
+  const promptEl = opts.promptSelector ? document.querySelector(opts.promptSelector) : null;
+  const inputUrlEl = opts.inputUrlId ? document.getElementById(opts.inputUrlId) : form.querySelector('[name="hinhAnh"]');
+  const previewImgEl = opts.previewImgId ? document.getElementById(opts.previewImgId) : null;
+
+  const tenSanPham = tenEl ? tenEl.value.trim() : "";
+  if (!tenSanPham) {
+    if (typeof Swal !== "undefined") {
+      Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon: "warning",
+        title: "Vui lòng nhập Tên món ăn trước khi Render ảnh AI!",
+        showConfirmButton: false,
+        timer: 2600,
+      });
+    }
+    if (tenEl) tenEl.focus();
+    return;
+  }
+
+  let tenDanhMuc = "";
+  if (dmEl && dmEl.options && dmEl.selectedIndex >= 0) {
+    tenDanhMuc = dmEl.options[dmEl.selectedIndex].text.replace(/^--.*--$/, "").trim();
+  }
+
+  const oldHtml = btnEl.innerHTML;
+  btnEl.disabled = true;
+  btnEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Đang vẽ AI 1:1...</span>`;
+  if (previewImgEl) previewImgEl.style.opacity = "0.45";
+
+  try {
+    const res = await window.adminApi.post("/admin/api/ai/render-anh", {
+      tenSanPham,
+      tenDanhMuc,
+      moTa: moTaEl ? moTaEl.value.trim() : "",
+      yeuCauThem: promptEl ? promptEl.value.trim() : "",
+    });
+
+    const urlMoi = res.url || (res.data && res.data.url);
+    if (!urlMoi) throw new Error("Không nhận được đường dẫn ảnh từ AI.");
+
+    if (inputUrlEl) inputUrlEl.value = urlMoi;
+    if (previewImgEl) {
+      previewImgEl.src = urlMoi;
+      previewImgEl.style.opacity = "1";
+    }
+
+    if (typeof Swal !== "undefined") {
+      Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon: "success",
+        title: `✨ Đã Render ảnh AI 1:1 (${res.nguonLuu === "cloudinary" ? "Cloudinary" : "Local Studio"})!`,
+        showConfirmButton: false,
+        timer: 2600,
+      });
+    }
+  } catch (err) {
+    if (previewImgEl) previewImgEl.style.opacity = "1";
+    if (typeof Swal !== "undefined") {
+      Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon: "error",
+        title: err.message || "Lỗi khi Render ảnh AI",
+        showConfirmButton: false,
+        timer: 3200,
+      });
+    }
+  } finally {
+    btnEl.disabled = false;
+    btnEl.innerHTML = oldHtml;
+  }
+};
+
+window.goiYVoucherAi = async function (btnEl, formId = "modalThemKhuyenMai") {
+  const container = document.getElementById(formId) || btnEl.closest("form") || document;
+  const promptEl = container.querySelector(".ai-voucher-prompt");
+  const mucTieu = promptEl ? promptEl.value.trim() : "";
+
+  const oldHtml = btnEl.innerHTML;
+  btnEl.disabled = true;
+  btnEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>AI đang tính toán...</span>`;
+
+  try {
+    const res = await window.adminApi.post("/admin/api/ai/goi-y-voucher", { mucTieu });
+    const v = res.voucher || (res.data && res.data.voucher);
+    if (v) {
+      const setVal = (name, val) => {
+        const el = container.querySelector(`[name="${name}"]`);
+        if (el && val !== undefined) el.value = val;
+      };
+      setVal("maCode", v.maCode);
+      setVal("tieuDe", v.tieuDe);
+      setVal("loaiGiamGia", v.loaiGiamGia);
+      setVal("giaTriGiam", v.giaTriGiam);
+      setVal("giamToiDa", v.giamToiDa);
+      setVal("donHangToiThieu", v.donHangToiThieu);
+      setVal("soLuong", v.soLuong);
+      setVal("moTa", v.moTa);
+
+      if (typeof Swal !== "undefined") {
+        Swal.fire({
+          toast: true,
+          position: "top-end",
+          icon: "success",
+          title: `✨ AI đã điền đề xuất mã ${v.maCode}!`,
+          showConfirmButton: false,
+          timer: 2400,
+        });
+      }
+    }
+  } catch (err) {
+    if (typeof Swal !== "undefined") {
+      Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon: "error",
+        title: err.message || "Không thể gọi AI đề xuất voucher",
+        showConfirmButton: false,
+        timer: 3000,
+      });
+    }
+  } finally {
+    btnEl.disabled = false;
+    btnEl.innerHTML = oldHtml;
+  }
+};
+
 
 

@@ -1,4 +1,4 @@
-// Router RESTful API Chuẩn Phân hệ Admin ChipChip với Tầng Validate Middleware
+// Router RESTful API Chuẩn Phân hệ Admin ChipChip
 const express = require("express");
 const router = express.Router();
 
@@ -9,6 +9,8 @@ const {
   nguoiDungApi,
   donHangApi,
   tongQuanApi,
+  uploadApi,
+  troLyAiApi,
 } = require("../../controllers/admin/api.controller");
 
 // Import Middleware Validation
@@ -17,6 +19,12 @@ const danhMucValidate = require("../../validations/danh-muc.validate");
 const khuyenMaiValidate = require("../../validations/khuyen-mai.validate");
 const nguoiDungValidate = require("../../validations/nguoi-dung.validate");
 const donHangValidate = require("../../validations/don-hang.validate");
+
+// ==========================================
+// 0. UPLOAD HÌNH ẢNH & KHO ẢNH (LOCAL + CLOUDINARY)
+// ==========================================
+router.post("/upload-anh", uploadApi.taiAnhLen);
+router.get("/kho-anh-mau", uploadApi.layKhoAnhMau);
 
 // ==========================================
 // 1. SẢN PHẨM / MÓN ĂN RESTFUL API
@@ -28,12 +36,6 @@ router.put("/san-pham/:id", sanPhamValidate.capNhat, sanPhamApi.capNhat);
 router.patch("/san-pham/:id/trang-thai", sanPhamValidate.doiTrangThai, sanPhamApi.doiTrangThai);
 router.delete("/san-pham/:id", sanPhamValidate.idHopLe, sanPhamApi.xoa);
 
-// Alias URL linh hoạt
-router.post("/san-pham/them-moi", sanPhamValidate.taoMoi, sanPhamApi.taoMoi);
-router.post("/san-pham/chinh-sua/:id", sanPhamValidate.capNhat, sanPhamApi.capNhat);
-router.post("/san-pham/doi-trang-thai/:id", sanPhamValidate.doiTrangThai, sanPhamApi.doiTrangThai);
-router.post("/san-pham/xoa/:id", sanPhamValidate.idHopLe, sanPhamApi.xoa);
-
 // ==========================================
 // 2. DANH MỤC RESTFUL API
 // ==========================================
@@ -43,12 +45,6 @@ router.post("/danh-muc", danhMucValidate.taoMoi, danhMucApi.taoMoi);
 router.put("/danh-muc/:id", danhMucValidate.capNhat, danhMucApi.capNhat);
 router.patch("/danh-muc/:id/trang-thai", danhMucValidate.doiTrangThai, danhMucApi.doiTrangThai);
 router.delete("/danh-muc/:id", danhMucValidate.idHopLe, danhMucApi.xoa);
-
-// Alias
-router.post("/danh-muc/them-moi", danhMucValidate.taoMoi, danhMucApi.taoMoi);
-router.post("/danh-muc/chinh-sua/:id", danhMucValidate.capNhat, danhMucApi.capNhat);
-router.post("/danh-muc/doi-trang-thai/:id", danhMucValidate.doiTrangThai, danhMucApi.doiTrangThai);
-router.post("/danh-muc/xoa/:id", danhMucValidate.idHopLe, danhMucApi.xoa);
 
 // ==========================================
 // 3. KHUYẾN MÃI / VOUCHER RESTFUL API
@@ -60,12 +56,6 @@ router.put("/khuyen-mai/:id", khuyenMaiValidate.capNhat, khuyenMaiApi.capNhat);
 router.patch("/khuyen-mai/:id/trang-thai", khuyenMaiValidate.doiTrangThai, khuyenMaiApi.doiTrangThai);
 router.delete("/khuyen-mai/:id", khuyenMaiValidate.idHopLe, khuyenMaiApi.xoa);
 
-// Alias
-router.post("/khuyen-mai/them-moi", khuyenMaiValidate.taoMoi, khuyenMaiApi.taoMoi);
-router.post("/khuyen-mai/chinh-sua/:id", khuyenMaiValidate.capNhat, khuyenMaiApi.capNhat);
-router.post("/khuyen-mai/doi-trang-thai/:id", khuyenMaiValidate.doiTrangThai, khuyenMaiApi.doiTrangThai);
-router.post("/khuyen-mai/xoa/:id", khuyenMaiValidate.idHopLe, khuyenMaiApi.xoa);
-
 // ==========================================
 // 4. NGƯỜI DÙNG RESTFUL API
 // ==========================================
@@ -76,12 +66,6 @@ router.put("/nguoi-dung/:id", nguoiDungValidate.capNhat, nguoiDungApi.capNhat);
 router.patch("/nguoi-dung/:id/trang-thai", nguoiDungValidate.doiTrangThai, nguoiDungApi.doiTrangThai);
 router.delete("/nguoi-dung/:id", nguoiDungValidate.idHopLe, nguoiDungApi.xoa);
 
-// Alias
-router.post("/nguoi-dung/them-moi", nguoiDungValidate.taoMoi, nguoiDungApi.taoMoi);
-router.post("/nguoi-dung/chinh-sua/:id", nguoiDungValidate.capNhat, nguoiDungApi.capNhat);
-router.post("/nguoi-dung/doi-trang-thai/:id", nguoiDungValidate.doiTrangThai, nguoiDungApi.doiTrangThai);
-router.post("/nguoi-dung/xoa/:id", nguoiDungValidate.idHopLe, nguoiDungApi.xoa);
-
 // ==========================================
 // 5. ĐƠN HÀNG RESTFUL API
 // ==========================================
@@ -90,13 +74,22 @@ router.get("/don-hang/:id", donHangValidate.idHopLe, donHangApi.layChiTiet);
 router.patch("/don-hang/:id/trang-thai", donHangValidate.capNhatTrangThai, donHangApi.capNhatTrangThai);
 router.delete("/don-hang/:id", donHangValidate.idHopLe, donHangApi.xoa);
 
-// Alias
-router.post("/don-hang/cap-nhat-trang-thai/:id", donHangValidate.capNhatTrangThai, donHangApi.capNhatTrangThai);
-router.post("/don-hang/xoa/:id", donHangValidate.idHopLe, donHangApi.xoa);
-
 // ==========================================
 // 6. TỔNG QUAN & BÁO CÁO THỐNG KÊ RESTFUL API
 // ==========================================
 router.get("/tong-quan", tongQuanApi.layThongKe);
+router.get("/thong-bao", tongQuanApi.layThongBao);
+
+// ==========================================
+// 7. TRỢ LÝ AI QUẢN TRỊ & AI RENDER ẢNH / MÔ TẢ / VOUCHER
+// ==========================================
+router.post("/ai/chat", troLyAiApi.chatAgent);
+router.post("/ai/xac-nhan-action", troLyAiApi.xacNhanAction);
+router.post("/ai/huy-action", troLyAiApi.huyAction);
+router.post("/ai/xoa-chat", troLyAiApi.xoaChat);
+router.post("/ai/mo-ta", troLyAiApi.taoMoTaSanPham);
+router.post("/ai/render-anh", troLyAiApi.renderAnhSanPham);
+router.post("/ai/goi-y-voucher", troLyAiApi.goiYVoucher);
+router.get("/ai/so-lieu", troLyAiApi.laySoLieuThoiGianThuc);
 
 module.exports = router;

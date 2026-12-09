@@ -15,7 +15,7 @@ const index = async (req, res) => {
       trangThaiDonHang,
       trangThaiThanhToan,
       trang: trang || 1,
-      gioiHan: 10,
+      gioiHan: Number(req.query.gioiHan) || 100,
     });
 
     res.render("admin/pages/don-hang/index", {
@@ -25,6 +25,7 @@ const index = async (req, res) => {
       tongSo: ketQua.tongSo,
       tongSoTrang: ketQua.tongSoTrang,
       trangHienTai: ketQua.trangHienTai,
+      thongKeNhanh: ketQua.thongKeNhanh,
       boLoc: {
         tuKhoa: tuKhoa || "",
         trangThaiDonHang: trangThaiDonHang || "tat-ca",

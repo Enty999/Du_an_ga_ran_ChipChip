@@ -170,7 +170,19 @@ block content
         button.modal-close-btn(type="button", onclick="closeAdminModal('modalThemKhuyenMai')", title="Đóng cửa sổ") &times;
 
       form(action="/admin/api/khuyen-mai", method="POST", onsubmit="event.preventDefault(); window.xuLiSubmitModalRestful(this, { method: 'POST', modalId: 'modalThemKhuyenMai' })")
-        .modal-body
+        .modal-body(style="padding: 16px 22px !important;")
+          //- Thanh công cụ AI Đề xuất chiến dịch Voucher mảnh gọn
+          .bb-media-line.mb-3.p-2(style="background: #FAF7F3; border: 1.5px solid #E2D6CA; border-radius: 11px;")
+            input.bb-compact-input.bb-compact-input--ai.ai-voucher-prompt(
+              type="text",
+              placeholder="✨ Nhập mục tiêu chiến dịch (VD: Kích cầu combo gà rán cuối tuần, ưu đãi khách mới)..."
+            )
+            button.bb-ai-magic-btn(
+              type="button",
+              onclick="window.goiYVoucherAi(this, 'modalThemKhuyenMai')"
+            )
+              i.fa-solid.fa-wand-magic-sparkles
+              span AI Đề xuất Voucher
           .form-grid-modal
             //- Mã Code
             .form-group-modal

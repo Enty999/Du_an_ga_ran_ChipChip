@@ -1,6 +1,7 @@
 // Controller Admin: Quản lý Món ăn / Sản phẩm ChipChip
 const sanPhamService = require("../../services/san-pham.service");
 const danhMucService = require("../../services/danh-muc.service");
+const uploadAnhService = require("../../services/upload-anh.service");
 const { dinhDangTien, dinhDangNgay } = require("../../utils/dinh-dang.util");
 
 /**
@@ -17,7 +18,7 @@ const index = async (req, res) => {
         maDanhMuc,
         trangThai,
         trang: trang || 1,
-        gioiHan: 10,
+        gioiHan: Number(req.query.gioiHan) || 100,
       }),
       danhMucService.layTatCa(),
     ]);
@@ -29,7 +30,9 @@ const index = async (req, res) => {
       tongSo: ketQua.tongSo,
       tongSoTrang: ketQua.tongSoTrang,
       trangHienTai: ketQua.trangHienTai,
+      thongKeNhanh: ketQua.thongKeNhanh,
       danhMucList: danhSachDanhMuc,
+      khoAnhMau: uploadAnhService.layDanhSachAnhMau(),
       boLoc: {
         tuKhoa: tuKhoa || "",
         maDanhMuc: maDanhMuc || "tat-ca",
@@ -58,6 +61,7 @@ const renderThemMoi = async (req, res) => {
       title: "Thêm món ăn mới - ChipChip Admin",
       activeMenu: "san-pham",
       danhMucList: danhSachDanhMuc,
+      khoAnhMau: uploadAnhService.layDanhSachAnhMau(),
       dinhDangTien,
       loi: req.query.loi || null,
     });
@@ -102,6 +106,7 @@ const renderChinhSua = async (req, res) => {
       activeMenu: "san-pham",
       monAn,
       danhMucList: danhSachDanhMuc,
+      khoAnhMau: uploadAnhService.layDanhSachAnhMau(),
       dinhDangTien,
       loi: req.query.loi || null,
     });
@@ -172,4 +177,3 @@ module.exports = {
   xuLiXoa,
   xuLiDoiTrangThai,
 };
-

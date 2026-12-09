@@ -3,9 +3,27 @@ const KhuyenMai = require("../models/khuyen-mai.model");
 
 class KhuyenMaiService {
   /**
+   * Tự động đồng bộ trạng thái "het-han" cho các mã đã quá ngày kết thúc hoặc hết lượt dùng
+   */
+  async dongBoTrangThaiHetHan() {
+    const homNay = new Date();
+    await KhuyenMai.updateMany(
+      {
+        trangThai: "hoat-dong",
+        $or: [
+          { ngayKetThuc: { $ne: null, $lt: homNay } },
+          { $expr: { $gte: ["$daSuDung", "$soLuong"] } },
+        ],
+      },
+      { $set: { trangThai: "het-han" } }
+    );
+  }
+
+  /**
    * Lấy danh sách khuyến mãi
    */
   async layDanhSach(dieuKien = {}, sapXep = { createdAt: -1 }) {
+    await this.dongBoTrangThaiHetHan();
     return await KhuyenMai.find(dieuKien).sort(sapXep).lean();
   }
 
@@ -17,10 +35,11 @@ class KhuyenMaiService {
   }
 
   /**
-   * Lấy theo mã code
+   * Lấy theo mã code (Chỉ lấy mã còn hiệu lực)
    */
   async layTheoCode(maCode) {
     if (!maCode) return null;
+    await this.dongBoTrangThaiHetHan();
     return await KhuyenMai.findOne({
       maCode: maCode.trim().toUpperCase(),
       trangThai: "hoat-dong",
@@ -67,10 +86,11 @@ class KhuyenMaiService {
   }
 
   /**
-   * Cập nhật khuyến mãi
+   * Cập nhật khuyến mãi (Hỗ trợ đổi cả maCode và kiểm tra trùng)
    */
   async capNhat(id, duLieu) {
     const {
+      maCode,
       tieuDe,
       moTa,
       loaiGiamGia,
@@ -83,15 +103,28 @@ class KhuyenMaiService {
       trangThai,
     } = duLieu;
 
+    let codeUpper;
+    if (maCode && maCode.trim()) {
+      codeUpper = maCode.trim().toUpperCase();
+      const trungCode = await KhuyenMai.findOne({
+        maCode: codeUpper,
+        _id: { $ne: id },
+      });
+      if (trungCode) {
+        throw new Error(`Mã khuyến mãi '${codeUpper}' đã được sử dụng!`);
+      }
+    }
+
     return await KhuyenMai.findByIdAndUpdate(
       id,
       {
+        ...(codeUpper && { maCode: codeUpper }),
         ...(tieuDe && { tieuDe: tieuDe.trim() }),
         ...(moTa !== undefined && { moTa: moTa.trim() }),
         ...(loaiGiamGia && { loaiGiamGia }),
         ...(giaTriGiam !== undefined && { giaTriGiam: Number(giaTriGiam) }),
-        ...(giamToiDa !== undefined && { giamToiDa: Number(giamToiDa) }),
-        ...(donHangToiThieu !== undefined && { donHangToiThieu: Number(donHangToiThieu) }),
+        ...(giamToiDa !== undefined && { giamToiDa: Number(giamToiDa) || 0 }),
+        ...(donHangToiThieu !== undefined && { donHangToiThieu: Number(donHangToiThieu) || 0 }),
         ...(soLuong !== undefined && { soLuong: Number(soLuong) }),
         ...(ngayBatDau !== undefined && { ngayBatDau: ngayBatDau ? new Date(ngayBatDau) : new Date() }),
         ...(ngayKetThuc !== undefined && { ngayKetThuc: ngayKetThuc ? new Date(ngayKetThuc) : null }),
@@ -121,4 +154,3 @@ class KhuyenMaiService {
 }
 
 module.exports = new KhuyenMaiService();
-

@@ -12,22 +12,21 @@ router.get("/", async (req, res) => {
     const danhMucSlug = req.query.danhMuc || "all";
     const tuKhoa = (req.query.q || "").trim();
 
-    // 1. Lấy danh sách tất cả danh mục để hiển thị thanh tab
-    const danhMucs = await DanhMuc.find().sort({ thuTu: 1 }).lean();
+    // 1. Lấy danh sách các danh mục ĐANG HIỂN THỊ (Đồng bộ 100% với công tắc Ẩn/Hiện trong Admin)
+    const danhMucs = await DanhMuc.find({ trangThai: "hien-thi" }).sort({ thuTu: 1 }).lean();
+    const dsIdDanhMucHienThi = danhMucs.map((d) => d._id);
 
     // 2. Tìm maDanhMuc (ObjectId) nếu người dùng có bấm chọn danh mục
-    let maDanhMucId = "";
+    let maDanhMucLoc = dsIdDanhMucHienThi;
     if (danhMucSlug && danhMucSlug !== "all") {
       const dmObj = danhMucs.find((d) => d.slug === danhMucSlug);
-      if (dmObj) {
-        maDanhMucId = dmObj._id;
-      }
+      maDanhMucLoc = dmObj ? dmObj._id : [];
     }
 
     // 3. Gọi service truy vấn trực tiếp vào TOÀN BỘ DATABASE MongoDB
     const ketQua = await sanPhamService.layDanhSach({
       trangThai: "dang-ban",
-      maDanhMuc: maDanhMucId,
+      maDanhMuc: maDanhMucLoc,
       tuKhoa,
       trang: page,
       gioiHan: limit,

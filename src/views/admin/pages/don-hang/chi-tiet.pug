@@ -80,8 +80,10 @@ block content
                       img(
                         src=item.hinhAnh,
                         alt=item.tenSanPham,
+                        title="Nhấn để xem phóng to ảnh món ăn",
+                        onclick=`window.openImageLightbox(this.src, '${item.tenSanPham.replace(/'/g, "\\'")}')`,
                         onerror="this.src='/images/trang-chu/thuc-don-01.jpg'",
-                        style="width: 40px; height: 40px; border-radius: 8px; object-fit: cover; border: 1px solid #ECE4DC;"
+                        style="width: 42px; height: 42px; border-radius: 8px; object-fit: cover; border: 1.5px solid #DFD3C7; cursor: zoom-in;"
                       )
                       div
                         .fw-bold(style="color: #4A3E3D;")= item.tenSanPham

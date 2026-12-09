@@ -9,14 +9,16 @@ const { dinhDangTien } = require("../utils/dinh-dang.util");
  */
 const renderTrangChu = async (req, res) => {
   try {
-    const [danhMucList, ketQuaSanPham] = await Promise.all([
-      danhMucService.layTatCa({ trangThai: "hien-thi" }),
-      sanPhamService.layDanhSach({
-        trangThai: "dang-ban",
-        gioiHan: 12,
-        sapXep: { noiBat: -1, daBan: -1, createdAt: -1 },
-      }),
-    ]);
+    // Chỉ hiển thị danh mục đang mở và các món thuộc danh mục đang mở (đồng bộ 100% với Admin)
+    const danhMucList = await danhMucService.layTatCa({ trangThai: "hien-thi" });
+    const dsIdDanhMucHienThi = danhMucList.map((d) => d._id);
+
+    const ketQuaSanPham = await sanPhamService.layDanhSach({
+      trangThai: "dang-ban",
+      maDanhMuc: dsIdDanhMucHienThi,
+      gioiHan: 12,
+      sapXep: { noiBat: -1, daBan: -1, createdAt: -1 },
+    });
 
     res.render("pages/trang-chu/trang-chu", {
       title: "Trang chủ - Gà Rán ChipChip",

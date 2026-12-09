@@ -68,8 +68,29 @@ const phanHoiPhanTrang = (res, thongBao, danhSach, { tongSo, tongSoTrang, trangH
   });
 };
 
+/**
+ * Phản hồi lỗi dữ liệu đầu vào (Validation) linh hoạt cho cả RESTful API (JSON) và SSR Form (Redirect)
+ */
+const traVeLoiValidate = (req, res, danhSachLoi, duongDanMacDinh = "/admin") => {
+  const dsLoi = Array.isArray(danhSachLoi) ? danhSachLoi : [danhSachLoi];
+  const laApi =
+    req.originalUrl.includes("/api") ||
+    req.xhr ||
+    (req.headers.accept && req.headers.accept.includes("application/json"));
+
+  if (laApi) {
+    return phanHoiLoi(res, 400, dsLoi[0], dsLoi);
+  }
+
+  const referer = req.get("Referer") || duongDanMacDinh;
+  // Loại bỏ query thongBao/loi cũ để tránh nối chuỗi lặp trên URL
+  const urlSach = referer.split("?")[0];
+  return res.redirect(`${urlSach}?loi=${encodeURIComponent(dsLoi[0])}`);
+};
+
 module.exports = {
   phanHoiThanhCong,
   phanHoiLoi,
   phanHoiPhanTrang,
+  traVeLoiValidate,
 };

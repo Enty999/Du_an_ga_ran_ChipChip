@@ -15,10 +15,14 @@ block content
           | #{tongSo} tài khoản
         span.stat-pill.stat-pill-user(title="Tài khoản khách hàng")
           i.fa-solid.fa-user(style="font-size: 10px;")
-          | Khách hàng
+          | #{thongKeNhanh ? thongKeNhanh.khachHang : 0} khách hàng
+        if thongKeNhanh && thongKeNhanh.nhanVien > 0
+          span.stat-pill.stat-pill-active(title="Tài khoản nhân viên")
+            i.fa-solid.fa-user-tie(style="font-size: 10px;")
+            | #{thongKeNhanh.nhanVien} nhân viên
         span.stat-pill.stat-pill-admin(title="Tài khoản quản trị viên")
           i.fa-solid.fa-shield-halved(style="font-size: 10px;")
-          | Admin
+          | #{thongKeNhanh ? thongKeNhanh.admin : 1} Admin
 
     div(style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;")
       button.btn-open-modal(type="button", onclick="openAdminModal('modalThemNguoiDung')")
@@ -88,8 +92,16 @@ block content
                 //- 2. Họ tên & Avatar
                 td(style="text-align: left;")
                   .d-flex.align-items-center.gap-2
-                    .sidebar-user-avatar(style="width: 34px; height: 34px; font-size: 12.5px; background: " + (u.vaiTro === 'admin' ? '#C98F91' : '#8E9F8E') + ";")
-                      = u.hoTen ? u.hoTen.charAt(0).toUpperCase() : 'U'
+                    if u.anhDaiDien
+                      img.sidebar-user-avatar(
+                        src=u.anhDaiDien,
+                        alt=u.hoTen,
+                        style="width: 34px; height: 34px; object-fit: cover;",
+                        onerror="this.style.display='none'"
+                      )
+                    else
+                      .sidebar-user-avatar(style="width: 34px; height: 34px; font-size: 12.5px; background: " + (u.vaiTro === 'admin' ? '#C98F91' : '#8E9F8E') + ";")
+                        = u.hoTen ? u.hoTen.charAt(0).toUpperCase() : 'U'
                     div
                       .fw-bold(style="color: #4A3E3D; font-size: 13px;")= u.hoTen
                       .small.text-muted(style="font-size: 11.5px;")= u.email
@@ -153,6 +165,7 @@ block content
                       data-trangthai=u.trangThai,
                       data-diachi=u.diaChi || '',
                       data-ghichugiaohang=u.ghiChuGiaoHang || '',
+                      data-anhdaidien=u.anhDaiDien || '',
                       onclick="moModalSuaNguoiDung(this)"
                     )
                       i.fa-solid.fa-pen-to-square
@@ -258,16 +271,41 @@ block content
                 option(value="hoat-dong") 🟢 Đang hoạt động bình thường
                 option(value="khoa") 🔒 Khóa tài khoản
 
-            //- Địa chỉ nhận hàng
+            //- Ảnh đại diện (Compact Media Box)
             .col-full
+              label.form-label-with-icon
+                span.label-icon-badge.badge-blue
+                  i.fa-solid.fa-camera
+                | Ảnh đại diện tài khoản (Tự động nén nhẹ chuẩn WebP)
+              .bb-media-studio-box
+                .bb-media-thumb-1x1(
+                  style="border-radius: 50% !important;",
+                  title="Nhấn để xem phóng to ảnh đại diện",
+                  onclick="window.openImageLightbox(document.getElementById('previewThemUserAnh').src, 'Ảnh đại diện tài khoản')"
+                )
+                  img#previewThemUserAnh(src="/images/trang-chu/thuc-don-01.jpg", alt="Avatar", onerror="this.src='/images/trang-chu/thuc-don-01.jpg'")
+                .bb-media-controls(style="justify-content: center !important;")
+                  .bb-media-line
+                    input#inputThemUserAnh.bb-compact-input(type="text", name="anhDaiDien", placeholder="Đường dẫn ảnh đại diện hoặc tải ảnh từ máy...")
+                    label.bb-btn-upload-sm
+                      i.fa-solid.fa-cloud-arrow-up
+                      span Tải ảnh từ máy
+                      input(
+                        type="file",
+                        accept="image/*",
+                        style="display: none;",
+                        onchange="window.xuLiTaiAnhNen(this, 'inputThemUserAnh', 'previewThemUserAnh', 'nguoi-dung')"
+                      )
+
+            //- Địa chỉ nhận hàng & Ghi chú giao hàng (Xếp 2 cột cân đối gọn trong 1 màn hình)
+            .form-group-modal
               label.form-label-with-icon
                 span.label-icon-badge.badge-pink
                   i.fa-solid.fa-location-dot
                 | Địa chỉ nhận hàng mặc định
-              textarea.form-control-custom(name="diaChi", rows="2", placeholder="Địa chỉ giao nhận, số nhà, phường xã, quận huyện...")
+              input.form-control-custom(type="text", name="diaChi", placeholder="Số nhà, đường, phường/xã, quận/huyện...")
 
-            //- Ghi chú giao hàng
-            .col-full
+            .form-group-modal
               label.form-label-with-icon
                 span.label-icon-badge.badge-yellow
                   i.fa-solid.fa-note-sticky
@@ -356,16 +394,41 @@ block content
                 | Mật khẩu mới (Nếu cần đổi)
               input.form-control-custom(type="password", name="matKhauMoi", placeholder="Để trống nếu không đổi")
 
-            //- Địa chỉ
+            //- Ảnh đại diện (Compact Media Box)
             .col-full
+              label.form-label-with-icon
+                span.label-icon-badge.badge-blue
+                  i.fa-solid.fa-camera
+                | Ảnh đại diện tài khoản (Tự động nén nhẹ chuẩn WebP)
+              .bb-media-studio-box
+                .bb-media-thumb-1x1(
+                  style="border-radius: 50% !important;",
+                  title="Nhấn để xem phóng to ảnh đại diện",
+                  onclick="window.openImageLightbox(document.getElementById('edit_u_imgPreview').src, document.getElementById('edit_u_hoTen').value || 'Ảnh đại diện')"
+                )
+                  img#edit_u_imgPreview(src="/images/trang-chu/thuc-don-01.jpg", alt="Avatar", onerror="this.src='/images/trang-chu/thuc-don-01.jpg'")
+                .bb-media-controls(style="justify-content: center !important;")
+                  .bb-media-line
+                    input#edit_u_anhDaiDien.bb-compact-input(type="text", name="anhDaiDien", placeholder="Đường dẫn ảnh đại diện...")
+                    label.bb-btn-upload-sm
+                      i.fa-solid.fa-cloud-arrow-up
+                      span Tải ảnh từ máy
+                      input(
+                        type="file",
+                        accept="image/*",
+                        style="display: none;",
+                        onchange="window.xuLiTaiAnhNen(this, 'edit_u_anhDaiDien', 'edit_u_imgPreview', 'nguoi-dung')"
+                      )
+
+            //- Địa chỉ & Ghi chú giao hàng (Xếp 2 cột cân đối gọn trong 1 màn hình)
+            .form-group-modal
               label.form-label-with-icon
                 span.label-icon-badge.badge-pink
                   i.fa-solid.fa-location-dot
                 | Địa chỉ nhận hàng mặc định
-              textarea#edit_u_diaChi.form-control-custom(name="diaChi", rows="2")
+              input#edit_u_diaChi.form-control-custom(type="text", name="diaChi", placeholder="Địa chỉ nhận hàng...")
 
-            //- Ghi chú giao hàng
-            .col-full
+            .form-group-modal
               label.form-label-with-icon
                 span.label-icon-badge.badge-yellow
                   i.fa-solid.fa-note-sticky
@@ -409,6 +472,10 @@ block content
       document.getElementById("edit_u_trangThai").value = d.trangthai || "hoat-dong";
       document.getElementById("edit_u_diaChi").value = d.diachi || "";
       document.getElementById("edit_u_ghiChuGiaoHang").value = d.ghichugiaohang || "";
+      const elAvatar = document.getElementById("edit_u_anhDaiDien");
+      if (elAvatar) elAvatar.value = d.anhdaidien || "";
+      const previewAvatar = document.getElementById("edit_u_imgPreview");
+      if (previewAvatar) previewAvatar.src = d.anhdaidien || "/images/trang-chu/thuc-don-01.jpg";
 
       window.openAdminModal("modalSuaNguoiDung");
     }
