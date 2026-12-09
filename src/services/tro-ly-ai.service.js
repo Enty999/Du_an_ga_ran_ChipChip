@@ -4,6 +4,7 @@ const DanhMuc = require("../models/danh-muc.model");
 const DonHang = require("../models/don-hang.model");
 const KhuyenMai = require("../models/khuyen-mai.model");
 const NguoiDung = require("../models/nguoi-dung.model");
+const CauHinhAi = require("../models/cau-hinh-ai.model");
 
 const sanPhamService = require("./san-pham.service");
 const danhMucService = require("./danh-muc.service");
@@ -31,17 +32,201 @@ function donDepKhoTam() {
   }
 }
 
+let boNhoCauHinhAi = null;
+
+function anApiKey(key = "") {
+  const s = String(key || "").trim();
+  if (s.length <= 10) return s ? "***" : "Chưa cấu hình";
+  return `${s.slice(0, 7)}••••${s.slice(-4)}`;
+}
+
 function layCauHinhAi() {
   return {
     apiKey: (process.env.AI_API_KEY || "sk-656311fcdb6648af-zp87wj-792424a4").trim(),
     proxyEndpoint: (
       process.env.AI_PROXY_ENDPOINT || "https://api-trikun.up.railway.app/v1/chat/completions"
     ).trim(),
-    proxyModel: (process.env.AI_PROXY_MODEL || "ag/gemini-3-flash").trim(),
-    proxyBackupModel: (process.env.AI_PROXY_BACKUP_MODEL || "ag/gemini-4-hydrogen-low").trim(),
-    imageModel: (process.env.AI_IMAGE_MODEL || "ag/gemini-3.1-flash-image").trim(),
+    proxyModel: (
+      boNhoCauHinhAi?.proxyModel ||
+      process.env.AI_PROXY_MODEL ||
+      "ag/gemini-3-flash"
+    ).trim(),
+    proxyBackupModel: (
+      boNhoCauHinhAi?.proxyBackupModel ||
+      process.env.AI_PROXY_BACKUP_MODEL ||
+      "ag/gemini-4-hydrogen-low"
+    ).trim(),
+    imageModel: (
+      boNhoCauHinhAi?.imageModel ||
+      process.env.AI_IMAGE_MODEL ||
+      "ag/gemini-3.1-flash-image"
+    ).trim(),
     studioModel: (process.env.AI_STUDIO_MODEL || "gemini-1.5-flash").trim(),
   };
+}
+
+async function taiCauHinhAiTuDb() {
+  try {
+    const doc = await CauHinhAi.findOne({ khoa: "mac-dinh" }).lean();
+    if (doc) {
+      boNhoCauHinhAi = {
+        proxyModel: doc.proxyModel,
+        proxyBackupModel: doc.proxyBackupModel,
+        imageModel: doc.imageModel,
+        nguoiCapNhat: doc.nguoiCapNhat || "Quản trị viên",
+        updatedAt: doc.updatedAt,
+      };
+    }
+  } catch (err) {
+    console.warn("[CauHinhAi] Không thể đọc cấu hình từ DB, dùng mặc định .env:", err.message);
+  }
+  const cfg = layCauHinhAi();
+  return {
+    proxyModel: cfg.proxyModel,
+    proxyBackupModel: cfg.proxyBackupModel,
+    imageModel: cfg.imageModel,
+    proxyEndpoint: cfg.proxyEndpoint,
+    apiKeyAn: anApiKey(cfg.apiKey),
+    nguoiCapNhat: boNhoCauHinhAi?.nguoiCapNhat || "Mặc định hệ thống (.env)",
+    updatedAt: boNhoCauHinhAi?.updatedAt || null,
+  };
+}
+
+async function capNhatCauHinhAi({ proxyModel, proxyBackupModel, imageModel, nguoiCapNhat = "Quản trị viên" }) {
+  const hienTai = layCauHinhAi();
+  const duLieu = {
+    proxyModel: (proxyModel || hienTai.proxyModel).trim(),
+    proxyBackupModel: (proxyBackupModel || hienTai.proxyBackupModel).trim(),
+    imageModel: (imageModel || hienTai.imageModel).trim(),
+    nguoiCapNhat: String(nguoiCapNhat || "Quản trị viên").trim(),
+  };
+
+  const doc = await CauHinhAi.findOneAndUpdate(
+    { khoa: "mac-dinh" },
+    { $set: duLieu },
+    { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
+  ).lean();
+
+  boNhoCauHinhAi = {
+    proxyModel: doc.proxyModel,
+    proxyBackupModel: doc.proxyBackupModel,
+    imageModel: doc.imageModel,
+    nguoiCapNhat: doc.nguoiCapNhat,
+    updatedAt: doc.updatedAt,
+  };
+
+  return {
+    proxyModel: doc.proxyModel,
+    proxyBackupModel: doc.proxyBackupModel,
+    imageModel: doc.imageModel,
+    proxyEndpoint: hienTai.proxyEndpoint,
+    apiKeyAn: anApiKey(hienTai.apiKey),
+    nguoiCapNhat: doc.nguoiCapNhat,
+    updatedAt: doc.updatedAt,
+  };
+}
+
+async function layDanhSachModelTu9Router() {
+  const cfg = layCauHinhAi();
+  const baseUrl = cfg.proxyEndpoint.replace(/\/chat\/completions\/?$/, "");
+  const goiYMacDinh = [
+    "ag/gemini-3-flash",
+    "ag/gemini-4-hydrogen-low",
+    "ag/gemini-4-hydrogen-medium",
+    "ag/gemini-4-carbon-low",
+    "ag/gemini-4-carbon-medium",
+    "ag/gemini-4-neon-low",
+    "ag/gemini-4-neon-medium",
+    "ag/claude-sonnet-5-5-low",
+    "ag/claude-sonnet-5-5-medium",
+    "ag/claude-opus-5-5-low",
+    "ag/gemini-3.1-flash-image",
+  ];
+
+  try {
+    const res = await fetch(`${baseUrl}/models`, {
+      headers: { Authorization: `Bearer ${cfg.apiKey}` },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    const rawIds = (json.data || []).map((m) => m.id).filter(Boolean);
+    const hopNhat = Array.from(new Set([...goiYMacDinh, ...rawIds]));
+    return {
+      nguon: "9router-live",
+      tongSo: hopNhat.length,
+      danhSach: hopNhat,
+    };
+  } catch (err) {
+    return {
+      nguon: "mac-dinh",
+      tongSo: goiYMacDinh.length,
+      danhSach: goiYMacDinh,
+      canhBao: `Không thể tải trực tiếp từ 9Router (${err.message}), đang hiển thị danh sách gợi ý chuẩn.`,
+    };
+  }
+}
+
+async function kiemTraModelAi(tenModel) {
+  const model = String(tenModel || "").trim();
+  if (!model) {
+    throw new Error("Vui lòng chọn hoặc nhập tên model cần kiểm tra!");
+  }
+  const cfg = layCauHinhAi();
+  const laAnh = /image|imagen|flux|dall/i.test(model);
+  const t0 = Date.now();
+  try {
+    const res = await fetch(cfg.proxyEndpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${cfg.apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [
+          {
+            role: "user",
+            content: laAnh
+              ? "A crispy fried chicken drumstick on a white plate, studio food photo"
+              : "Trả lời ngắn gọn đúng 3 chữ: ChipChip sẵn sàng",
+          },
+        ],
+        max_tokens: 40,
+        stream: false,
+      }),
+      signal: AbortSignal.timeout(20000),
+    });
+    const thoiGianMs = Date.now() - t0;
+    const rawText = await res.text();
+    if (!res.ok) {
+      return {
+        model,
+        hoatDong: false,
+        status: res.status,
+        thoiGianMs,
+        thongBao: `Model không khả dụng (HTTP ${res.status}). Nên chọn model khác.`,
+        chiTiet: rawText.slice(0, 180),
+      };
+    }
+    return {
+      model,
+      hoatDong: true,
+      status: res.status,
+      thoiGianMs,
+      thongBao: laAnh
+        ? `Hoạt động tốt! Render ảnh thành công trong ${(thoiGianMs / 1000).toFixed(2)} giây.`
+        : `Hoạt động tốt! Phản hồi nhanh trong ${(thoiGianMs / 1000).toFixed(2)} giây.`,
+    };
+  } catch (err) {
+    return {
+      model,
+      hoatDong: false,
+      status: 0,
+      thoiGianMs: Date.now() - t0,
+      thongBao: `Không thể kết nối tới model (${err.message}).`,
+    };
+  }
 }
 
 function luuNguCanhGanNhat(adminKey, loai, duLieu) {
@@ -2552,4 +2737,8 @@ module.exports = {
   renderAnhSanPham,
   goiYVoucher,
   xoaNguCanhChat,
+  taiCauHinhAiTuDb,
+  capNhatCauHinhAi,
+  layDanhSachModelTu9Router,
+  kiemTraModelAi,
 };

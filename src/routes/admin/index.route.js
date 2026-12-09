@@ -11,6 +11,7 @@ const danhMucRoute = require("./danh-muc.route");
 const donHangRoute = require("./don-hang.route");
 const nguoiDungRoute = require("./nguoi-dung.route");
 const khuyenMaiRoute = require("./khuyen-mai.route");
+const cauHinhAiController = require("../../controllers/admin/cau-hinh-ai.controller");
 const apiRoute = require("./api.route");
 
 // Bảo vệ toàn bộ phân hệ Admin bằng middleware yeuCauAdmin
@@ -26,5 +27,6 @@ router.use("/danh-muc", danhMucRoute);
 router.use("/don-hang", donHangRoute);
 router.use("/nguoi-dung", nguoiDungRoute);
 router.use("/khuyen-mai", khuyenMaiRoute);
+router.get("/cau-hinh-ai", cauHinhAiController.index);
 
 module.exports = router;

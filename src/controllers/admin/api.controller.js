@@ -631,6 +631,93 @@ const troLyAiApi = {
       });
     }
   },
+
+  // [GET] /admin/api/ai/cau-hinh
+  layCauHinh: async (req, res) => {
+    try {
+      const cauHinh = await troLyAiService.taiCauHinhAiTuDb();
+      return res.status(200).json({
+        success: true,
+        thanhCong: true,
+        data: cauHinh,
+      });
+    } catch (error) {
+      return res.status(500).json({
+        success: false,
+        message: error.message,
+      });
+    }
+  },
+
+  // [PUT] /admin/api/ai/cau-hinh
+  capNhatCauHinh: async (req, res) => {
+    try {
+      const { proxyModel, proxyBackupModel, imageModel } = req.body || {};
+      if (!proxyModel || !String(proxyModel).trim()) {
+        return res.status(400).json({
+          success: false,
+          thanhCong: false,
+          message: "Vui lòng chọn hoặc nhập Model chính!",
+        });
+      }
+      const nguoiCapNhat =
+        (res.locals.nguoiDung && res.locals.nguoiDung.hoTen) || "Quản trị viên";
+      const ketQua = await troLyAiService.capNhatCauHinhAi({
+        proxyModel,
+        proxyBackupModel,
+        imageModel,
+        nguoiCapNhat,
+      });
+      return res.status(200).json({
+        success: true,
+        thanhCong: true,
+        message: "Đã lưu và áp dụng cấu hình Model AI mới ngay lập tức!",
+        data: ketQua,
+      });
+    } catch (error) {
+      return res.status(400).json({
+        success: false,
+        thanhCong: false,
+        message: error.message || "Không thể cập nhật cấu hình AI.",
+      });
+    }
+  },
+
+  // [GET] /admin/api/ai/models
+  layDanhSachModels: async (req, res) => {
+    try {
+      const ds = await troLyAiService.layDanhSachModelTu9Router();
+      return res.status(200).json({
+        success: true,
+        thanhCong: true,
+        data: ds,
+      });
+    } catch (error) {
+      return res.status(500).json({
+        success: false,
+        message: error.message,
+      });
+    }
+  },
+
+  // [POST] /admin/api/ai/kiem-tra-model
+  kiemTraModel: async (req, res) => {
+    try {
+      const { model } = req.body || {};
+      const ketQua = await troLyAiService.kiemTraModelAi(model);
+      return res.status(200).json({
+        success: true,
+        thanhCong: true,
+        data: ketQua,
+      });
+    } catch (error) {
+      return res.status(400).json({
+        success: false,
+        thanhCong: false,
+        message: error.message || "Lỗi kiểm tra model AI.",
+      });
+    }
+  },
 };
 
 module.exports = {

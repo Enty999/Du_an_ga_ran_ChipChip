@@ -23,6 +23,10 @@ const startServer = async () => {
 
   await connectDatabase();
 
+  // Nạp sẵn cấu hình Model AI đã lưu từ MongoDB (nếu có)
+  const { taiCauHinhAiTuDb } = require("./src/services/tro-ly-ai.service");
+  await taiCauHinhAiTuDb();
+
   // Tạo HTTP Server dùng chung cho cả Express và Socket.IO Realtime
   const httpServer = http.createServer(app);
   khoiTaoSocket(httpServer);

@@ -91,5 +91,9 @@ router.post("/ai/mo-ta", troLyAiApi.taoMoTaSanPham);
 router.post("/ai/render-anh", troLyAiApi.renderAnhSanPham);
 router.post("/ai/goi-y-voucher", troLyAiApi.goiYVoucher);
 router.get("/ai/so-lieu", troLyAiApi.laySoLieuThoiGianThuc);
+router.get("/ai/cau-hinh", troLyAiApi.layCauHinh);
+router.put("/ai/cau-hinh", troLyAiApi.capNhatCauHinh);
+router.get("/ai/models", troLyAiApi.layDanhSachModels);
+router.post("/ai/kiem-tra-model", troLyAiApi.kiemTraModel);
 
 module.exports = router;
