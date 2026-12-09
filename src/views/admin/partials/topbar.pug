@@ -38,7 +38,7 @@ header.admin-topbar
               title="Đánh dấu tất cả là đã đọc"
             )
               i.fa-solid.fa-check-double
-              span Đã đọc tất cả
+              span Đọc hết
             button.bb-noti-action-icon(
               type="button",
               onclick="window.fetchBbNotifications(true)",
@@ -46,16 +46,20 @@ header.admin-topbar
             )
               i.fa-solid.fa-rotate-right
 
-        //- Thanh Tab lọc nhanh giống Facebook
+        //- Thanh Tab lọc nhanh 4 cột vừa khít (không bao giờ hiện thanh cuộn ngang)
         .bb-noti-tabs
-          button.bb-noti-tab.is-active(type="button", data-tab="tat-ca", onclick="window.switchBbNotiTab('tat-ca')")
-            | Tất cả
-          button.bb-noti-tab(type="button", data-tab="chua-doc", onclick="window.switchBbNotiTab('chua-doc')")
-            | Chưa đọc
-          button.bb-noti-tab(type="button", data-tab="don-hang", onclick="window.switchBbNotiTab('don-hang')")
-            | Đơn hàng
-          button.bb-noti-tab(type="button", data-tab="he-thong", onclick="window.switchBbNotiTab('he-thong')")
-            | Bếp &amp; Hệ thống
+          button.bb-noti-tab.bb-noti-tab--all.is-active(type="button", data-tab="tat-ca", onclick="window.switchBbNotiTab('tat-ca')")
+            i.fa-solid.fa-layer-group
+            span Tất cả
+          button.bb-noti-tab.bb-noti-tab--unread(type="button", data-tab="chua-doc", onclick="window.switchBbNotiTab('chua-doc')")
+            i.fa-solid.fa-circle-dot
+            span Chưa đọc
+          button.bb-noti-tab.bb-noti-tab--order(type="button", data-tab="don-hang", onclick="window.switchBbNotiTab('don-hang')")
+            i.fa-solid.fa-receipt
+            span Đơn hàng
+          button.bb-noti-tab.bb-noti-tab--sys(type="button", data-tab="he-thong", onclick="window.switchBbNotiTab('he-thong')")
+            i.fa-solid.fa-fire-burner
+            span Bếp &amp; Kho
 
         //- Danh sách thông báo
         .bb-noti-list#bbNotiList
@@ -144,17 +148,17 @@ style.
     line-height: 1;
   }
 
-  /* HỘP DROPDOWN THÔNG BÁO CHUẨN FACEBOOK */
+  /* HỘP DROPDOWN THÔNG BÁO CAO CẤP ĐA SẮC */
   .bb-noti-dropdown {
     position: absolute;
     top: calc(100% + 10px);
     right: 0;
-    width: 390px;
+    width: 440px;
     max-width: calc(100vw - 24px);
     background: #FFFFFF;
     border: 2px solid #8D7B6F;
     border-radius: 18px;
-    box-shadow: 0 20px 55px rgba(43, 35, 33, 0.24);
+    box-shadow: 0 22px 58px rgba(43, 35, 33, 0.24);
     z-index: 9995;
     display: none;
     flex-direction: column;
@@ -168,29 +172,35 @@ style.
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 13px 16px 10px;
-    background: linear-gradient(135deg, #FDFBF9, #F7F1EA);
-    border-bottom: 1px solid #ECE2D8;
+    gap: 8px;
+    padding: 12px 14px 10px;
+    background: linear-gradient(135deg, #FFFBF8 0%, #F7EFE7 100%);
+    border-bottom: 1.5px solid #EAE0D5;
   }
   .bb-noti-title-row {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
+    flex-wrap: nowrap;
+    min-width: 0;
   }
   .bb-noti-title {
     margin: 0;
     font-family: 'Playfair Display', serif;
-    font-size: 19px;
+    font-size: 17.5px;
     font-weight: 700;
     color: #382D2C;
+    white-space: nowrap;
   }
   .bb-noti-unread-pill {
     font-size: 11px;
-    font-weight: 700;
+    font-weight: 800;
     padding: 2px 8px;
     border-radius: 999px;
     background: #FDE8E8;
     color: #C62828;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .bb-socket-live-pill {
     display: inline-flex;
@@ -203,6 +213,8 @@ style.
     background: #F3EFEA;
     color: #8D7B6F;
     border: 1px solid #E3D8CC;
+    white-space: nowrap;
+    flex-shrink: 0;
     transition: all 0.25s ease;
   }
   .bb-socket-live-pill.is-online {
@@ -223,7 +235,8 @@ style.
   .bb-noti-actions {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
+    flex-shrink: 0;
   }
   .bb-noti-action-btn {
     border: 1px solid #DFD3C7;
@@ -231,12 +244,13 @@ style.
     color: #5A4D4A;
     font-size: 11px;
     font-weight: 700;
-    padding: 4px 9px;
+    padding: 5px 9px;
     border-radius: 8px;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: 4px;
+    white-space: nowrap;
     transition: all 0.18s;
   }
   .bb-noti-action-btn:hover {
@@ -263,35 +277,66 @@ style.
     color: #C98F91;
   }
 
-  /* TABS LỌC NHANH GIỐNG FACEBOOK */
+  /* TABS LỌC NHANH 4 CỘT ĐA SẮC (KHÔNG THANH CUỘN NGANG) */
   .bb-noti-tabs {
-    display: flex;
-    gap: 6px;
-    padding: 8px 14px;
-    background: #FAF7F3;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+    padding: 8px 12px;
+    background: #FAF6F1;
     border-bottom: 1.5px solid #EAE0D5;
-    overflow-x: auto;
+    overflow: hidden;
   }
   .bb-noti-tab {
-    border: none;
+    border: 1px solid transparent;
     background: transparent;
     color: #6B5B57;
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 700;
-    padding: 5px 12px;
-    border-radius: 999px;
+    padding: 6px 4px;
+    border-radius: 10px;
     cursor: pointer;
     white-space: nowrap;
-    transition: all 0.18s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    transition: all 0.18s ease;
   }
+  .bb-noti-tab i { font-size: 10.5px; }
   .bb-noti-tab:hover {
     background: #EFE6DC;
     color: #382D2C;
   }
-  .bb-noti-tab.is-active {
+  .bb-noti-tab--all.is-active {
     background: #FDE8E8;
     color: #B85D60;
-    box-shadow: inset 0 0 0 1px #E6B8BA;
+    border-color: #E6B8BA;
+  }
+  .bb-noti-tab--unread.is-active {
+    background: #FFF1F2;
+    color: #E11D48;
+    border-color: #FECDD3;
+  }
+  .bb-noti-tab--order.is-active {
+    background: #FFF7ED;
+    color: #C2410C;
+    border-color: #FED7AA;
+  }
+  .bb-noti-tab--sys.is-active {
+    background: #ECFDF5;
+    color: #047857;
+    border-color: #A7F3D0;
+  }
+  .bb-noti-tag-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 1.5px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
   }
 
   /* DANH SÁCH THÔNG BÁO */
@@ -607,7 +652,7 @@ script.
         }
       }
       if (pill) {
-        pill.textContent = unreadCount > 0 ? `${unreadCount} chưa đọc` : "Đã đọc hết";
+        pill.textContent = unreadCount > 0 ? `${unreadCount} mới` : "Đã đọc hết";
         pill.style.background = unreadCount > 0 ? "#FDE8E8" : "#E8F5E9";
         pill.style.color = unreadCount > 0 ? "#C62828" : "#2E7D32";
       }
@@ -638,13 +683,28 @@ script.
         return;
       }
 
+      const tagMetaByType = {
+        order_new: { accent: "#F59E0B", tagBg: "#FEF3C7", tagColor: "#B45309", tagText: "Cần duyệt ngay" },
+        order_cooking: { accent: "#9333EA", tagBg: "#F3E8FF", tagColor: "#7E22CE", tagText: "Đang chiên gà" },
+        order_shipping: { accent: "#2563EB", tagBg: "#DBEAFE", tagColor: "#1D4ED8", tagText: "Đang giao hàng" },
+        order_done: { accent: "#16A34A", tagBg: "#DCFCE7", tagColor: "#15803D", tagText: "Hoàn tất" },
+        order_cancel: { accent: "#DC2626", tagBg: "#FEE2E2", tagColor: "#B91C1C", tagText: "Đã hủy đơn" },
+        stock_out: { accent: "#DC2626", tagBg: "#FEE2E2", tagColor: "#B91C1C", tagText: "Hết hàng" },
+        stock_low: { accent: "#D97706", tagBg: "#FEF3C7", tagColor: "#B45309", tagText: "Sắp hết kho" },
+        voucher_active: { accent: "#DB2777", tagBg: "#FCE7F3", tagColor: "#BE185D", tagText: "Khuyến mãi" },
+        user_locked: { accent: "#475569", tagBg: "#E2E8F0", tagColor: "#334155", tagText: "Tài khoản khóa" },
+        user_new: { accent: "#4F46E5", tagBg: "#E0E7FF", tagColor: "#4338CA", tagText: "Khách mới" },
+        admin_action: { accent: "#C98F91", tagBg: "#FDE8E8", tagColor: "#B85D60", tagText: "Hệ thống" },
+      };
+
       listEl.innerHTML = filtered
         .map((it) => {
           const isUnread = !readSet.has(it.id);
           const st = getIconStyleByType(it.type);
+          const meta = tagMetaByType[it.type] || tagMetaByType.admin_action;
           return `
-            <div class="bb-noti-item ${isUnread ? "is-unread" : ""}" onclick="window.handleBbNotiClick('${it.id}', '${it.url || "/admin"}')">
-              <div class="bb-noti-avatar-wrap" style="background:${st.bg};color:${st.color};">
+            <div class="bb-noti-item ${isUnread ? "is-unread" : ""}" style="border-left: 3.5px solid ${isUnread ? meta.accent : "transparent"};" onclick="window.handleBbNotiClick('${it.id}', '${it.url || "/admin"}')">
+              <div class="bb-noti-avatar-wrap" style="background:${st.bg};color:${st.color};box-shadow:0 3px 10px ${meta.accent}26;">
                 <i class="${st.mainIcon}"></i>
                 <span class="bb-noti-sub-badge" style="background:${st.subBg};">
                   <i class="${st.subIcon}"></i>
@@ -652,12 +712,15 @@ script.
               </div>
               <div class="bb-noti-content">
                 <div>${it.html}</div>
-                <div class="bb-noti-time">
-                  <i class="fa-regular fa-clock"></i>
-                  <span>${formatRelativeTime(it.createdAt)}</span>
+                <div class="bb-noti-time" style="justify-content: space-between; margin-top: 5px;">
+                  <span style="display:inline-flex;align-items:center;gap:4px;">
+                    <i class="fa-regular fa-clock"></i>
+                    <span>${formatRelativeTime(it.createdAt)}</span>
+                  </span>
+                  <span class="bb-noti-tag-pill" style="background:${meta.tagBg};color:${meta.tagColor};">${meta.tagText}</span>
                 </div>
               </div>
-              ${isUnread ? '<span class="bb-noti-unread-dot" title="Chưa đọc"></span>' : ""}
+              ${isUnread ? `<span class="bb-noti-unread-dot" style="background:${meta.accent};box-shadow:0 0 0 3px ${meta.accent}29;" title="Chưa đọc"></span>` : ""}
             </div>
           `;
         })
