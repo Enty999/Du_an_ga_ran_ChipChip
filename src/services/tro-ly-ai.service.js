@@ -2046,11 +2046,18 @@ function lamSachVaTachGoiY(vanBanGoc = "") {
   });
 
   text = text
-    .replace(/<call:[^>]*>/gi, "")
+    .replace(/<default_api[\s\S]*?<\/default_api[^>]*>/gi, "")
+    .replace(/<\/?default_api[^>]*>/gi, "")
+    .replace(/<call:[\s\S]*?<\/call:[^>]*>/gi, "")
+    .replace(/<\/?call:[^>]*>/gi, "")
+    .replace(/<tool_call[\s\S]*?<\/tool_call>/gi, "")
+    .replace(/<function_call[\s\S]*?<\/function_call>/gi, "")
+    .replace(/<thought[\s\S]*?<\/thought>/gi, "")
     .replace(
-      /\b(tra_cuu_\w+|them_\w+|sua_\w+|xoa_\w+|bat_tat_\w+|khoa_mo_\w+|dieu_huong_trang_admin|MongoDB|CRUD|Database|payload|tool_call)\b/gi,
+      /\b(tra_cuu_\w+|them_\w+|sua_\w+|xoa_\w+|bat_tat_\w+|khoa_mo_\w+|dieu_huong_trang_admin|default_api|trang_dich|ly_do:|MongoDB|CRUD|Database|payload|tool_call)\b/gi,
       ""
     )
+    .replace(/\n{3,}/g, "\n\n")
     .trim();
 
   return { text, suggestions };
@@ -2449,7 +2456,7 @@ async function xuLyChatAgent({
       if (kqBoSung.navigate) {
         navigateObj = kqBoSung.navigate;
       }
-      if (!phanHoiCuoi || /<call:/i.test(phanHoiCuoi)) {
+      if (!phanHoiCuoi || /<(call:|default_api|tool_call|function_call)/i.test(phanHoiCuoi)) {
         phanHoiCuoi = kqBoSung.reply;
       }
     }
