@@ -318,11 +318,17 @@ class DonHangService {
   }
 
   /**
-   * Xóa đơn hàng (Nếu đơn chưa hủy thì hoàn lại tồn kho trước khi xóa)
+   * Xóa đơn hàng (Chặn xóa đơn đã giao thành công; nếu đơn chưa hủy thì hoàn lại tồn kho trước khi xóa)
    */
   async xoa(id) {
     const don = await DonHang.findById(id);
-    if (don && don.trangThaiDonHang !== "da-huy") {
+    if (!don) {
+      throw new Error("Không tìm thấy đơn hàng cần xóa!");
+    }
+    if (don.trangThaiDonHang === "da-giao") {
+      throw new Error("Không thể xóa đơn hàng đã giao thành công để bảo toàn báo cáo doanh thu!");
+    }
+    if (don.trangThaiDonHang !== "da-huy") {
       for (const item of don.danhSachMon || []) {
         if (item.maSanPham) {
           await SanPham.findByIdAndUpdate(item.maSanPham, {
