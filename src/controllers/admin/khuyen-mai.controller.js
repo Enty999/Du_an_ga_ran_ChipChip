@@ -1,4 +1,16 @@
-// Controller Admin: Quản lý Khuyến mãi & Voucher ChipChip
+/**
+ * ============================================================================
+ * CONTROLLER ADMIN (SSR): QUẢN LÝ KHUYẾN MÃI & VOUCHER - CHIPCHIP
+ * ============================================================================
+ * Chức năng chính:
+ *   - `index`            : Hiển thị danh sách voucher & modal Thêm/Sửa (kèm AI gợi ý mã)
+ *   - `renderThemMoi`    : Hiển thị trang form tạo voucher mới độc lập
+ *   - `xuLiThemMoi`      : Lưu mã khuyến mãi mới qua `khuyenMaiService.taoMoi`
+ *   - `renderChinhSua`   : Hiển thị trang sửa voucher theo ID
+ *   - `xuLiChinhSua`     : Lưu cập nhật voucher qua `khuyenMaiService.capNhat`
+ *   - `xuLiXoa`          : Xóa voucher (Service tự chặn nếu mã đã có khách dùng)
+ *   - `xuLiDoiTrangThai` : Bật/Tạm dừng voucher nhanh
+ */
 const khuyenMaiService = require("../../services/khuyen-mai.service");
 const { dinhDangTien, dinhDangNgay } = require("../../utils/dinh-dang.util");
 
@@ -122,7 +134,7 @@ const xuLiDoiTrangThai = async (req, res) => {
   } catch (error) {
     console.error("Lỗi đổi trạng thái khuyến mãi:", error);
     if (req.xhr || req.headers.accept?.includes("application/json") || req.body.isAjax) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(400).json({ success: false, message: error.message });
     }
     res.redirect("/admin/khuyen-mai?loi=" + encodeURIComponent(error.message));
   }

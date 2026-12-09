@@ -1,4 +1,15 @@
-// Controller Admin: Quản lý Người dùng & Phân quyền ChipChip
+/**
+ * ============================================================================
+ * CONTROLLER ADMIN (SSR): QUẢN LÝ NGƯỜI DÙNG & PHÂN QUYỀN - CHIPCHIP
+ * ============================================================================
+ * Chức năng chính:
+ *   - `index`            : Hiển thị danh sách tài khoản, bộ lọc vai trò/trạng thái & modal
+ *   - `renderChinhSua`   : Hiển thị trang chỉnh sửa quyền & đặt lại mật khẩu
+ *   - `xuLiThemMoi`      : Tạo tài khoản mới (tự băm mật khẩu bcrypt)
+ *   - `xuLiChinhSua`     : Cập nhật thông tin/vai trò (chặn tự khóa hoặc tự hạ quyền chính mình)
+ *   - `xuLiDoiTrangThai` : Khóa hoặc Mở khóa nhanh tài khoản
+ *   - `xuLiXoa`          : Xóa tài khoản (chặn xóa tài khoản Admin & chính mình)
+ */
 const nguoiDungService = require("../../services/nguoi-dung.service");
 const { dinhDangNgay } = require("../../utils/dinh-dang.util");
 

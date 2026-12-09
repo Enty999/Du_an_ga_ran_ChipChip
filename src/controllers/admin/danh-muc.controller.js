@@ -1,4 +1,16 @@
-// Controller Admin: Quản lý Danh mục món ăn ChipChip
+/**
+ * ============================================================================
+ * CONTROLLER ADMIN (SSR): QUẢN LÝ DANH MỤC MÓN ĂN - CHIPCHIP
+ * ============================================================================
+ * Chức năng chính:
+ *   - `index`            : Hiển thị danh sách danh mục & số lượng món thuộc mỗi nhóm
+ *   - `renderThemMoi`    : Hiển thị trang thêm danh mục độc lập
+ *   - `xuLiThemMoi`      : Lưu danh mục mới (tự kiểm tra trùng tên & tạo slug)
+ *   - `renderChinhSua`   : Hiển thị trang sửa danh mục theo ID
+ *   - `xuLiChinhSua`     : Lưu cập nhật danh mục
+ *   - `xuLiXoa`          : Xóa danh mục (Service tự chặn nếu danh mục đang còn món ăn)
+ *   - `xuLiDoiTrangThai` : Bật/Ẩn hiển thị danh mục trên menu khách hàng
+ */
 const danhMucService = require("../../services/danh-muc.service");
 const { dinhDangNgay } = require("../../utils/dinh-dang.util");
 
@@ -121,7 +133,7 @@ const xuLiDoiTrangThai = async (req, res) => {
   } catch (error) {
     console.error("Lỗi đổi trạng thái danh mục:", error);
     if (req.xhr || req.headers.accept?.includes("application/json") || req.body.isAjax) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(400).json({ success: false, message: error.message });
     }
     res.redirect("/admin/danh-muc?loi=" + encodeURIComponent(error.message));
   }

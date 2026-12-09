@@ -1,4 +1,10 @@
-// Controller Admin: Tổng Quan / Dashboard
+/**
+ * ============================================================================
+ * CONTROLLER ADMIN (SSR): TỔNG QUAN & BÁO CÁO THỐNG KÊ (`/admin`)
+ * ============================================================================
+ * Gọi `thongKeService.layTongQuan(...)` để tính KPI doanh thu, đơn hàng,
+ * biểu đồ đường theo ngày/tuần/tháng/khoảng ngày tùy chọn và cơ cấu trạng thái đơn.
+ */
 const thongKeService = require("../../services/thong-ke.service");
 const { dinhDangTien, dinhDangNgay } = require("../../utils/dinh-dang.util");
 

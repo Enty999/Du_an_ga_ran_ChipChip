@@ -1,4 +1,10 @@
-// Controller Admin SSR: Trang Cấu hình & Chọn Model AI linh hoạt
+/**
+ * ============================================================================
+ * CONTROLLER ADMIN (SSR): TRUNG TÂM CẤU HÌNH & MODEL AI (`/admin/cau-hinh-ai`)
+ * ============================================================================
+ * Tải cấu hình Model AI đang hoạt động (Model chính, Model dự phòng, Model tạo ảnh 1:1)
+ * từ `troLyAiService` (MongoDB + RAM) để render lên giao diện quản trị & benchmark tốc độ.
+ */
 const troLyAiService = require("../../services/tro-ly-ai.service");
 const { dinhDangNgay } = require("../../utils/dinh-dang.util");
 

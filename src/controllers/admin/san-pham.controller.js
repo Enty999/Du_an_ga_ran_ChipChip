@@ -1,4 +1,16 @@
-// Controller Admin: Quản lý Món ăn / Sản phẩm ChipChip
+/**
+ * ============================================================================
+ * CONTROLLER ADMIN (SSR): QUẢN LÝ MÓN ĂN / SẢN PHẨM - CHIPCHIP
+ * ============================================================================
+ * Chức năng chính:
+ *   - `index`            : Hiển thị bảng danh sách món ăn, thống kê nhanh & modal Thêm/Sửa
+ *   - `renderThemMoi`    : Hiển thị trang form thêm món mới độc lập
+ *   - `xuLiThemMoi`      : Lưu món mới qua `sanPhamService.taoMoi`
+ *   - `renderChinhSua`   : Hiển thị trang chỉnh sửa món theo ID
+ *   - `xuLiChinhSua`     : Lưu cập nhật món qua `sanPhamService.capNhat`
+ *   - `xuLiXoa`          : Xóa món ăn (Service tự chặn nếu món nằm trong đơn đang giao)
+ *   - `xuLiDoiTrangThai` : Đổi nhanh trạng thái Đang bán / Ngừng bán
+ */
 const sanPhamService = require("../../services/san-pham.service");
 const danhMucService = require("../../services/danh-muc.service");
 const uploadAnhService = require("../../services/upload-anh.service");
@@ -162,7 +174,7 @@ const xuLiDoiTrangThai = async (req, res) => {
   } catch (error) {
     console.error("Lỗi đổi trạng thái:", error);
     if (req.xhr || req.headers.accept?.includes("application/json") || req.body.isAjax) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(400).json({ success: false, message: error.message });
     }
     res.redirect("/admin/san-pham?loi=" + encodeURIComponent(error.message));
   }

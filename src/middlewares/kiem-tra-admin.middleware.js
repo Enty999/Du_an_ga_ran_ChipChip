@@ -1,4 +1,12 @@
-// Middleware kiểm tra quyền Quản trị viên (Admin) và Nhân viên
+/**
+ * ============================================================================
+ * MIDDLEWARE BẢO VỆ PHÂN QUYỀN ADMIN & NHÂN VIÊN
+ * ============================================================================
+ * Nhiệm vụ: Kiểm tra người dùng hiện tại trước khi cho vào các route `/admin` hoặc `/api/v1/admin`.
+ *   1. `yeuCauAdmin`: Cho phép tài khoản có `vaiTro` là `"admin"` hoặc `"nhan-vien"`,
+ *      đồng thời tự động phân biệt request API (trả JSON 401/403) và request trình duyệt (chuyển trang).
+ *   2. `chiAdmin`   : Chặn chặt chỉ cho `"admin"` (Quản trị viên cấp cao) thực hiện thao tác nhạy cảm.
+ */
 const yeuCauAdmin = (req, res, next) => {
   const nguoiDung = res.locals.nguoiDung;
   const isApi = req.originalUrl.includes("/api") || req.xhr || req.headers.accept?.includes("application/json");

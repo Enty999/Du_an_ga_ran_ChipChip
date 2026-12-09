@@ -1,4 +1,13 @@
-// Service Upload Ảnh: Hỗ trợ kép Cloudinary API (Production) & Lưu trữ Local /uploads (Development)
+/**
+ * ============================================================================
+ * SERVICE UPLOAD HÌNH ẢNH (CLOUDINARY + LOCAL FALLBACK) - CHIPCHIP
+ * ============================================================================
+ * Luồng hoạt động:
+ *   1. Nhận chuỗi ảnh Base64 đã nén nhẹ từ trình duyệt (tối đa 5MB, chuẩn WebP/JPG/PNG/GIF).
+ *   2. Nếu có đủ biến môi trường `CLOUDINARY_*` -> ký SHA-1 và đẩy thẳng lên Cloudinary.
+ *   3. Nếu chưa cấu hình Cloudinary -> tự lưu vào `src/public/uploads/<thuMuc>/` và trả URL tĩnh.
+ *   4. Hàm `layDanhSachAnhMau()` quét thư mục `src/public/images/trang-chu` làm kho ảnh mẫu chọn nhanh.
+ */
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");

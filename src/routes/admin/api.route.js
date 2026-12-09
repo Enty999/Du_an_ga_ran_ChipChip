@@ -1,7 +1,23 @@
-// Router RESTful API Chuẩn Phân hệ Admin ChipChip
+/**
+ * ============================================================================
+ * ROUTER RESTFUL API CHUẨN QUỐC TẾ - PHÂN HỆ ADMIN CHIPCHIP
+ * ============================================================================
+ * Router này được gắn tại 3 tiền tố đường dẫn (đều qua bảo vệ `yeuCauAdmin`):
+ *   - `/admin/api/...`     (dùng trực tiếp trên giao diện Admin)
+ *   - `/api/v1/admin/...`  (chuẩn RESTful v1 cho Swagger / Postman / App ngoài)
+ *   - `/api/admin/...`     (alias tương thích)
+ *
+ * Quy ước HTTP Method chuẩn RESTful:
+ *   - GET    : Lấy danh sách hoặc xem chi tiết 1 bản ghi
+ *   - POST   : Tạo mới bản ghi hoặc thực thi hành động AI / Upload
+ *   - PUT    : Cập nhật toàn bộ thông tin bản ghi
+ *   - PATCH  : Cập nhật 1 phần (đổi trạng thái bật/tắt, chuyển tiến trình đơn)
+ *   - DELETE : Xóa bản ghi (có middleware kiểm tra ID + service kiểm tra ràng buộc)
+ */
 const express = require("express");
 const router = express.Router();
 
+// Controller tập trung xử lý JSON cho toàn bộ API Admin
 const {
   sanPhamApi,
   danhMucApi,
@@ -13,7 +29,7 @@ const {
   troLyAiApi,
 } = require("../../controllers/admin/api.controller");
 
-// Import Middleware Validation
+// Middleware kiểm tra dữ liệu đầu vào (Validation) trước khi vào Controller
 const sanPhamValidate = require("../../validations/san-pham.validate");
 const danhMucValidate = require("../../validations/danh-muc.validate");
 const khuyenMaiValidate = require("../../validations/khuyen-mai.validate");
@@ -23,8 +39,8 @@ const donHangValidate = require("../../validations/don-hang.validate");
 // ==========================================
 // 0. UPLOAD HÌNH ẢNH & KHO ẢNH (LOCAL + CLOUDINARY)
 // ==========================================
-router.post("/upload-anh", uploadApi.taiAnhLen);
-router.get("/kho-anh-mau", uploadApi.layKhoAnhMau);
+router.post("/upload-anh", uploadApi.taiAnhLen);         // Tải ảnh Base64 lên Cloudinary/Local
+router.get("/kho-anh-mau", uploadApi.layKhoAnhMau);     // Lấy danh sách ảnh mẫu có sẵn
 
 // ==========================================
 // 1. SẢN PHẨM / MÓN ĂN RESTFUL API
@@ -37,7 +53,7 @@ router.patch("/san-pham/:id/trang-thai", sanPhamValidate.doiTrangThai, sanPhamAp
 router.delete("/san-pham/:id", sanPhamValidate.idHopLe, sanPhamApi.xoa);
 
 // ==========================================
-// 2. DANH MỤC RESTFUL API
+// 2. DANH MỤC MÓN ĂN RESTFUL API
 // ==========================================
 router.get("/danh-muc", danhMucApi.layDanhSach);
 router.get("/danh-muc/:id", danhMucValidate.idHopLe, danhMucApi.layChiTiet);
@@ -57,7 +73,7 @@ router.patch("/khuyen-mai/:id/trang-thai", khuyenMaiValidate.doiTrangThai, khuye
 router.delete("/khuyen-mai/:id", khuyenMaiValidate.idHopLe, khuyenMaiApi.xoa);
 
 // ==========================================
-// 4. NGƯỜI DÙNG RESTFUL API
+// 4. NGƯỜI DÙNG / PHÂN QUYỀN RESTFUL API
 // ==========================================
 router.get("/nguoi-dung", nguoiDungApi.layDanhSach);
 router.get("/nguoi-dung/:id", nguoiDungValidate.idHopLe, nguoiDungApi.layChiTiet);
@@ -75,25 +91,25 @@ router.patch("/don-hang/:id/trang-thai", donHangValidate.capNhatTrangThai, donHa
 router.delete("/don-hang/:id", donHangValidate.idHopLe, donHangApi.xoa);
 
 // ==========================================
-// 6. TỔNG QUAN & BÁO CÁO THỐNG KÊ RESTFUL API
+// 6. TỔNG QUAN, THỐNG KÊ & THÔNG BÁO REALTIME
 // ==========================================
 router.get("/tong-quan", tongQuanApi.layThongKe);
 router.get("/thong-bao", tongQuanApi.layThongBao);
 
 // ==========================================
-// 7. TRỢ LÝ AI QUẢN TRỊ & AI RENDER ẢNH / MÔ TẢ / VOUCHER
+// 7. TRỢ LÝ AI QUẢN TRỊ & CẤU HÌNH MODEL AI
 // ==========================================
-router.post("/ai/chat", troLyAiApi.chatAgent);
-router.post("/ai/xac-nhan-action", troLyAiApi.xacNhanAction);
-router.post("/ai/huy-action", troLyAiApi.huyAction);
-router.post("/ai/xoa-chat", troLyAiApi.xoaChat);
-router.post("/ai/mo-ta", troLyAiApi.taoMoTaSanPham);
-router.post("/ai/render-anh", troLyAiApi.renderAnhSanPham);
-router.post("/ai/goi-y-voucher", troLyAiApi.goiYVoucher);
-router.get("/ai/so-lieu", troLyAiApi.laySoLieuThoiGianThuc);
-router.get("/ai/cau-hinh", troLyAiApi.layCauHinh);
-router.put("/ai/cau-hinh", troLyAiApi.capNhatCauHinh);
-router.get("/ai/models", troLyAiApi.layDanhSachModels);
-router.post("/ai/kiem-tra-model", troLyAiApi.kiemTraModel);
+router.post("/ai/chat", troLyAiApi.chatAgent);                  // Chat hỏi đáp & đề xuất thao tác
+router.post("/ai/xac-nhan-action", troLyAiApi.xacNhanAction);   // Xác nhận thực thi thao tác AI gợi ý
+router.post("/ai/huy-action", troLyAiApi.huyAction);            // Hủy thao tác AI đang chờ duyệt
+router.post("/ai/xoa-chat", troLyAiApi.xoaChat);                // Làm mới lịch sử trò chuyện AI
+router.post("/ai/mo-ta", troLyAiApi.taoMoTaSanPham);            // AI viết mô tả món ăn / danh mục
+router.post("/ai/render-anh", troLyAiApi.renderAnhSanPham);     // AI vẽ ảnh món ăn 1:1 lên Cloudinary
+router.post("/ai/goi-y-voucher", troLyAiApi.goiYVoucher);       // AI đề xuất chiến dịch mã giảm giá
+router.get("/ai/so-lieu", troLyAiApi.laySoLieuThoiGianThuc);    // Lấy số liệu nhanh cho ngữ cảnh AI
+router.get("/ai/cau-hinh", troLyAiApi.layCauHinh);              // Xem cấu hình Model AI đang chạy
+router.put("/ai/cau-hinh", troLyAiApi.capNhatCauHinh);          // Lưu & áp dụng nóng Model AI mới
+router.get("/ai/models", troLyAiApi.layDanhSachModels);         // Lấy danh sách Model từ server AI
+router.post("/ai/kiem-tra-model", troLyAiApi.kiemTraModel);     // Test tốc độ & phản hồi của 1 Model
 
 module.exports = router;

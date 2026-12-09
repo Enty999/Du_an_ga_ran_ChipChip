@@ -1,4 +1,22 @@
-// Controller RESTful API Admin ChipChip - Chuẩn Kiến trúc Thin Controller - Fat Service
+/**
+ * ============================================================================
+ * CONTROLLER RESTFUL API ADMIN - CHUẨN THIN CONTROLLER / FAT SERVICE
+ * ============================================================================
+ * Nhiệm vụ duy nhất của file này:
+ *   1. Nhận dữ liệu từ `req.params`, `req.query`, `req.body` (đã qua Validation).
+ *   2. Gọi Service xử lý nghiệp vụ & thao tác MongoDB.
+ *   3. Trả về JSON chuẩn qua `guiPhanHoiThanhCong` (200/201) hoặc `guiPhanHoiLoi` (400/404/500).
+ *
+ * Chia thành 8 nhóm API:
+ *   0. uploadApi    : Tải ảnh lên Cloudinary/Local & lấy kho ảnh mẫu
+ *   1. sanPhamApi   : CRUD Món ăn + Bật/tắt bán
+ *   2. danhMucApi   : CRUD Danh mục + Ẩn/hiện
+ *   3. khuyenMaiApi : CRUD Voucher + Bật/tắt mã
+ *   4. nguoiDungApi : CRUD Tài khoản + Khóa/mở khóa
+ *   5. donHangApi   : Xem đơn, cập nhật trạng thái đúng quy trình & xóa đơn đã hủy
+ *   6. tongQuanApi  : Số liệu Dashboard & Thông báo Realtime
+ *   7. troLyAiApi   : Chat Trợ lý AI, Render ảnh 1:1, Gợi ý mô tả/voucher & Cấu hình Model AI
+ */
 const sanPhamService = require("../../services/san-pham.service");
 const danhMucService = require("../../services/danh-muc.service");
 const khuyenMaiService = require("../../services/khuyen-mai.service");
