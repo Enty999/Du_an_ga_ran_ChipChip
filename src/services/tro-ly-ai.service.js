@@ -2571,11 +2571,19 @@ async function renderAnhSanPham({
 
   const cauHinh = layCauHinhAi();
 
-  const imagePrompt = `Professional commercial food photography of "${ten}" (${
-    tenDanhMuc || "Crispy Fried Chicken / Fast Food"
-  }). ${moTa ? `Dish details: ${moTa}.` : ""} ${
-    yeuCauThem ? `Special style request: ${yeuCauThem}.` : ""
-  }
+  const yeuCauSach = String(yeuCauThem || "").trim();
+
+  // Nếu người dùng nhập Prompt cụ thể -> ưu tiên thể hiện CHÍNH XÁC yêu cầu của người dùng lên hàng đầu
+  const imagePrompt = yeuCauSach
+    ? `Create a high-resolution 1:1 square (1024x1024) photorealistic image.
+PRIMARY REQUIREMENT (MUST FOLLOW EXACTLY AND CLEARLY SHOW IN THE IMAGE):
+${yeuCauSach}
+
+Context (secondary reference only, blend naturally if compatible with the primary requirement above): Menu item "${ten}" (${tenDanhMuc || "ChipChip Food"}). ${moTa ? `Details: ${moTa}.` : ""}
+Visual quality: crisp focus, vibrant natural lighting, rich detail, 8k photorealistic, NO text, NO watermark, NO logos.`
+    : `Professional commercial food photography of "${ten}" (${
+        tenDanhMuc || "Crispy Fried Chicken / Fast Food"
+      }). ${moTa ? `Dish details: ${moTa}.` : ""}
 STRICT VISUAL STYLE (MATCHING CHIPCHIP FRIED CHICKEN MENU):
 - Aspect ratio: 1:1 square (1024x1024), centered hero food shot.
 - Appetizing golden-brown crispy texture, juicy tender meat, glossy signature sauce or fresh garnish.
@@ -2617,7 +2625,9 @@ STRICT VISUAL STYLE (MATCHING CHIPCHIP FRIED CHICKEN MENU):
 
   if (!base64DataUri) {
     const seed = Math.floor(10000 + Math.random() * 89999);
-    const shortPrompt = `Commercial food photography of ${ten}, crispy fried chicken fast food menu item, warm lighting, centered 1:1 square studio shot, 8k photorealistic, no text`;
+    const shortPrompt = yeuCauSach
+      ? `${yeuCauSach}, high detail 1:1 square photorealistic image, vibrant lighting, 8k, no text`
+      : `Commercial food photography of ${ten}, crispy fried chicken fast food menu item, warm lighting, centered 1:1 square studio shot, 8k photorealistic, no text`;
     const pollUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(
       shortPrompt
     )}?width=1024&height=1024&nologo=true&model=flux&seed=${seed}`;

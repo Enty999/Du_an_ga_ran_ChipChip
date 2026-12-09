@@ -264,6 +264,20 @@ class DonHangService {
       trangThaiDonHang: "cho-xac-nhan",
     });
 
+    // Tự động đồng bộ cờ "Món bán chạy" (banChay) cho Top 4 món bán nhiều nhất từ đơn hàng thật
+    try {
+      const topBanChay = await SanPham.find({ daBan: { $gt: 0 }, trangThai: "dang-ban" })
+        .sort({ daBan: -1 })
+        .limit(4)
+        .select("_id")
+        .lean();
+      const topIds = topBanChay.map((s) => s._id);
+      await SanPham.updateMany({}, { $set: { banChay: false } });
+      if (topIds.length > 0) {
+        await SanPham.updateMany({ _id: { $in: topIds } }, { $set: { banChay: true } });
+      }
+    } catch {}
+
     // Bắn thông báo Realtime qua Socket.IO tới phòng Quản trị (/admin) ngay lập tức
     phatThongBaoAdmin({
       loai: "don-hang",
