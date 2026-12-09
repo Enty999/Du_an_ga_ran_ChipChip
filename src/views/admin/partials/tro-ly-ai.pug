@@ -1081,7 +1081,19 @@ script.
         <div class="bb-ai-msg bb-ai-msg--bot">
           <div class="bb-ai-bubble">
             👋 Chào bạn! Mình là <strong>Trợ lý ChipChip</strong> 🍗<br>
-            Bạn cần kiểm tra <strong>doanh thu</strong>, duyệt <strong>đơn hàng</strong>, cập nhật <strong>món ăn</strong> hay tạo <strong>mã giảm giá</strong> cứ nhắn mình hoặc dán ảnh (<strong>Ctrl+V</strong>) vào đây nhé!
+            Bạn có thể dùng mình để quản lý nhanh toàn cửa hàng:
+            <div style="margin-top:8px; display:flex; flex-direction:column; gap:5px; font-size:12px;">
+              <div>📊 <strong>Tra cứu số liệu:</strong> Doanh thu, đơn chờ duyệt, top bán chạy, tồn kho</div>
+              <div>⚡ <strong>Thao tác nhanh:</strong> Duyệt đơn, thêm/sửa món, tạo mã giảm giá <em>(luôn hỏi xác nhận trước khi lưu)</em></div>
+              <div>🧭 <strong>Chuyển trang:</strong> Nhắn <em>"Mở trang đơn hàng"</em>, <em>"Mở sản phẩm"</em>...</div>
+              <div>🖼️ <strong>Đọc hình ảnh:</strong> Dán ảnh (<strong>Ctrl+V</strong>) món ăn hoặc menu để gợi ý thêm nhanh</div>
+            </div>
+            <div style="margin-top:9px; padding-top:8px; border-top:1px dashed #E8DCD2; display:flex; flex-wrap:wrap; gap:5px;">
+              <button type="button" onclick="sendBbAiQuickPrompt('Báo cáo doanh thu hiện tại và 3 đơn hàng chờ duyệt gần nhất')" style="border:1px solid #E5C7C9; background:#FFF6F6; color:#B85D60; font-size:11px; font-weight:700; padding:4px 9px; border-radius:999px; cursor:pointer;">📊 Thử hỏi doanh thu</button>
+              <button type="button" onclick="sendBbAiQuickPrompt('Liệt kê top 5 món ăn bán chạy nhất của quán')" style="border:1px solid #FED7AA; background:#FFF7ED; color:#C2410C; font-size:11px; font-weight:700; padding:4px 9px; border-radius:999px; cursor:pointer;">🔥 Top món bán chạy</button>
+              <button type="button" onclick="sendBbAiQuickPrompt('Mở trang quản lý đơn hàng')" style="border:1px solid #BFDBFE; background:#EFF6FF; color:#1D4ED8; font-size:11px; font-weight:700; padding:4px 9px; border-radius:999px; cursor:pointer;">🧭 Mở trang đơn hàng</button>
+              <button type="button" onclick="sendBbAiQuickPrompt('Tạo mã giảm giá CHIP15 giảm 15% tối đa 30k cho đơn từ 100k')" style="border:1px solid #BBF7D0; background:#F0FDF4; color:#15803D; font-size:11px; font-weight:700; padding:4px 9px; border-radius:999px; cursor:pointer;">🎟️ Thử tạo voucher</button>
+            </div>
           </div>
         </div>
       `;
