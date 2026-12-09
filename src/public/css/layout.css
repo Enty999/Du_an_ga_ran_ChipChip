@@ -57,6 +57,7 @@
 .site-header__brand-wrapper {
   display: flex;
   align-items: center;
+  width: 100%;
   gap: var(--space-lg);
 }
 
@@ -165,6 +166,7 @@
 .site-header__actions {
   display: flex;
   align-items: center;
+  margin-left: auto;
   gap: var(--space-md);
 }
 

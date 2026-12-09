@@ -121,6 +121,9 @@ class DonHangService {
         gia: giaBan,
         soLuong: item.soLuong,
         thanhTien,
+        khauPhan: item.khauPhan || "",
+        doCay: item.doCay || "",
+        ghiChu: item.ghiChu || "",
       });
 
       // Tăng số lượng đã bán

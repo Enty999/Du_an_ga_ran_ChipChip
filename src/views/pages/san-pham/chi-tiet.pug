@@ -65,7 +65,7 @@ block content
     .row.g-4.g-lg-5
       //- Cột trái: Media & Box cam kết
       .col-12.col-lg-6
-        .position-relative.rounded-4.overflow-hidden.shadow-sm.mb-3(style="background-color: #fcf9f7;")
+        .position-relative.rounded-4.overflow-hidden.shadow-sm.mb-4(style="background-color: #fcf9f7;")
           img#main-product-img.w-100.object-fit-cover(
             src=sanPham.hinhAnh
             alt=sanPham.tenSanPham
@@ -86,25 +86,6 @@ block content
               | 100% Gà tươi VietGAP
             span.badge.bg-white.text-dark.px-3.py-2.rounded-pill.small.shadow-sm
               | Nước sốt chuẩn vị Hàn
-
-        //- 4 Thumbnail nhỏ
-        .row.g-2.mb-4
-          .col-3
-            img.thumb-img.w-100.rounded-3.border.border-2.border-danger.object-fit-cover(
-              src=sanPham.hinhAnh, style="height: 75px; cursor: pointer;"
-            )
-          .col-3
-            img.thumb-img.w-100.rounded-3.border.object-fit-cover(
-              src="/images/trang-chu/thuc-don-02.jpg", style="height: 75px; cursor: pointer;"
-            )
-          .col-3
-            img.thumb-img.w-100.rounded-3.border.object-fit-cover(
-              src="/images/trang-chu/thuc-don-03.jpg", style="height: 75px; cursor: pointer;"
-            )
-          .col-3
-            img.thumb-img.w-100.rounded-3.border.object-fit-cover(
-              src="/images/trang-chu/thuc-don-04.jpg", style="height: 75px; cursor: pointer;"
-            )
 
         //- Box Cam Kết Giao Nóng 30 Phút
         .card.border-0.rounded-4.p-3(style="background-color: #fff8f6; border-left: 4px solid #b02d21 !important;")
@@ -130,13 +111,16 @@ block content
         p.text-secondary.small.mb-3= sanPham.moTa
 
         //- Giá tiền & Badge giảm giá
+        - const giaBanCoBan = (sanPham.giaKhuyenMai && sanPham.giaKhuyenMai > 0) ? sanPham.giaKhuyenMai : sanPham.giaGoc
+        - const coKhuyenMai = sanPham.giaKhuyenMai && sanPham.giaKhuyenMai > 0 && sanPham.giaKhuyenMai < sanPham.giaGoc
+        - const phanTramGiam = coKhuyenMai ? Math.round(((sanPham.giaGoc - sanPham.giaKhuyenMai) / sanPham.giaGoc) * 100) : 0
         .d-flex.align-items-baseline.gap-3.p-3.rounded-4.mb-4(style="background-color: #fbf8f5;")
           span.fs-2.fw-bold(style="color: #b02d21;")#price-display
-            = (sanPham.giaKhuyenMai || sanPham.giaGoc).toLocaleString('vi-VN') + 'đ'
-          if sanPham.giaKhuyenMai && sanPham.giaKhuyenMai > 0
-            span.fs-5.text-muted.text-decoration-line-through
+            = giaBanCoBan.toLocaleString('vi-VN') + 'đ'
+          if coKhuyenMai
+            span.fs-5.text-muted.text-decoration-line-through#original-price-display
               = sanPham.giaGoc.toLocaleString('vi-VN') + 'đ'
-            span.badge.bg-danger.rounded-pill Tiết kiệm 12%
+            span.badge.bg-danger.rounded-pill Tiết kiệm #{phanTramGiam}%
 
         //- 1. Chọn khẩu phần
         - const danhMucSlug = sanPham.maDanhMuc ? sanPham.maDanhMuc.slug : ''
@@ -150,17 +134,29 @@ block content
               span.text-muted.small#selected-portion-text Tiêu chuẩn (2 miếng)
             .row.g-2#portion-group
               .col-4
-                .portion-card.active.text-center.p-2.rounded-3(data-price=sanPham.giaGoc, data-name="Tiêu chuẩn (2 miếng)")
+                .portion-card.active.text-center.p-2.rounded-3(
+                  data-price=giaBanCoBan,
+                  data-original-price=sanPham.giaGoc,
+                  data-name="Tiêu chuẩn (2 miếng)"
+                )
                   .fw-bold.small 2 Miếng
-                  .small.text-muted= (sanPham.giaKhuyenMai || sanPham.giaGoc).toLocaleString('vi-VN') + 'đ'
+                  .small.text-muted= giaBanCoBan.toLocaleString('vi-VN') + 'đ'
               .col-4
-                .portion-card.text-center.p-2.rounded-3(data-price=(sanPham.giaGoc * 1.8), data-name="Phần lớn (4 miếng)")
+                .portion-card.text-center.p-2.rounded-3(
+                  data-price=Math.round(giaBanCoBan * 2),
+                  data-original-price=Math.round(sanPham.giaGoc * 2),
+                  data-name="Phần lớn (4 miếng)"
+                )
                   .fw-bold.small 4 Miếng
-                  .small.text-muted= (sanPham.giaGoc * 1.8).toLocaleString('vi-VN') + 'đ'
+                  .small.text-muted= Math.round(giaBanCoBan * 2).toLocaleString('vi-VN') + 'đ'
               .col-4
-                .portion-card.text-center.p-2.rounded-3(data-price=(sanPham.giaGoc * 2.5), data-name="Nửa con")
+                .portion-card.text-center.p-2.rounded-3(
+                  data-price=Math.round(giaBanCoBan * 2.5),
+                  data-original-price=Math.round(sanPham.giaGoc * 2.5),
+                  data-name="Nửa con"
+                )
                   .fw-bold.small Nửa con
-                  .small.text-muted= (sanPham.giaGoc * 2.5).toLocaleString('vi-VN') + 'đ'
+                  .small.text-muted= Math.round(giaBanCoBan * 2.5).toLocaleString('vi-VN') + 'đ'
 
         //- 2. Cấp độ cay sốt (Chỉ hiện khi là món gà)
         if laMonGa
@@ -247,9 +243,11 @@ block scripts
     document.addEventListener("DOMContentLoaded", () => {
       let basePrice = #{sanPham.giaKhuyenMai || sanPham.giaGoc};
       let currentPortionPrice = basePrice;
+      let currentOriginalPrice = #{sanPham.giaGoc};
       let quantity = 1;
 
       const priceDisplay = document.getElementById("price-display");
+      const originalPriceDisplay = document.getElementById("original-price-display");
       const btnCartText = document.getElementById("btn-cart-text");
       const qtyInput = document.getElementById("qty-input");
 
@@ -257,6 +255,10 @@ block scripts
         const total = currentPortionPrice * quantity;
         const formatted = total.toLocaleString("vi-VN") + "đ";
         priceDisplay.textContent = formatted;
+        if (originalPriceDisplay) {
+          const originalTotal = currentOriginalPrice * quantity;
+          originalPriceDisplay.textContent = originalTotal.toLocaleString("vi-VN") + "đ";
+        }
         btnCartText.textContent = `Thêm vào giỏ hàng - ${formatted}`;
       }
 
@@ -266,6 +268,7 @@ block scripts
           document.querySelectorAll(".portion-card").forEach(c => c.classList.remove("active"));
           card.classList.add("active");
           currentPortionPrice = parseInt(card.dataset.price);
+          currentOriginalPrice = parseInt(card.dataset.originalPrice) || currentPortionPrice;
           const portionText = document.getElementById("selected-portion-text");
           if (portionText) portionText.textContent = card.dataset.name;
           updateTotalPrice();
@@ -277,17 +280,6 @@ block scripts
         card.addEventListener("click", () => {
           document.querySelectorAll(".spicy-card").forEach(c => c.classList.remove("active"));
           card.classList.add("active");
-        });
-      });
-
-      // Bấm vào thumbnail nhỏ thì đổi ảnh lớn
-      const mainImg = document.getElementById("main-product-img");
-      const thumbs = document.querySelectorAll(".thumb-img");
-      thumbs.forEach(thumb => {
-        thumb.addEventListener("click", () => {
-          mainImg.src = thumb.src;
-          thumbs.forEach(t => t.classList.remove("border-danger", "border-2"));
-          thumb.classList.add("border-danger", "border-2");
         });
       });
 
@@ -338,11 +330,12 @@ block scripts
           // Lấy giỏ hàng hiện tại trong máy ra (nếu chưa có thì là mảng rỗng [])
           let cart = JSON.parse(localStorage.getItem("chipchip_cart")) || [];
 
-          // Kiểm tra xem món này đã có trong giỏ chưa (cùng ID, cùng khẩu phần, cùng độ cay)
+          // Kiểm tra xem món này đã có trong giỏ chưa (cùng ID, cùng khẩu phần, cùng độ cay, cùng ghi chú)
           const viTriTrung = cart.findIndex(item => 
             item.id === monMoi.id && 
-            item.khauPhan === monMoi.khauPhan && 
-            item.doCay === monMoi.doCay
+            (item.khauPhan || "Tiêu chuẩn") === monMoi.khauPhan && 
+            (item.doCay || "Tiêu chuẩn") === monMoi.doCay &&
+            (item.ghiChu || "") === monMoi.ghiChu
           );
 
           if (viTriTrung > -1) {

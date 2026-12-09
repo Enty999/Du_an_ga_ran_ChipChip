@@ -262,6 +262,7 @@
   text-transform: uppercase;
   font-weight: 700;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  background-color: var(--color-secondary);
   color: var(--color-on-primary);
   z-index: 2;
 }
@@ -289,6 +290,26 @@
 .menu__badge-tag--primary {
   background-color: var(--color-primary);
   color: var(--color-on-primary);
+}
+
+.menu__badge-tag--info {
+  background-color: #ea580c;
+  color: #ffffff;
+}
+
+.menu__badge-tag--success {
+  background-color: #d97706;
+  color: #ffffff;
+}
+
+.menu__badge-tag--warning {
+  background-color: #f59e0b;
+  color: #451a03;
+}
+
+.menu__badge-tag--danger {
+  background-color: #b02d21;
+  color: #ffffff;
 }
 
 .menu__badge-portion {

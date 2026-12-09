@@ -30,6 +30,21 @@ const soDoMonTrongDon = new mongoose.Schema(
       type: Number,
       required: true,
     },
+    khauPhan: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+    doCay: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+    ghiChu: {
+      type: String,
+      default: "",
+      trim: true,
+    },
   },
   { _id: false }
 );

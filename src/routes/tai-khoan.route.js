@@ -10,6 +10,7 @@ router.use(yeuCauDangNhap);
 router.get("/", taiKhoanController.trangThongTin);
 router.post("/cap-nhat", taiKhoanController.xuLiCapNhat);
 router.get("/don-hang", taiKhoanController.trangDonHang);
+router.post("/don-hang/:id/huy", taiKhoanController.huyDonHang);
 router.get("/doi-mat-khau", taiKhoanController.trangDoiMatKhau);
 router.post("/doi-mat-khau", taiKhoanController.doiMatKhau);
 
