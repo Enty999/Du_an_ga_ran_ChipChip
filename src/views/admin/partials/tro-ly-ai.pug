@@ -56,13 +56,13 @@
           | Doanh thu
         button.bb-ai-chip(type="button", onclick="sendBbAiQuickPrompt('Kiểm tra các đơn hàng đang chờ xác nhận')")
           i.fa-solid.fa-receipt
-          | Đơn chờ duyệt
+          | Đơn chờ
         button.bb-ai-chip(type="button", onclick="sendBbAiQuickPrompt('Món nào bán chạy nhất và món nào sắp hết hàng?')")
           i.fa-solid.fa-drumstick-bite
           | Thực đơn
         button.bb-ai-chip(type="button", onclick="sendBbAiQuickPrompt('Xem các mã giảm giá khuyến mãi đang áp dụng')")
           i.fa-solid.fa-ticket
-          | Mã giảm giá
+          | Voucher
 
       //- Danh sách tin nhắn
       .bb-ai-messages#bbAiMessages
@@ -517,26 +517,28 @@ style.
     transform: translateY(-1px);
   }
 
-  /* THANH GỢI Ý NHANH */
+  /* THANH GỢI Ý NHANH (4 CỘT VỪA KHÍT, KHÔNG BỊ CHE CHỮ) */
   .bb-ai-quickbar {
-    display: flex;
-    gap: 6px;
-    padding: 9px 12px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+    padding: 8px 10px;
     background: #FAF5F0;
     border-bottom: 1.5px solid #EAE0D5;
-    overflow-x: auto;
-    scrollbar-width: none;
+    overflow: hidden;
   }
-  .bb-ai-quickbar::-webkit-scrollbar { display: none; }
   .bb-ai-chip {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 5px 11px;
+    justify-content: center;
+    gap: 4px;
+    padding: 5px 4px;
     border-radius: 999px;
     border: 1px solid #DFCFC2;
     background: #FFFFFF;
     color: #4A3E3D;
+    font-size: 11px;
+    white-space: nowrap;
     font-size: 11.5px;
     font-weight: 700;
     white-space: nowrap;
