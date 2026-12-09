@@ -1050,9 +1050,39 @@ window.renderAnhAiSanPham = async function (btnEl, opts = {}) {
   }
 
   const oldHtml = btnEl.innerHTML;
+  const studioBox = btnEl.closest(".bb-media-studio-box");
+  const thumbBox = previewImgEl ? previewImgEl.closest(".bb-media-thumb-1x1") : null;
+
+  // Tạo lớp phủ hiệu ứng quét Laser & LED holographic trên khung ảnh 1:1
+  let scanOverlay = null;
+  if (thumbBox) {
+    thumbBox.classList.add("is-ai-rendering");
+    scanOverlay = document.createElement("div");
+    scanOverlay.className = "bb-ai-scan-overlay";
+    scanOverlay.innerHTML = `
+      <div class="bb-ai-scan-beam"></div>
+      <div class="bb-ai-scan-grid"></div>
+      <div class="bb-ai-scan-badge"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
+    `;
+    thumbBox.appendChild(scanOverlay);
+  }
+  if (studioBox) studioBox.classList.add("is-ai-rendering");
+
   btnEl.disabled = true;
-  btnEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Đang vẽ AI 1:1...</span>`;
-  if (previewImgEl) previewImgEl.style.opacity = "0.45";
+  btnEl.classList.add("is-ai-led-loading");
+
+  const buocTai = [
+    "Đang đọc prompt AI...",
+    "Đang phác thảo bố cục 1:1...",
+    "Đang vẽ chi tiết & ánh sáng...",
+    "Đang tối ưu & lưu Cloudinary...",
+  ];
+  let idxBuoc = 0;
+  btnEl.innerHTML = `<i class="fa-solid fa-sparkles fa-spin"></i> <span>${buocTai[0]}</span>`;
+  const stepTimer = setInterval(() => {
+    idxBuoc = (idxBuoc + 1) % buocTai.length;
+    btnEl.innerHTML = `<i class="fa-solid fa-sparkles fa-spin"></i> <span>${buocTai[idxBuoc]}</span>`;
+  }, 2400);
 
   try {
     const res = await window.adminApi.post("/admin/api/ai/render-anh", {
@@ -1069,6 +1099,10 @@ window.renderAnhAiSanPham = async function (btnEl, opts = {}) {
     if (previewImgEl) {
       previewImgEl.src = urlMoi;
       previewImgEl.style.opacity = "1";
+    }
+    if (thumbBox) {
+      thumbBox.classList.add("is-ai-flash");
+      setTimeout(() => thumbBox.classList.remove("is-ai-flash"), 900);
     }
 
     if (typeof Swal !== "undefined") {
@@ -1094,6 +1128,11 @@ window.renderAnhAiSanPham = async function (btnEl, opts = {}) {
       });
     }
   } finally {
+    clearInterval(stepTimer);
+    if (scanOverlay && scanOverlay.parentNode) scanOverlay.parentNode.removeChild(scanOverlay);
+    if (thumbBox) thumbBox.classList.remove("is-ai-rendering");
+    if (studioBox) studioBox.classList.remove("is-ai-rendering");
+    btnEl.classList.remove("is-ai-led-loading");
     btnEl.disabled = false;
     btnEl.innerHTML = oldHtml;
   }
