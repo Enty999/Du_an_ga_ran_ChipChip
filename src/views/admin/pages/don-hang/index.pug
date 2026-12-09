@@ -319,6 +319,12 @@ block content
           countBadgeId: "realtime-count-order",
         });
       }
+      // Tự động rào khóa các trạng thái không hợp lệ & khóa cứng đơn Đã giao / Đã hủy
+      if (typeof window.khoaOptionTrangThaiDon === "function") {
+        document.querySelectorAll("select.table-status-select").forEach((sel) => {
+          window.khoaOptionTrangThaiDon(sel, sel.getAttribute("data-current-val") || sel.value);
+        });
+      }
     });
 
     function kiemTraHienLyDoHuy(trangThai) {

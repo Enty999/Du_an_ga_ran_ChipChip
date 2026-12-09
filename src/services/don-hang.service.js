@@ -13,6 +13,16 @@ const NHAN_TRANG_THAI_DON = {
   "da-huy": "Đã hủy",
 };
 
+// Ma trận luồng chuyển trạng thái hợp lệ (Rào chặt nghiệp vụ F&B)
+const LUONG_CHUYEN_HOP_LE = {
+  "cho-xac-nhan": ["da-xac-nhan", "dang-che-bien", "da-huy"],
+  "da-xac-nhan": ["dang-che-bien", "dang-giao", "da-huy"],
+  "dang-che-bien": ["dang-giao", "da-giao", "da-huy"],
+  "dang-giao": ["da-giao", "da-huy"],
+  "da-giao": [],
+  "da-huy": [],
+};
+
 class DonHangService {
   /**
    * Lấy danh sách đơn hàng có tìm kiếm, phân trang và thống kê nhanh
@@ -107,6 +117,30 @@ class DonHangService {
     const trangThaiCu = donHienTai.trangThaiDonHang;
     const capNhat = {};
 
+    // Rào chặt các luồng trạng thái chốt cuối (Đã giao / Đã hủy)
+    if (trangThaiCu === "da-giao") {
+      if (trangThaiDonHang && trangThaiDonHang !== "da-giao") {
+        throw new Error("Đơn hàng đã giao thành công — không thể hủy hoặc đổi ngược trạng thái!");
+      }
+      if (trangThaiThanhToan && trangThaiThanhToan !== "da-thanh-toan") {
+        throw new Error("Đơn hàng đã hoàn tất — không thể chuyển lại thành chưa thanh toán!");
+      }
+    }
+
+    if (trangThaiCu === "da-huy" && trangThaiDonHang && trangThaiDonHang !== "da-huy") {
+      throw new Error("Đơn hàng đã bị hủy và đã hoàn tồn kho — không thể khôi phục lại trạng thái!");
+    }
+
+    // Kiểm tra luồng chuyển trạng thái hợp lệ (chống nhảy cóc hoặc đi ngược quy trình)
+    if (trangThaiDonHang && trangThaiDonHang !== trangThaiCu) {
+      const dsHopLe = LUONG_CHUYEN_HOP_LE[trangThaiCu] || [];
+      if (!dsHopLe.includes(trangThaiDonHang)) {
+        const tenCu = NHAN_TRANG_THAI_DON[trangThaiCu] || trangThaiCu;
+        const tenMoi = NHAN_TRANG_THAI_DON[trangThaiDonHang] || trangThaiDonHang;
+        throw new Error(`Không thể chuyển trực tiếp từ "${tenCu}" sang "${tenMoi}"! Vui lòng cập nhật đúng quy trình.`);
+      }
+    }
+
     if (trangThaiDonHang) capNhat.trangThaiDonHang = trangThaiDonHang;
     if (trangThaiThanhToan) capNhat.trangThaiThanhToan = trangThaiThanhToan;
     if (lyDoHuy !== undefined) capNhat.lyDoHuy = lyDoHuy.trim();
@@ -123,16 +157,6 @@ class DonHangService {
         if (item.maSanPham) {
           await SanPham.findByIdAndUpdate(item.maSanPham, {
             $inc: { soLuongTon: item.soLuong, daBan: -item.soLuong },
-          });
-        }
-      }
-    }
-    // 3. Nếu khôi phục đơn từ "da-huy" sang trạng thái hoạt động, trừ lại tồn kho
-    else if (trangThaiDonHang && trangThaiCu === "da-huy" && trangThaiDonHang !== "da-huy") {
-      for (const item of donHienTai.danhSachMon || []) {
-        if (item.maSanPham) {
-          await SanPham.findByIdAndUpdate(item.maSanPham, {
-            $inc: { soLuongTon: -item.soLuong, daBan: item.soLuong },
           });
         }
       }

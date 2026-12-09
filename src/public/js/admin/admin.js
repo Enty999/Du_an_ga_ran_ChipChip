@@ -673,22 +673,87 @@ window.toggleTrangThaiApi = async function (checkbox, url, activeText, inactiveT
  * CẬP NHẬT TRẠNG THÁI ĐƠN HÀNG TỨC THÌ (RESTFUL AJAX PATCH API)
  * ==========================================================================
  */
+window.LUONG_CHUYEN_DON_HOP_LE = {
+  "cho-xac-nhan": ["cho-xac-nhan", "da-xac-nhan", "dang-che-bien", "da-huy"],
+  "da-xac-nhan": ["da-xac-nhan", "dang-che-bien", "dang-giao", "da-huy"],
+  "dang-che-bien": ["dang-che-bien", "dang-giao", "da-giao", "da-huy"],
+  "dang-giao": ["dang-giao", "da-giao", "da-huy"],
+  "da-giao": ["da-giao"],
+  "da-huy": ["da-huy"],
+};
+
+window.khoaOptionTrangThaiDon = function (selectEl, trangThaiHienTai) {
+  if (!selectEl) return;
+  const st = trangThaiHienTai || selectEl.value;
+  const hopLe = window.LUONG_CHUYEN_DON_HOP_LE[st] || [st];
+  Array.from(selectEl.options).forEach((opt) => {
+    opt.disabled = !hopLe.includes(opt.value);
+  });
+  if (st === "da-giao" || st === "da-huy") {
+    selectEl.disabled = true;
+    selectEl.title = st === "da-giao" ? "Đơn đã giao thành công — không thể thay đổi hoặc hủy" : "Đơn đã hủy — không thể thay đổi trạng thái";
+    selectEl.style.opacity = "0.78";
+    selectEl.style.cursor = "not-allowed";
+  } else {
+    selectEl.disabled = false;
+  }
+};
+
 window.capNhatTrangThaiDonHangApi = async function (selectEl, donId) {
   const newVal = selectEl.value;
   const rowEl = selectEl.closest("tr");
   const oldVal = selectEl.getAttribute("data-current-val") || selectEl.value;
 
+  if (newVal === oldVal) return;
+
+  const hopLe = window.LUONG_CHUYEN_DON_HOP_LE[oldVal] || [];
+  if (!hopLe.includes(newVal)) {
+    selectEl.value = oldVal;
+    if (typeof Swal !== "undefined") {
+      Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon: "warning",
+        title: "Không thể chuyển sang trạng thái này! Vui lòng đi đúng quy trình.",
+        showConfirmButton: false,
+        timer: 2800,
+      });
+    }
+    return;
+  }
+
+  let lyDoHuy = "";
+  if (newVal === "da-huy" && typeof Swal !== "undefined") {
+    const confirm = await Swal.fire({
+      title: "Xác nhận hủy đơn hàng?",
+      text: "Tồn kho các món trong đơn sẽ tự động được hoàn lại và đơn sẽ khóa trạng thái.",
+      input: "text",
+      inputPlaceholder: "Nhập lý do hủy (VD: Khách yêu cầu hủy, Không liên lạc được...)",
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonText: "Xác nhận hủy đơn",
+      cancelButtonText: "Giữ lại đơn",
+      confirmButtonColor: "#D32F2F",
+      cancelButtonColor: "#8D7B6F",
+    });
+    if (!confirm.isConfirmed) {
+      selectEl.value = oldVal;
+      return;
+    }
+    lyDoHuy = (confirm.value || "Quản trị viên hủy đơn").trim();
+  }
+
   selectEl.disabled = true;
 
   try {
-    let res;
-    try {
-      res = await window.adminApi.patch(`/admin/api/don-hang/${donId}/trang-thai`, { trangThaiDonHang: newVal });
-    } catch (e1) {
-      res = await window.adminApi.post(`/admin/don-hang/cap-nhat-trang-thai/${donId}`, { trangThaiDonHang: newVal, isAjax: true });
-    }
+    const payload = { trangThaiDonHang: newVal };
+    if (lyDoHuy) payload.lyDoHuy = lyDoHuy;
+
+    const res = await window.adminApi.patch(`/admin/api/don-hang/${donId}/trang-thai`, payload);
 
     selectEl.setAttribute("data-current-val", newVal);
+    window.khoaOptionTrangThaiDon(selectEl, newVal);
+
     if (rowEl) {
       rowEl.setAttribute("data-trangthaidh", newVal);
       if (newVal === "da-huy") {
@@ -702,7 +767,7 @@ window.capNhatTrangThaiDonHangApi = async function (selectEl, donId) {
       window.pushAdminNotification({
         titleHtml: `Đã cập nhật trạng thái đơn hàng sang <strong>${newVal}</strong>.`,
         category: "don-hang",
-        type: "order_confirmed",
+        type: newVal === "da-huy" ? "order_cancel" : newVal === "da-giao" ? "order_done" : "order_confirmed",
       });
     }
 
@@ -711,7 +776,7 @@ window.capNhatTrangThaiDonHangApi = async function (selectEl, donId) {
         toast: true,
         position: "top-end",
         icon: "success",
-        title: "Đã cập nhật trạng thái đơn hàng!",
+        title: res.message || "Đã cập nhật trạng thái đơn hàng!",
         showConfirmButton: false,
         timer: 2000,
         timerProgressBar: true,
@@ -720,18 +785,17 @@ window.capNhatTrangThaiDonHangApi = async function (selectEl, donId) {
   } catch (err) {
     console.error("Lỗi cập nhật trạng thái đơn:", err);
     if (oldVal) selectEl.value = oldVal;
+    window.khoaOptionTrangThaiDon(selectEl, oldVal);
     if (typeof Swal !== "undefined") {
       Swal.fire({
         toast: true,
         position: "top-end",
         icon: "error",
-        title: err.message || "Lỗi cập nhật đơn hàng!",
+        title: err.message || "Không thể cập nhật trạng thái đơn hàng!",
         showConfirmButton: false,
-        timer: 3000,
+        timer: 3200,
       });
     }
-  } finally {
-    selectEl.disabled = false;
   }
 };
 
