@@ -38,7 +38,7 @@ function layCauHinhAi() {
       process.env.AI_PROXY_ENDPOINT || "https://api-trikun.up.railway.app/v1/chat/completions"
     ).trim(),
     proxyModel: (process.env.AI_PROXY_MODEL || "ag/gemini-3-flash").trim(),
-    proxyBackupModel: (process.env.AI_PROXY_BACKUP_MODEL || "ag/gemini-3.8-flash").trim(),
+    proxyBackupModel: (process.env.AI_PROXY_BACKUP_MODEL || "ag/gemini-4-hydrogen-low").trim(),
     imageModel: (process.env.AI_IMAGE_MODEL || "ag/gemini-3.1-flash-image").trim(),
     studioModel: (process.env.AI_STUDIO_MODEL || "gemini-1.5-flash").trim(),
   };
