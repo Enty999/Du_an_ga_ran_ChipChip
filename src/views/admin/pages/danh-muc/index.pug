@@ -139,14 +139,19 @@ block content
                     )
                       i.fa-solid.fa-pen-to-square
 
-                    //- Nút Xóa (RESTful DELETE)
-                    form.form-xac-nhan-xoa.m-0(
-                      action=`/admin/api/danh-muc/${dm._id}`,
-                      method="POST",
-                      data-ten-muc=dm.tenDanhMuc
-                    )
-                      button.btn-mini-action.btn-mini-delete(type="submit", title="Xóa danh mục")
-                        i.fa-solid.fa-trash-can
+                    //- Nút Xóa (Khóa khi đang có món ăn liên kết + Tooltip giải thích rõ)
+                    if (dm.soLuongMon || 0) > 0
+                      span.bb-locked-wrap(data-bb-tip=`Không thể xóa vì đang có ${dm.soLuongMon} món ăn thuộc danh mục này`)
+                        button.btn-mini-action.btn-mini-delete.btn-mini-locked(type="button", disabled)
+                          i.fa-solid.fa-trash-can
+                    else
+                      form.form-xac-nhan-xoa.m-0(
+                        action=`/admin/api/danh-muc/${dm._id}`,
+                        method="POST",
+                        data-ten-muc=dm.tenDanhMuc
+                      )
+                        button.btn-mini-action.btn-mini-delete(type="submit", title="Xóa danh mục")
+                          i.fa-solid.fa-trash-can
           else
             tr
               td(colspan="7", style="text-align: center; padding: 45px 20px; color: #888;")

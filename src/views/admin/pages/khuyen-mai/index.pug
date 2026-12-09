@@ -103,19 +103,28 @@ block content
                   else
                     span(style="color: #8E9F8E; font-weight: 600;") Vô thời hạn
 
-                //- 7. Trạng thái: CÔNG TẮC 3D BẬT / TẮT (CHUẨN UIVERSE DRY-RABBIT-69 & RESTFUL PATCH)
+                //- 7. Trạng thái: CÔNG TẮC 3D BẬT / TẮT (Khóa nếu mã đã hết hạn / hết lượt + Tooltip)
                 td(style="text-align: center;")
-                  .switch-status-wrap
-                    label.switch.switch--sm(title="Gạt công tắc để Bật/Tắt hiệu lực mã khuyến mãi")
-                      input.cb(
-                        type="checkbox",
-                        checked=km.trangThai === 'hoat-dong',
-                        onchange=`toggleTrangThaiApi(this, '/admin/api/khuyen-mai/${km._id}/trang-thai', 'Áp dụng', 'Tạm dừng', 'hoat-dong', 'tam-dung')`
-                      )
-                      span.toggle
-                        span.left off
-                        span.right on
-                    span.switch-status-label(style="color: " + (km.trangThai === 'hoat-dong' ? '#2e7d32' : '#888888'))= km.trangThai === 'hoat-dong' ? 'Áp dụng' : (km.trangThai === 'tam-dung' ? 'Tạm dừng' : 'Hết hạn')
+                  if km.trangThai === 'het-han'
+                    .switch-status-wrap.bb-locked-wrap(data-bb-tip="Mã đã hết hạn hoặc hết lượt — bấm Sửa để gia hạn ngày hoặc tăng số lượng")
+                      label.switch.switch--sm.switch-locked
+                        input.cb(type="checkbox", checked=false, disabled)
+                        span.toggle
+                          span.left off
+                          span.right on
+                      span.switch-status-label(style="color: #C62828;") Hết hạn
+                  else
+                    .switch-status-wrap
+                      label.switch.switch--sm(title="Gạt công tắc để Bật/Tắt hiệu lực mã khuyến mãi")
+                        input.cb(
+                          type="checkbox",
+                          checked=km.trangThai === 'hoat-dong',
+                          onchange=`toggleTrangThaiApi(this, '/admin/api/khuyen-mai/${km._id}/trang-thai', 'Áp dụng', 'Tạm dừng', 'hoat-dong', 'tam-dung')`
+                        )
+                        span.toggle
+                          span.left off
+                          span.right on
+                      span.switch-status-label(style="color: " + (km.trangThai === 'hoat-dong' ? '#2e7d32' : '#888888'))= km.trangThai === 'hoat-dong' ? 'Áp dụng' : 'Tạm dừng'
 
                 //- 8. Thao tác CRUD (RESTful)
                 td(style="text-align: center;")
@@ -140,14 +149,19 @@ block content
                     )
                       i.fa-solid.fa-pen-to-square
 
-                    //- Nút Xóa (RESTful DELETE)
-                    form.form-xac-nhan-xoa.m-0(
-                      action=`/admin/api/khuyen-mai/${km._id}`,
-                      method="POST",
-                      data-ten-muc=km.maCode
-                    )
-                      button.btn-mini-action.btn-mini-delete(type="submit", title="Xóa mã khuyến mãi")
-                        i.fa-solid.fa-trash-can
+                    //- Nút Xóa (Khóa nếu mã đã có khách sử dụng để giữ lịch sử đối soát)
+                    if (km.daSuDung || 0) > 0
+                      span.bb-locked-wrap(data-bb-tip=`Mã đã được dùng cho ${km.daSuDung} đơn hàng — nên Tạm dừng thay vì xóa`)
+                        button.btn-mini-action.btn-mini-delete.btn-mini-locked(type="button", disabled)
+                          i.fa-solid.fa-trash-can
+                    else
+                      form.form-xac-nhan-xoa.m-0(
+                        action=`/admin/api/khuyen-mai/${km._id}`,
+                        method="POST",
+                        data-ten-muc=km.maCode
+                      )
+                        button.btn-mini-action.btn-mini-delete(type="submit", title="Xóa mã khuyến mãi")
+                          i.fa-solid.fa-trash-can
           else
             tr
               td(colspan="8", style="text-align: center; padding: 45px 20px; color: #888;")

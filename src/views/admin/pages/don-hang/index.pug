@@ -122,18 +122,21 @@ block content
                       i.fa-solid.fa-clock(style="font-size: 9px;")
                       | Chưa trả (#{don.phuongThucThanhToan ? don.phuongThucThanhToan.toUpperCase() : 'COD'})
 
-                //- 6. Trạng thái đơn (RESTful API tức thì không tải lại trang)
+                //- 6. Trạng thái đơn (RESTful API tức thì + khóa cứng có tooltip nếu đã giao/đã hủy)
                 td(style="text-align: center;")
-                  select.table-status-select(
-                    data-current-val=don.trangThaiDonHang,
-                    onchange=`capNhatTrangThaiDonHangApi(this, '${don._id}')`
-                  )
-                    option(value="cho-xac-nhan", selected=don.trangThaiDonHang === 'cho-xac-nhan') 🟠 Chờ duyệt
-                    option(value="da-xac-nhan", selected=don.trangThaiDonHang === 'da-xac-nhan') 🔵 Đã nhận
-                    option(value="dang-che-bien", selected=don.trangThaiDonHang === 'dang-che-bien') 🟣 Chiên gà
-                    option(value="dang-giao", selected=don.trangThaiDonHang === 'dang-giao') 🚚 Đang giao
-                    option(value="da-giao", selected=don.trangThaiDonHang === 'da-giao') 🟢 Hoàn tất
-                    option(value="da-huy", selected=don.trangThaiDonHang === 'da-huy') 🔴 Đã hủy
+                  - const isChotDon = don.trangThaiDonHang === 'da-giao' || don.trangThaiDonHang === 'da-huy';
+                  - const tipTrangThai = don.trangThaiDonHang === 'da-giao' ? 'Đơn đã giao thành công — đã khóa không thể hủy hoặc đổi ngược' : (don.trangThaiDonHang === 'da-huy' ? 'Đơn đã hủy và hoàn tồn kho — không thể đổi trạng thái' : null);
+                  span.d-inline-block(data-bb-tip=tipTrangThai)
+                    select.table-status-select(
+                      data-current-val=don.trangThaiDonHang,
+                      onchange=`capNhatTrangThaiDonHangApi(this, '${don._id}')`
+                    )
+                      option(value="cho-xac-nhan", selected=don.trangThaiDonHang === 'cho-xac-nhan') 🟠 Chờ duyệt
+                      option(value="da-xac-nhan", selected=don.trangThaiDonHang === 'da-xac-nhan') 🔵 Đã nhận
+                      option(value="dang-che-bien", selected=don.trangThaiDonHang === 'dang-che-bien') 🟣 Chiên gà
+                      option(value="dang-giao", selected=don.trangThaiDonHang === 'dang-giao') 🚚 Đang giao
+                      option(value="da-giao", selected=don.trangThaiDonHang === 'da-giao') 🟢 Hoàn tất
+                      option(value="da-huy", selected=don.trangThaiDonHang === 'da-huy') 🔴 Đã hủy
 
                 //- 7. Ngày đặt
                 td(style="text-align: center; color: #7B6E6D; font-size: 12px;")
@@ -168,14 +171,19 @@ block content
                     )
                       i.fa-solid.fa-file-lines
 
-                    //- Nút Xóa Mini (RESTful DELETE không tải lại trang)
-                    form.form-xac-nhan-xoa.m-0(
-                      action=`/admin/api/don-hang/${don._id}`,
-                      method="POST",
-                      data-ten-muc=`Đơn hàng #${don.maDonHang}`
-                    )
-                      button.btn-mini-action.btn-mini-delete(type="submit", title="Xóa đơn hàng")
-                        i.fa-solid.fa-trash-can
+                    //- Nút Xóa Mini (Chỉ cho phép xóa đơn đã hủy để bảo toàn báo cáo doanh thu)
+                    if don.trangThaiDonHang === 'da-huy'
+                      form.form-xac-nhan-xoa.m-0(
+                        action=`/admin/api/don-hang/${don._id}`,
+                        method="POST",
+                        data-ten-muc=`Đơn hàng #${don.maDonHang}`
+                      )
+                        button.btn-mini-action.btn-mini-delete(type="submit", title="Xóa đơn hàng đã hủy")
+                          i.fa-solid.fa-trash-can
+                    else
+                      span.bb-locked-wrap(data-bb-tip="Chỉ được xóa đơn đã hủy để bảo toàn lịch sử & doanh thu")
+                        button.btn-mini-action.btn-mini-delete.btn-mini-locked(type="button", disabled)
+                          i.fa-solid.fa-trash-can
           else
             tr
               td(colspan="8", style="text-align: center; padding: 45px 20px; color: #888;")

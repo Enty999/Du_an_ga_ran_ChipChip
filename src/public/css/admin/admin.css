@@ -2464,3 +2464,66 @@ textarea.form-control-custom {
   color: #9A8C84;
   font-weight: 700;
 }
+
+
+/* ==========================================================================
+   TOOLTIP HOVER THÔNG MINH CHO CÁC NÚT / CÔNG TẮC BỊ KHÓA LOGIC NGHIỆP VỤ
+   ========================================================================== */
+[data-bb-tip] {
+  position: relative;
+}
+[data-bb-tip]::before,
+[data-bb-tip]::after {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  position: absolute;
+  left: 50%;
+  z-index: 9990;
+}
+[data-bb-tip]::after {
+  content: attr(data-bb-tip);
+  bottom: calc(100% + 9px);
+  transform: translate(-50%, 4px);
+  background: #2B2523;
+  color: #FFF8F0;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 6px 10px;
+  border-radius: 8px;
+  white-space: normal;
+  width: max-content;
+  max-width: 240px;
+  text-align: center;
+  box-shadow: 0 8px 20px rgba(43, 35, 33, 0.28);
+  border: 1px solid rgba(255, 248, 240, 0.14);
+}
+[data-bb-tip]::before {
+  content: "";
+  bottom: calc(100% + 3px);
+  transform: translate(-50%, 4px);
+  border: 6px solid transparent;
+  border-top-color: #2B2523;
+}
+[data-bb-tip]:hover::before,
+[data-bb-tip]:hover::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.bb-locked-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: not-allowed;
+}
+.btn-mini-locked {
+  opacity: 0.42 !important;
+  cursor: not-allowed !important;
+  filter: grayscale(0.5);
+  pointer-events: none;
+}
+.switch-locked {
+  opacity: 0.55;
+  pointer-events: none;
+}
