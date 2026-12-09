@@ -202,8 +202,20 @@ block content
                 label.form-label-with-icon
                   span.label-icon-badge.badge-blue
                     i.fa-solid.fa-icons
-                  | Biểu tượng Icon
-                input.form-control-custom(type="text", name="bieuTuong", value="restaurant_menu", placeholder="restaurant_menu, fastfood...")
+                  | Biểu tượng hiển thị
+                .d-flex.align-items-center.gap-2
+                  span.material-symbols-outlined#add_dm_iconPreview(style="width:38px;height:38px;border-radius:9px;background:#FAF5F0;border:1.5px solid #DFD3C7;display:inline-flex;align-items:center;justify-content:center;color:#C95B60;font-size:20px;flex-shrink:0;") lunch_dining
+                  select.form-control-custom(name="bieuTuong", onchange="document.getElementById('add_dm_iconPreview').textContent = this.value")
+                    option(value="lunch_dining") 🍗 Gà rán / Burger
+                    option(value="local_fire_department") 🔥 Gà sốt cay / Món nóng
+                    option(value="fastfood") 🍟 Combo / Thức ăn nhanh
+                    option(value="local_cafe") 🧋 Trà sữa / Cà phê
+                    option(value="local_bar") 🥤 Nước ép / Đồ uống mát
+                    option(value="bakery_dining") 🥐 Món ăn kèm / Khoai tây
+                    option(value="ramen_dining") 🍜 Mì / Cơm / Món phụ
+                    option(value="icecream") 🍨 Tráng miệng / Kem
+                    option(value="local_offer") 🏷️ Ưu đãi / Tiết kiệm
+                    option(value="restaurant_menu") 🍽️ Thực đơn chung
 
             //- Hình ảnh đại diện danh mục & AI Studio 1:1
             .col-full
@@ -320,8 +332,20 @@ block content
                 label.form-label-with-icon
                   span.label-icon-badge.badge-blue
                     i.fa-solid.fa-icons
-                  | Biểu tượng Icon
-                input#edit_dm_bieuTuong.form-control-custom(type="text", name="bieuTuong")
+                  | Biểu tượng hiển thị
+                .d-flex.align-items-center.gap-2
+                  span.material-symbols-outlined#edit_dm_iconPreview(style="width:38px;height:38px;border-radius:9px;background:#FAF5F0;border:1.5px solid #DFD3C7;display:inline-flex;align-items:center;justify-content:center;color:#C95B60;font-size:20px;flex-shrink:0;") lunch_dining
+                  select#edit_dm_bieuTuong.form-control-custom(name="bieuTuong", onchange="document.getElementById('edit_dm_iconPreview').textContent = this.value")
+                    option(value="lunch_dining") 🍗 Gà rán / Burger
+                    option(value="local_fire_department") 🔥 Gà sốt cay / Món nóng
+                    option(value="fastfood") 🍟 Combo / Thức ăn nhanh
+                    option(value="local_cafe") 🧋 Trà sữa / Cà phê
+                    option(value="local_bar") 🥤 Nước ép / Đồ uống mát
+                    option(value="bakery_dining") 🥐 Món ăn kèm / Khoai tây
+                    option(value="ramen_dining") 🍜 Mì / Cơm / Món phụ
+                    option(value="icecream") 🍨 Tráng miệng / Kem
+                    option(value="local_offer") 🏷️ Ưu đãi / Tiết kiệm
+                    option(value="restaurant_menu") 🍽️ Thực đơn chung
 
             //- Hình ảnh đại diện danh mục & AI Studio 1:1
             .col-full
@@ -417,7 +441,13 @@ block content
       const dmSlugBadge = document.getElementById("edit_dm_slug_badge");
       if (dmSlugBadge) dmSlugBadge.textContent = d.slug || "";
       document.getElementById("edit_dm_trangThai").value = d.trangthai || "hien-thi";
-      document.getElementById("edit_dm_bieuTuong").value = d.bieutuong || "restaurant_menu";
+      const elIcon = document.getElementById("edit_dm_bieuTuong");
+      if (elIcon) {
+        const val = d.bieutuong || "lunch_dining";
+        elIcon.value = Array.from(elIcon.options).some((o) => o.value === val) ? val : "restaurant_menu";
+        const iconPrev = document.getElementById("edit_dm_iconPreview");
+        if (iconPrev) iconPrev.textContent = elIcon.value;
+      }
       document.getElementById("edit_dm_hinhAnh").value = d.hinhanh || "";
       const dmPreview = document.getElementById("edit_dm_imgPreview");
       if (dmPreview) dmPreview.src = d.hinhanh || "/images/trang-chu/thuc-don-01.jpg";
