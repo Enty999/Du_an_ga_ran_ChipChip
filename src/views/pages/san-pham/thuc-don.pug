@@ -123,7 +123,7 @@ block content
             .dish-card.h-100
               .dish-img-wrap
                 a(href=`/san-pham/${item.slug}`)
-                  img(src=item.hinhAnh, alt=item.tenSanPham)
+                  img(src=item.hinhAnh, alt=item.tenSanPham, loading="lazy")
                 if item.huyHieu
                   span.dish-badge= item.huyHieu
                 else
@@ -231,7 +231,7 @@ block scripts
               <div class="dish-card h-100">
                 <div class="dish-img-wrap">
                   <a href="/san-pham/${item.slug}">
-                    <img src="${item.hinhAnh}" alt="${item.tenSanPham}">
+                    <img src="${item.hinhAnh}" alt="${item.tenSanPham}" loading="lazy">
                   </a>
                   <span class="dish-badge">${badgeText}</span>
                 </div>
