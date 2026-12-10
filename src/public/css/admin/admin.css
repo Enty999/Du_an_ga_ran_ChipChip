@@ -2511,6 +2511,15 @@ textarea.form-control-custom {
   opacity: 1;
   transform: translate(-50%, 0);
 }
+/* Chống cắt tooltip ở cột Thao tác ngoài cùng bên phải */
+td:last-child [data-bb-tip]::after {
+  left: auto;
+  right: 0;
+  transform: translateY(4px);
+}
+td:last-child [data-bb-tip]:hover::after {
+  transform: translateY(0);
+}
 .bb-locked-wrap {
   display: inline-flex;
   align-items: center;
@@ -2518,12 +2527,29 @@ textarea.form-control-custom {
   cursor: not-allowed;
 }
 .btn-mini-locked {
-  opacity: 0.42 !important;
+  background: #EDEAE5 !important;
+  color: #9A9088 !important;
+  border: 1.5px dashed #CBC2B8 !important;
+  opacity: 0.88 !important;
   cursor: not-allowed !important;
-  filter: grayscale(0.5);
+  filter: grayscale(1);
   pointer-events: none;
 }
 .switch-locked {
   opacity: 0.55;
+  filter: grayscale(0.85);
   pointer-events: none;
+}
+select.table-status-select:disabled,
+select.form-control-custom:disabled {
+  background-color: #EFECE7 !important;
+  color: #7D736B !important;
+  border: 1.5px dashed #CFC7BE !important;
+  opacity: 0.9 !important;
+  cursor: not-allowed !important;
+}
+select.table-status-select option:disabled,
+select.form-control-custom option:disabled {
+  color: #A69D95;
+  background-color: #F6F3EF;
 }

@@ -700,15 +700,28 @@ window.khoaOptionTrangThaiDon = function (selectEl, trangThaiHienTai) {
   const st = trangThaiHienTai || selectEl.value;
   const hopLe = window.LUONG_CHUYEN_DON_HOP_LE[st] || [st];
   Array.from(selectEl.options).forEach((opt) => {
-    opt.disabled = !hopLe.includes(opt.value);
+    if (!opt.dataset.origLabel) {
+      opt.dataset.origLabel = opt.textContent.trim();
+    }
+    const choPhep = hopLe.includes(opt.value);
+    opt.disabled = !choPhep;
+    if (!choPhep) {
+      const chuSach = opt.dataset.origLabel.replace(/^[^\p{L}\p{N}]+/u, "").trim();
+      opt.textContent = `🔒 ${chuSach}`;
+      opt.style.color = "#A69D95";
+      opt.style.backgroundColor = "#F6F3EF";
+    } else {
+      opt.textContent = opt.dataset.origLabel;
+      opt.style.color = "";
+      opt.style.backgroundColor = "";
+    }
   });
   if (st === "da-giao" || st === "da-huy") {
     selectEl.disabled = true;
     selectEl.title = st === "da-giao" ? "Đơn đã giao thành công — không thể thay đổi hoặc hủy" : "Đơn đã hủy — không thể thay đổi trạng thái";
-    selectEl.style.opacity = "0.78";
-    selectEl.style.cursor = "not-allowed";
   } else {
     selectEl.disabled = false;
+    selectEl.title = "";
   }
 };
 
