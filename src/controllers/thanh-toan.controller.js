@@ -3,6 +3,7 @@ const donHangService = require("../services/don-hang.service");
 const DonHang = require("../models/don-hang.model");
 const KhuyenMai = require("../models/khuyen-mai.model");
 const SanPham = require("../models/san-pham.model");
+const { THOI_GIAN_HUY_DON_MS } = require("../config/constants");
 
 class ThanhToanController {
   /**
@@ -12,9 +13,26 @@ class ThanhToanController {
   async renderTrangThanhToan(req, res) {
     try {
       const nguoiDung = res.locals.nguoiDung || null;
+      const homNay = new Date();
+      const tatCaKhuyenMai = await KhuyenMai.find({
+        trangThai: "hoat-dong",
+        $or: [
+          { ngayKetThuc: null },
+          { ngayKetThuc: { $exists: false } },
+          { ngayKetThuc: { $gte: homNay } },
+        ],
+      })
+        .sort({ createdAt: -1 })
+        .lean();
+
+      const danhSachKhuyenMai = tatCaKhuyenMai.filter(
+        (km) => !km.soLuong || (km.daSuDung || 0) < km.soLuong
+      );
+
       res.render("pages/thanh-toan/thanh-toan", {
         title: "Thanh toán đơn hàng",
         nguoiDung,
+        danhSachKhuyenMai,
       });
     } catch (error) {
       console.error("[LỖI RENDER THANH TOÁN]:", error);
@@ -53,54 +71,68 @@ class ThanhToanController {
       const danhSachMonChuanHoa = danhSachMon.map((item) => ({
         maSanPham: item.id || item.maSanPham,
         soLuong: Math.max(1, Number(item.soLuong) || 1),
-        khauPhan: item.khauPhan || "",
+        khauPhan: item.khauPhan ? String(item.khauPhan).trim() : "",
+        doCay: item.doCay ? String(item.doCay).trim() : "",
         capDoCay: item.capDoCay || item.doCay || "",
+        ghiChu: item.ghiChu ? String(item.ghiChu).trim() : "",
       }));
 
-      // Kiểm tra và tính tiền giảm giá thật từ Database (đồng bộ hạn sử dụng, lượt dùng & giá biến thể)
+      // Kiểm tra tính tiền giảm giá thật từ Database (hỗ trợ chọn từ checkbox ở trang thanh toán, tối đa 1 mã hợp lệ)
       let tienGiamGia = 0;
       let maGiamGiaChuan = "";
-      let voucherHopLe = null;
-      if (maGiamGia && maGiamGia.trim()) {
-        const homNay = new Date();
-        const voucher = await KhuyenMai.findOne({
-          maCode: maGiamGia.trim().toUpperCase(),
-          trangThai: "hoat-dong",
-        });
+      let voucherDaApDungId = null;
+      const danhSachMa = [
+        ...new Set(
+          String(maGiamGia || "")
+            .split(",")
+            .map((m) => m.trim().toUpperCase())
+            .filter(Boolean)
+        ),
+      ];
 
-        const conHan =
-          voucher &&
-          (!voucher.ngayBatDau || new Date(voucher.ngayBatDau) <= homNay) &&
-          (!voucher.ngayKetThuc || new Date(voucher.ngayKetThuc) >= homNay);
-        const conLuot =
-          voucher &&
-          (!voucher.soLuong ||
-            voucher.soLuong === 0 ||
-            (voucher.daSuDung || 0) < voucher.soLuong);
-
-        if (voucher && conHan && conLuot) {
-          // Tính tổng tiền các món từ giá thật trong DB (bao gồm biến thể kích cỡ)
-          let tongTienMon = 0;
-          for (const item of danhSachMonChuanHoa) {
-            const sp = await SanPham.findById(item.maSanPham);
-            if (sp) {
-              const gia = donHangService.tinhGiaThucTeMon(sp, item.khauPhan);
-              tongTienMon += gia * item.soLuong;
-            }
+      if (danhSachMa.length > 0) {
+        // Tính tổng tiền các món từ giá thật trong DB (bao gồm biến thể kích cỡ)
+        let tongTienMon = 0;
+        for (const item of danhSachMonChuanHoa) {
+          const sp = await SanPham.findById(item.maSanPham);
+          if (sp) {
+            const gia = donHangService.tinhGiaThucTeMon(sp, item.khauPhan);
+            tongTienMon += gia * item.soLuong;
           }
+        }
 
-          // Kiểm tra điều kiện đơn hàng tối thiểu
+        const homNay = new Date();
+        for (const code of danhSachMa) {
+          const voucher = await KhuyenMai.findOne({
+            maCode: code,
+            trangThai: "hoat-dong",
+            $or: [
+              { ngayKetThuc: null },
+              { ngayKetThuc: { $exists: false } },
+              { ngayKetThuc: { $gte: homNay } },
+            ],
+          });
+
+          if (!voucher) continue;
+          if (voucher.ngayBatDau && new Date(voucher.ngayBatDau) > homNay) continue;
+          if (voucher.soLuong && (voucher.daSuDung || 0) >= voucher.soLuong) continue;
+
           if (tongTienMon >= (voucher.donHangToiThieu || 0)) {
-            maGiamGiaChuan = voucher.maCode;
-            voucherHopLe = voucher;
+            let giamChoMa = 0;
             if (voucher.loaiGiamGia === "phan-tram") {
-              tienGiamGia = Math.round((tongTienMon * voucher.giaTriGiam) / 100);
-              if (voucher.giamToiDa > 0 && tienGiamGia > voucher.giamToiDa) {
-                tienGiamGia = voucher.giamToiDa;
+              giamChoMa = Math.round((tongTienMon * voucher.giaTriGiam) / 100);
+              if (voucher.giamToiDa > 0 && giamChoMa > voucher.giamToiDa) {
+                giamChoMa = voucher.giamToiDa;
               }
             } else {
-              tienGiamGia = voucher.giaTriGiam;
+              giamChoMa = voucher.giaTriGiam;
             }
+
+            tienGiamGia = Math.min(giamChoMa, tongTienMon);
+            maGiamGiaChuan = voucher.maCode;
+            voucherDaApDungId = voucher._id;
+            // Mỗi đơn chỉ áp dụng tối đa 1 mã khuyến mãi
+            break;
           }
         }
       }
@@ -122,9 +154,15 @@ class ThanhToanController {
       });
 
       // Chỉ tăng lượt đã sử dụng của mã khi tạo đơn hàng thành công
-      if (voucherHopLe) {
-        await KhuyenMai.findByIdAndUpdate(voucherHopLe._id, { $inc: { daSuDung: 1 } });
+      if (voucherDaApDungId) {
+        await KhuyenMai.findByIdAndUpdate(voucherDaApDungId, { $inc: { daSuDung: 1 } });
       }
+
+      // Set cookie cho phép khách tự hủy đơn trong thời gian quy định (THOI_GIAN_HUY_DON_MS)
+      res.cookie(`huy_don_${donHangMoi.maDonHang}`, Date.now().toString(), {
+        maxAge: THOI_GIAN_HUY_DON_MS,
+        httpOnly: false,
+      });
 
       // Xác định đường dẫn chuyển hướng tiếp theo
       let redirectUrl = `/thanh-toan/thanh-cong?maDonHang=${donHangMoi.maDonHang}`;

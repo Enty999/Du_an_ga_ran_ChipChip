@@ -48,4 +48,8 @@ module.exports = {
     TRANG: 1,
     GIOI_HAN: 10,
   },
+
+  // 7. Thời gian cho phép khách tự hủy đơn hàng (ms)
+  // Đang set 30 giây để test demo; khi chạy thật đổi thành 5 * 60 * 1000 (5 phút)
+  THOI_GIAN_HUY_DON_MS: 30 * 1000,
 };

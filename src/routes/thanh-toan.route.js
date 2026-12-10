@@ -1,6 +1,10 @@
 const express = require("express");
 const router = express.Router();
 const thanhToanController = require("../controllers/thanh-toan.controller");
+const { yeuCauDangNhap } = require("../middlewares/kiem-tra-dang-nhap.middleware");
+
+// Bắt buộc đăng nhập mới được truy cập trang thanh toán & tạo đơn hàng
+router.use(yeuCauDangNhap);
 
 // 1. Hiển thị trang thanh toán
 router.get("/", thanhToanController.renderTrangThanhToan);

@@ -22,12 +22,18 @@ block content
             if error
               .alert.alert-danger.py-2.small(role="alert")
                 = error
+            if info
+              .alert.alert-warning.py-2.small(role="alert")
+                i.fas.fa-info-circle.me-1
+                = info
             if success
               .alert.alert-success.py-2.small(role="alert")
                 = success
 
             //- Form đăng nhập
             form(action="/auth/dang-nhap", method="POST")
+              if redirect
+                input(type="hidden", name="redirect", value=redirect)
               .mb-3
                 label.form-label.fw-semibold(for="email") Email / Tên đăng nhập
                 input#email.form-control(

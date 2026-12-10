@@ -96,6 +96,34 @@ block content
                       .text-end
                         span.text-muted.small Tổng thanh toán: 
                         span.fw-bold.fs-5(style="color: #ea580c;")= dinhDangTien ? dinhDangTien(don.tongThanhToan) : don.tongThanhToan + 'đ'
+
+                    //- 5. Ô hủy đơn trong thời gian cho phép (hoặc hiển thị lý do nếu đã hủy)
+                    if don.trangThaiDonHang === 'da-huy' && don.lyDoHuy
+                      .mt-2.pt-2.border-top.small.text-danger
+                        i.fas.fa-info-circle.me-1
+                        | Lý do hủy: #{don.lyDoHuy}
+                    else if don.coTheHuy
+                      .cancel-order-box.mt-3.pt-3.border-top(
+                        data-order-id=don._id,
+                        data-remaining=don.thoiGianConLaiGiay
+                      )
+                        p.small.text-muted.mb-2
+                          i.fas.fa-clock.text-warning.me-1
+                          | Bạn có thể hủy đơn trong vòng 5 phút sau khi đặt (còn 
+                          span.countdown-cancel.fw-bold.text-danger= don.thoiGianConLaiGiay
+                          | s).
+                        .d-flex.flex-wrap.gap-2.align-items-center
+                          input.form-control.form-control-sm.ly-do-huy-input.flex-grow-1(
+                            type="text",
+                            placeholder="Nhập lý do hủy đơn (tuỳ chọn)...",
+                            style="min-width: 200px;"
+                          )
+                          button.btn.btn-sm.btn-outline-danger.rounded-pill.px-3.fw-semibold.btn-cancel-order(
+                            type="button",
+                            data-order-id=don._id
+                          )
+                            i.fas.fa-times-circle.me-1
+                            | Hủy đơn hàng
             else
               //- Giao diện khi chưa có đơn hàng nào (Empty State đẹp mắt)
               .text-center.py-5
@@ -110,3 +138,136 @@ block content
                 )
                   i.fas.fa-utensils.me-2
                   | Khám phá Thực đơn & Đặt món ngay
+
+  //- Modal Popup xác nhận hủy đơn hàng đẹp mắt
+  #cancelOrderModal.modal.fade(tabindex="-1", aria-labelledby="cancelOrderModalLabel", aria-hidden="true")
+    .modal-dialog.modal-dialog-centered(style="max-width: 420px;")
+      .modal-content.border-0.rounded-4.shadow-lg.overflow-hidden
+        .modal-body.p-4.text-center
+          .d-inline-flex.align-items-center.justify-content-center.rounded-circle.mb-3(
+            style="width: 64px; height: 64px; background-color: #fdf3f0; color: #b02d21;"
+          )
+            i.fas.fa-exclamation-triangle.fs-3
+          h5#cancelOrderModalLabel.fw-bold.text-dark.mb-2 Xác nhận hủy đơn hàng
+          p.text-muted.small.mb-2
+            | Bạn có chắc chắn muốn hủy đơn hàng 
+            span#modal-cancel-order-code.badge.bg-dark.text-white
+            |  không?
+          p#modal-cancel-reason-preview.small.fst-italic.text-secondary.bg-light.rounded-3.p-2.mb-3(style="display: none;")
+          #modal-cancel-error.alert.alert-danger.small.py-2.mb-3(style="display: none;")
+          .d-flex.justify-content-center.gap-2.mt-3
+            button.btn.btn-light.rounded-pill.px-4.fw-semibold.border(type="button", data-bs-dismiss="modal")
+              | Quay lại
+            button#confirm-cancel-btn.btn.btn-danger.rounded-pill.px-4.fw-bold(
+              type="button",
+              style="background-color: #b02d21; border-color: #b02d21;"
+            )
+              i.fas.fa-times-circle.me-1
+              | Xác nhận hủy
+
+block scripts
+  script.
+    document.addEventListener("DOMContentLoaded", () => {
+      // Đếm ngược thời gian cho phép hủy đơn (30s test)
+      document.querySelectorAll(".cancel-order-box").forEach((box) => {
+        let remaining = parseInt(box.dataset.remaining, 10) || 0;
+        const countdownEl = box.querySelector(".countdown-cancel");
+
+        const timer = setInterval(() => {
+          remaining -= 1;
+          if (remaining <= 0) {
+            clearInterval(timer);
+            box.innerHTML = `<p class="small text-muted mb-0"><i class="fas fa-clock me-1"></i>Đã hết thời gian hủy đơn.</p>`;
+            return;
+          }
+          if (countdownEl) countdownEl.textContent = remaining;
+        }, 1000);
+      });
+
+      // Xử lý mở Popup xác nhận hủy đơn hàng
+      const cancelModalEl = document.getElementById("cancelOrderModal");
+      const cancelModal = cancelModalEl && window.bootstrap ? new bootstrap.Modal(cancelModalEl) : null;
+      const modalOrderCode = document.getElementById("modal-cancel-order-code");
+      const modalReasonPreview = document.getElementById("modal-cancel-reason-preview");
+      const modalError = document.getElementById("modal-cancel-error");
+      const confirmCancelBtn = document.getElementById("confirm-cancel-btn");
+
+      let pendingCancelOrderId = null;
+      let pendingCancelReason = "";
+
+      document.querySelectorAll(".btn-cancel-order").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const orderId = btn.dataset.orderId;
+          const box = btn.closest(".cancel-order-box");
+          const card = btn.closest(".border.rounded-3");
+          const orderCodeBadge = card ? card.querySelector(".badge.bg-dark") : null;
+          const lyDoInput = box ? box.querySelector(".ly-do-huy-input") : null;
+
+          pendingCancelOrderId = orderId;
+          pendingCancelReason = lyDoInput ? lyDoInput.value.trim() : "";
+
+          if (modalOrderCode) {
+            modalOrderCode.textContent = orderCodeBadge ? orderCodeBadge.textContent.trim() : "";
+          }
+          if (modalReasonPreview) {
+            if (pendingCancelReason) {
+              modalReasonPreview.style.display = "block";
+              modalReasonPreview.textContent = `Lý do: "${pendingCancelReason}"`;
+            } else {
+              modalReasonPreview.style.display = "none";
+              modalReasonPreview.textContent = "";
+            }
+          }
+          if (modalError) {
+            modalError.style.display = "none";
+            modalError.textContent = "";
+          }
+          if (confirmCancelBtn) {
+            confirmCancelBtn.disabled = false;
+            confirmCancelBtn.innerHTML = `<i class="fas fa-times-circle me-1"></i>Xác nhận hủy`;
+          }
+
+          if (cancelModal) {
+            cancelModal.show();
+          }
+        });
+      });
+
+      if (confirmCancelBtn) {
+        confirmCancelBtn.addEventListener("click", async () => {
+          if (!pendingCancelOrderId) return;
+
+          confirmCancelBtn.disabled = true;
+          confirmCancelBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Đang hủy...`;
+          if (modalError) modalError.style.display = "none";
+
+          try {
+            const res = await fetch(`/tai-khoan/don-hang/${pendingCancelOrderId}/huy`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ lyDoHuy: pendingCancelReason }),
+            });
+            const data = await res.json();
+
+            if (data.thanhCong) {
+              window.location.reload();
+            } else {
+              if (modalError) {
+                modalError.style.display = "block";
+                modalError.textContent = data.thongBao || "Không thể hủy đơn hàng!";
+              }
+              confirmCancelBtn.disabled = false;
+              confirmCancelBtn.innerHTML = `<i class="fas fa-times-circle me-1"></i>Xác nhận hủy`;
+            }
+          } catch (err) {
+            console.error(err);
+            if (modalError) {
+              modalError.style.display = "block";
+              modalError.textContent = "Lỗi kết nối khi hủy đơn!";
+            }
+            confirmCancelBtn.disabled = false;
+            confirmCancelBtn.innerHTML = `<i class="fas fa-times-circle me-1"></i>Xác nhận hủy`;
+          }
+        });
+      }
+    });

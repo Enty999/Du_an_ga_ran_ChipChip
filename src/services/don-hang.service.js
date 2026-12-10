@@ -208,12 +208,12 @@ class DonHangService {
       }
     }
 
-    // 2. Fallback cho món gà cũ chưa cấu hình biến thể riêng
+    // 2. Fallback cho món gà cũ chưa cấu hình biến thể riêng (đồng bộ công thức 2x / 2.5x với chi-tiet.pug)
     if (kpSach.includes("4 miếng") || kpSach.includes("phần lớn")) {
-      return Math.round(sp.giaGoc * 1.8);
+      return Math.round(giaMacDinh * 2);
     }
     if (kpSach.includes("nửa con")) {
-      return Math.round(sp.giaGoc * 2.5);
+      return Math.round(giaMacDinh * 2.5);
     }
 
     return giaMacDinh;
@@ -252,7 +252,7 @@ class DonHangService {
       tongTienMon += thanhTien;
 
       // Gắn chi tiết khẩu phần & tùy chọn vào tên món để bếp & Admin nhìn rõ khi xử lý đơn
-      const chiTietChon = [item.khauPhan, item.capDoCay]
+      const chiTietChon = [item.khauPhan, item.capDoCay || item.doCay]
         .map((v) => String(v || "").trim())
         .filter((v) => v && v !== "Tiêu chuẩn" && v !== "Mặc định");
       const tenHienThi = chiTietChon.length > 0
@@ -266,6 +266,9 @@ class DonHangService {
         gia: giaBan,
         soLuong: soLuongMua,
         thanhTien,
+        khauPhan: item.khauPhan || "",
+        doCay: item.doCay || "",
+        ghiChu: item.ghiChu || "",
       });
 
       // Cập nhật số lượng đã bán & trừ tồn kho
