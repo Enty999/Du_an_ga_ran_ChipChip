@@ -2645,10 +2645,13 @@ STRICT VISUAL STYLE (MATCHING CHIPCHIP FRIED CHICKEN MENU):
   let modelDaDung = cauHinh.imageModel;
   let loiGanNhat = "";
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 45000);
+  // Bước 1: Ưu tiên chuẩn /v1/images/generations (hoạt động ổn định với 9Router v0.5+ & ag/gemini-3.1-flash-image)
+  const imageEndpoint = cauHinh.proxyEndpoint.includes("/chat/completions")
+    ? cauHinh.proxyEndpoint.replace(/\/chat\/completions\/?$/, "/images/generations")
+    : `${cauHinh.proxyEndpoint.replace(/\/+$/, "")}/images/generations`;
+
   try {
-    const phanHoi = await fetch(cauHinh.proxyEndpoint, {
+    const resImg = await fetch(imageEndpoint, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -2656,29 +2659,69 @@ STRICT VISUAL STYLE (MATCHING CHIPCHIP FRIED CHICKEN MENU):
       },
       body: JSON.stringify({
         model: cauHinh.imageModel,
-        messages: [{ role: "user", content: imagePrompt }],
-        modalities: ["image", "text"],
+        prompt: imagePrompt,
+        n: 1,
+        size: "1024x1024",
       }),
-      signal: controller.signal,
+      signal: AbortSignal.timeout(45000),
     });
-    clearTimeout(timer);
 
-    const rawText = await phanHoi.text();
-    if (phanHoi.ok) {
-      const match = rawText.match(/data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)/);
-      if (match && match[2] && match[2].length > 1000) {
-        base64DataUri = `data:image/${match[1]};base64,${match[2]}`;
-      } else {
-        loiGanNhat = "Model không trả về dữ liệu hình ảnh hợp lệ.";
+    if (resImg.ok) {
+      const jsonImg = await resImg.json().catch(() => ({}));
+      const itemImg = Array.isArray(jsonImg.data) ? jsonImg.data[0] : null;
+      if (itemImg && itemImg.b64_json) {
+        const mime = itemImg.b64_json.startsWith("/9j/") ? "jpeg" : "png";
+        base64DataUri = `data:image/${mime};base64,${itemImg.b64_json}`;
+      } else if (itemImg && itemImg.url && itemImg.url.startsWith("data:image/")) {
+        base64DataUri = itemImg.url;
       }
     } else {
-      loiGanNhat = `HTTP ${phanHoi.status}: ${rawText.slice(0, 200)}`;
-      console.warn(`[AI Render Ảnh] Model ${cauHinh.imageModel} lỗi:`, loiGanNhat);
+      const errTxt = await resImg.text().catch(() => "");
+      loiGanNhat = `HTTP ${resImg.status}: ${errTxt.slice(0, 180)}`;
+      console.warn(`[AI Render Ảnh /images/generations] ${cauHinh.imageModel} lỗi:`, loiGanNhat);
     }
   } catch (err) {
-    clearTimeout(timer);
-    loiGanNhat = err.message || "Hết thời gian chờ kết nối";
-    console.warn(`[AI Render Ảnh] Lỗi kết nối model ${cauHinh.imageModel}:`, loiGanNhat);
+    loiGanNhat = err.message || "Lỗi kết nối /images/generations";
+    console.warn(`[AI Render Ảnh /images/generations] ${cauHinh.imageModel} lỗi:`, loiGanNhat);
+  }
+
+  // Bước 2: Fallback sang /v1/chat/completions nếu endpoint /images/generations chưa trả ảnh
+  if (!base64DataUri) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 45000);
+    try {
+      const phanHoi = await fetch(cauHinh.proxyEndpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${cauHinh.apiKey}`,
+        },
+        body: JSON.stringify({
+          model: cauHinh.imageModel,
+          messages: [{ role: "user", content: imagePrompt }],
+          modalities: ["image", "text"],
+        }),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+
+      const rawText = await phanHoi.text();
+      if (phanHoi.ok) {
+        const match = rawText.match(/data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)/);
+        if (match && match[2] && match[2].length > 1000) {
+          base64DataUri = `data:image/${match[1]};base64,${match[2]}`;
+        } else {
+          loiGanNhat = "Model không trả về dữ liệu hình ảnh hợp lệ.";
+        }
+      } else {
+        loiGanNhat = `HTTP ${phanHoi.status}: ${rawText.slice(0, 200)}`;
+        console.warn(`[AI Render Ảnh] Model ${cauHinh.imageModel} lỗi:`, loiGanNhat);
+      }
+    } catch (err) {
+      clearTimeout(timer);
+      loiGanNhat = err.message || "Hết thời gian chờ kết nối";
+      console.warn(`[AI Render Ảnh] Lỗi kết nối model ${cauHinh.imageModel}:`, loiGanNhat);
+    }
   }
 
   if (!base64DataUri) {
