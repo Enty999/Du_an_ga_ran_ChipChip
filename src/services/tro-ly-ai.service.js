@@ -2643,6 +2643,7 @@ STRICT VISUAL STYLE (MATCHING CHIPCHIP FRIED CHICKEN MENU):
 
   let base64DataUri = null;
   let modelDaDung = cauHinh.imageModel;
+  let loiGanNhat = "";
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 45000);
@@ -2662,46 +2663,28 @@ STRICT VISUAL STYLE (MATCHING CHIPCHIP FRIED CHICKEN MENU):
     });
     clearTimeout(timer);
 
+    const rawText = await phanHoi.text();
     if (phanHoi.ok) {
-      const rawText = await phanHoi.text();
       const match = rawText.match(/data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)/);
       if (match && match[2] && match[2].length > 1000) {
         base64DataUri = `data:image/${match[1]};base64,${match[2]}`;
+      } else {
+        loiGanNhat = "Model không trả về dữ liệu hình ảnh hợp lệ.";
       }
+    } else {
+      loiGanNhat = `HTTP ${phanHoi.status}: ${rawText.slice(0, 200)}`;
+      console.warn(`[AI Render Ảnh] Model ${cauHinh.imageModel} lỗi:`, loiGanNhat);
     }
-  } catch {
+  } catch (err) {
     clearTimeout(timer);
+    loiGanNhat = err.message || "Hết thời gian chờ kết nối";
+    console.warn(`[AI Render Ảnh] Lỗi kết nối model ${cauHinh.imageModel}:`, loiGanNhat);
   }
 
   if (!base64DataUri) {
-    const seed = Math.floor(10000 + Math.random() * 89999);
-    const shortPrompt = yeuCauSach
-      ? `${yeuCauSach}, high detail 1:1 square photorealistic image, vibrant lighting, 8k, no text`
-      : `Commercial food photography of ${ten}, crispy fried chicken fast food menu item, warm lighting, centered 1:1 square studio shot, 8k photorealistic, no text`;
-    const pollUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(
-      shortPrompt
-    )}?width=1024&height=1024&nologo=true&model=flux&seed=${seed}`;
-
-    const ctrl2 = new AbortController();
-    const timer2 = setTimeout(() => ctrl2.abort(), 35000);
-    try {
-      const resPoll = await fetch(pollUrl, { signal: ctrl2.signal });
-      clearTimeout(timer2);
-      if (resPoll.ok) {
-        const arrayBuf = await resPoll.arrayBuffer();
-        const buf = Buffer.from(arrayBuf);
-        if (buf.length > 2000) {
-          base64DataUri = `data:image/jpeg;base64,${buf.toString("base64")}`;
-          modelDaDung = "flux-1.1-studio";
-        }
-      }
-    } catch {
-      clearTimeout(timer2);
-    }
-  }
-
-  if (!base64DataUri) {
-    throw new Error("Máy chủ Render Ảnh AI đang bận. Bạn vui lòng thử lại sau vài giây nhé!");
+    throw new Error(
+      `Model tạo ảnh AI (${cauHinh.imageModel}) hiện đang quá tải từ máy chủ Google. Bạn vui lòng bấm thử lại sau vài giây hoặc dùng "Kho ảnh mẫu" / "Tải ảnh" nhé!`
+    );
   }
 
   // Bước 3: Lưu ảnh qua uploadAnhService (Tự động đẩy lên Cloudinary vào thư mục chipchip/san-pham-ai)
