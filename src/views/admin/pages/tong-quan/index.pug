@@ -2,7 +2,7 @@ extends ../../layouts/admin
 
 block content
   //- ========================================================
-  //- 1. THANH TIÊU ĐỀ & THỐNG KÊ NHANH (CHUẨN BATHBOOM)
+  //- 1. THANH TIÊU ĐỀ & THỐNG KÊ NHANH REALTIME (CHUẨN BATHBOOM)
   //- ========================================================
   .mgmt-topbar
     .mgmt-title-group
@@ -10,161 +10,212 @@ block content
         i.fa-solid.fa-chart-pie(style="color: #C98F91;")
         | Báo cáo &amp; Thống kê doanh thu
       .stats-badge-group
-        span.stat-pill.stat-pill-total(title="Tổng doanh thu")
+        span.stat-pill.stat-pill-total(title="Tổng doanh thu thực thu")
           i.fa-solid.fa-coins
-          | #{dinhDangTien(thongKe.tongDoanhThu)}
+          span#pillDoanhThu #{dinhDangTien(thongKe.tongDoanhThu)}
         span.stat-pill.stat-pill-active(title="Đơn hoàn tất")
           i.fa-solid.fa-circle-check
-          | #{thongKe.donHoanTat} thành công
+          span#pillHoanTat #{thongKe.donHoanTat} thành công
         span.stat-pill.stat-pill-out(title="Đơn đang chờ duyệt")
           i.fa-solid.fa-clock
-          | #{thongKe.donChoXacNhan} chờ duyệt
-        if thongKe.donDaHuy > 0
-          span.stat-pill.stat-pill-disabled(title="Đơn đã hủy")
-            i.fa-solid.fa-circle-xmark
-            | #{thongKe.donDaHuy} đã hủy
+          span#pillChoDuyet #{thongKe.donChoXacNhan} chờ duyệt
+        span#pillDaHuyWrap.stat-pill.stat-pill-disabled(title="Đơn đã hủy", style=thongKe.donDaHuy > 0 ? '' : 'display:none;')
+          i.fa-solid.fa-circle-xmark
+          span#pillDaHuy #{thongKe.donDaHuy} đã hủy
 
     div(style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;")
       a.btn-export-excel(href="/admin/don-hang")
         i.fa-solid.fa-file-invoice-dollar
         span Xem tất cả đơn
-      a.btn-open-modal(href="/admin/san-pham/them-moi")
+      a.btn-open-modal(href="/admin/san-pham?openModal=them")
         i.fa-solid.fa-plus
         span Thêm món mới
 
   //- ========================================================
-  //- 2. BỘ LỌC THỜI GIAN THỐNG KÊ (CHUẨN BATHBOOM)
+  //- 2. BỘ LỌC THỜI GIAN THỐNG KÊ REALTIME (AJAX + CHỌN KHOẢNG NGÀY)
   //- ========================================================
-  .stats-filter-card
+  - const mocHienTai = khoangThoiGian || thongKe.khoangThoiGian || 'tat-ca';
+  .stats-filter-card.bb-dashboard-filter-bar
     .stats-filter-presets
       span.stats-filter-label
         i.fa-solid.fa-calendar-days(style="color: #C98F91;")
         | Mốc thời gian:
-      a.stats-filter-btn.is-active(href="#") Tất cả
-      a.stats-filter-btn(href="#") Hôm nay
-      a.stats-filter-btn(href="#") Hôm qua
-      a.stats-filter-btn(href="#") 7 ngày qua
-      a.stats-filter-btn(href="#") 30 ngày qua
-      a.stats-filter-btn(href="#") Tháng này
-      a.stats-filter-btn(href="#") Năm nay
+      button.stats-filter-btn(type="button", data-preset="tat-ca", class=mocHienTai === 'tat-ca' ? 'is-active' : '', onclick="window.locThongKeRealtime('tat-ca')") Tất cả
+      button.stats-filter-btn(type="button", data-preset="hom-nay", class=mocHienTai === 'hom-nay' ? 'is-active' : '', onclick="window.locThongKeRealtime('hom-nay')") Hôm nay
+      button.stats-filter-btn(type="button", data-preset="hom-qua", class=mocHienTai === 'hom-qua' ? 'is-active' : '', onclick="window.locThongKeRealtime('hom-qua')") Hôm qua
+      button.stats-filter-btn(type="button", data-preset="7-ngay", class=mocHienTai === '7-ngay' ? 'is-active' : '', onclick="window.locThongKeRealtime('7-ngay')") 7 ngày qua
+      button.stats-filter-btn(type="button", data-preset="30-ngay", class=mocHienTai === '30-ngay' ? 'is-active' : '', onclick="window.locThongKeRealtime('30-ngay')") 30 ngày qua
+      button.stats-filter-btn(type="button", data-preset="thang-nay", class=mocHienTai === 'thang-nay' ? 'is-active' : '', onclick="window.locThongKeRealtime('thang-nay')") Tháng này
+      button.stats-filter-btn(type="button", data-preset="nam-nay", class=mocHienTai === 'nam-nay' ? 'is-active' : '', onclick="window.locThongKeRealtime('nam-nay')") Năm nay
+
+    .bb-date-range-picker
+      .bb-date-input-wrap
+        i.fa-regular.fa-calendar
+        input#filterTuNgay.bb-date-input(type="date", value=tuNgay || '', title="Từ ngày", onchange="window.locThongKeTheoNgay()")
+      span.bb-date-sep &rarr;
+      .bb-date-input-wrap
+        i.fa-regular.fa-calendar-check
+        input#filterDenNgay.bb-date-input(type="date", value=denNgay || '', title="Đến ngày", onchange="window.locThongKeTheoNgay()")
 
   //- ========================================================
-  //- 3. 4 THẺ THỐNG KÊ TỔNG QUAN (METRIC GRID BATHBOOM)
+  //- 3. 4 THẺ THỐNG KÊ TỔNG QUAN (KPI METRIC CARDS HIỆU ỨNG CAO CẤP)
   //- ========================================================
   .metric-grid
-    //- Thẻ 1: Doanh thu
-    .metric-card.card-revenue
+    //- Thẻ 1: Doanh thu thực thu
+    .metric-card.card-revenue.bb-kpi-card
       .metric-header
-        span.metric-label TỔNG DOANH THU
+        span.metric-label DOANH THU THỰC THU
         .metric-icon-box.metric-icon-box--pink
           i.fa-solid.fa-sack-dollar
-      .metric-value= dinhDangTien(thongKe.tongDoanhThu)
+      .metric-value#kpiDoanhThu= dinhDangTien(thongKe.tongDoanhThu)
       .metric-footer
         i.fa-solid.fa-arrow-trend-up(style="color: #2E7D32;")
-        span(style="color: #2E7D32; font-weight: 600;") Đã hoàn tất &amp; thanh toán
+        span#kpiGiaTriDonDat(style="color: #2E7D32; font-weight: 600;")
+          | Tổng giá trị đơn đặt: #{dinhDangTien(thongKe.tongGiaTriDonDat || thongKe.tongDoanhThu)}
 
     //- Thẻ 2: Tổng đơn hàng
-    .metric-card.card-orders
+    .metric-card.card-orders.bb-kpi-card
       .metric-header
         span.metric-label TỔNG ĐƠN HÀNG
         .metric-icon-box.metric-icon-box--green
-          i.fa-solid.fa-boxes-stacked
-      .metric-value= thongKe.tongDonHang
+          i.fa-solid.fa-receipt
+      .metric-value#kpiTongDon= thongKe.tongDonHang
       .metric-footer
         i.fa-solid.fa-clock(style="color: #E65100;")
-        span(style="color: #E65100; font-weight: 600;") #{thongKe.donChoXacNhan} đơn chờ xác nhận
+        span#kpiDonCho(style="color: #E65100; font-weight: 600;") #{thongKe.donChoXacNhan} đơn chờ xác nhận
 
     //- Thẻ 3: Món ăn trong bếp
-    .metric-card.card-products
+    .metric-card.card-products.bb-kpi-card
       .metric-header
-        span.metric-label MÓN ĂN TRONG BẾP
+        span.metric-label THỰC ĐƠN TRONG BẾP
         .metric-icon-box.metric-icon-box--blue
-          i.fa-solid.fa-utensils
-      .metric-value= thongKe.tongSanPham
+          i.fa-solid.fa-drumstick-bite
+      .metric-value#kpiTongMon= thongKe.tongSanPham
       .metric-footer
         i.fa-solid.fa-circle-check(style="color: #2E7D32;")
-        span #{thongKe.sanPhamDangBan} đang bán / #{thongKe.sanPhamHetHang} hết hàng
+        span#kpiMonChiTiet #{thongKe.sanPhamDangBan} đang bán / #{thongKe.sanPhamHetHang} hết hàng
 
     //- Thẻ 4: Khách hàng
-    .metric-card.card-rating
+    .metric-card.card-rating.bb-kpi-card
       .metric-header
         span.metric-label TÀI KHOẢN KHÁCH
         .metric-icon-box.metric-icon-box--yellow
-          i.fa-solid.fa-users
-      .metric-value= thongKe.tongKhachHang
+          i.fa-solid.fa-user-group
+      .metric-value#kpiTongKhach= thongKe.tongKhachHang
       .metric-footer
         i.fa-solid.fa-shield-halved(style="color: #7B1FA2;")
-        span #{thongKe.tongNguoiDung} tổng người dùng
+        span#kpiTongUser #{thongKe.tongNguoiDung} tổng tài khoản hệ thống
 
   //- ========================================================
-  //- 4. KHUNG 2 BIỂU ĐỒ CHART.JS HIỆN ĐẠI (CHUẨN BATHBOOM THONGKE)
+  //- 4. KHUNG 2 BIỂU ĐỒ TƯƠNG TÁC ĐA TRỤC (DUAL-AXIS MIXED CHART & DONUT)
   //- ========================================================
   .charts-grid
-    //- Biểu đồ 1: Doanh thu theo thời gian (Line Chart)
-    .chart-card
-      .chart-header
-        h3.chart-title
-          i.fa-solid.fa-chart-line(style="color: #C98F91;")
-          | Biểu đồ Doanh thu &amp; Tăng trưởng bán hàng
-        span.chart-badge
-          i.fa-regular.fa-calendar-check.me-1
-          | 7 ngày qua
-      .chart-canvas-wrapper
+    //- Biểu đồ 1: Doanh thu thực thu, Giá trị đơn đặt & Số lượng đơn (Mixed Combo Chart)
+    .chart-card.bb-chart-card-pro
+      .chart-header.bb-chart-header-pro
+        div
+          h3.chart-title
+            i.fa-solid.fa-chart-Column(style="color: #C98F91;")
+            | Biểu đồ Doanh thu &amp; Tăng trưởng đơn hàng
+          p.bb-chart-subtitle Kết hợp Doanh thu thực thu (Đường), Giá trị đơn đặt (Cột) &amp; Số lượng đơn
+        .d-flex.align-items-center.gap-2.flex-wrap
+          .bb-chart-type-switch
+            button.bb-chart-mode-btn.is-active(type="button", data-mode="mixed", onclick="window.doiKieuBieuDo('mixed')", title="Biểu đồ Kết hợp Cột & Đường")
+              i.fa-solid.fa-chart-column
+              span Kết hợp
+            button.bb-chart-mode-btn(type="button", data-mode="line", onclick="window.doiKieuBieuDo('line')", title="Biểu đồ Đường sóng mượt")
+              i.fa-solid.fa-chart-area
+              span Đường sóng
+            button.bb-chart-mode-btn(type="button", data-mode="bar", onclick="window.doiKieuBieuDo('bar')", title="Biểu đồ Cột so sánh")
+              i.fa-solid.fa-chart-bar
+              span Cột
+          span.chart-badge#chartTimeBadge
+            i.fa-regular.fa-calendar-check.me-1
+            span#chartTimeLabel= thongKe.nhanThoiGian || 'Toàn thời gian'
+
+      //- Thanh tóm tắt chỉ số ngay trong biểu đồ
+      .bb-chart-summary-strip
+        .bb-chart-sum-item
+          span.bb-sum-dot(style="background: #C98F91;")
+          span.bb-sum-label Thực thu:
+          strong.bb-sum-val#chartSumRev= dinhDangTien(thongKe.tongDoanhThu)
+        .bb-chart-sum-item
+          span.bb-sum-dot(style="background: #E5C185;")
+          span.bb-sum-label Giá trị đơn đặt:
+          strong.bb-sum-val#chartSumOrderVal= dinhDangTien(thongKe.tongGiaTriDonDat || thongKe.tongDoanhThu)
+        .bb-chart-sum-item
+          span.bb-sum-dot(style="background: #557A56;")
+          span.bb-sum-label Số lượng:
+          strong.bb-sum-val#chartSumOrderCnt #{thongKe.tongDonHang} đơn
+
+      .chart-canvas-wrapper(style="height: 285px;")
         canvas#revenueLineChart
 
-    //- Biểu đồ 2: Cơ cấu trạng thái đơn hàng (Donut Chart)
-    .chart-card
-      .chart-header
-        h3.chart-title
-          i.fa-solid.fa-chart-pie(style="color: #8E9F8E;")
-          | Trạng thái đơn hàng
+    //- Biểu đồ 2: Cơ cấu trạng thái đơn hàng (Interactive Donut Chart + Chi tiết tỷ lệ)
+    .chart-card.bb-chart-card-pro
+      .chart-header.bb-chart-header-pro
+        div
+          h3.chart-title
+            i.fa-solid.fa-chart-pie(style="color: #8E9F8E;")
+            | Cơ cấu trạng thái đơn
+          p.bb-chart-subtitle Phân bổ tiến trình xử lý đơn hàng
         span.chart-badge Tỷ lệ %
-      .chart-canvas-wrapper(style="position: relative;")
+      .chart-canvas-wrapper(style="position: relative; height: 225px;")
         canvas#orderStatusDonutChart
         //- Chữ hiển thị ở giữa Donut
-        div(style="position: absolute; top: 44%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;")
-          div(style="font-family: 'Playfair Display', serif; font-size: 26px; font-weight: 700; color: #4A3E3D; line-height: 1;")
+        div(style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;")
+          div#donutCenterCount(style="font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 700; color: #4A3E3D; line-height: 1;")
             = thongKe.tongDonHang
-          div(style="font-size: 11.5px; color: #888; font-weight: 600; margin-top: 3px;") Tổng đơn
+          div(style="font-size: 11px; color: #8D7B6F; font-weight: 700; margin-top: 3px; text-transform: uppercase; letter-spacing: 0.5px;") Tổng đơn
+
+      //- Bảng chú giải trạng thái trực quan kèm số lượng
+      .bb-donut-legend-grid#donutLegendGrid
+        - const trangThaiMeta = [{ label: 'Chờ xác nhận', color: '#FFA726', val: thongKe.donChoXacNhan }, { label: 'Đã nhận đơn', color: '#29B6F6', val: thongKe.donDaXacNhan }, { label: 'Đang chiên gà', color: '#AB47BC', val: thongKe.donDangCheBien }, { label: 'Đang giao hàng', color: '#1E88E5', val: thongKe.donDangGiao }, { label: 'Giao thành công', color: '#66BB6A', val: thongKe.donHoanTat }, { label: 'Đã hủy', color: '#EF5350', val: thongKe.donDaHuy }];
+        each item in trangThaiMeta
+          .bb-donut-legend-item
+            .d-flex.align-items-center.gap-2
+              span.bb-legend-dot(style=`background:${item.color};`)
+              span.bb-legend-name= item.label
+            strong.bb-legend-count #{item.val} đơn
 
   //- ========================================================
   //- 5. TIẾN TRÌNH ĐƠN HÀNG (4 THẺ MINI TÁCH BIỆT BORDER DÀY)
   //- ========================================================
   .row.g-3.mb-4
     .col-12.col-sm-6.col-xl-3
-      .bb-card.p-3.d-flex.justify-content-between.align-items-center(style="border-left: 4.5px solid #E65100 !important;")
+      .bb-card.p-3.d-flex.justify-content-between.align-items-center.bb-mini-status-card(style="border-left: 4.5px solid #E65100 !important;")
         div
           .small.fw-bold.text-muted ĐƠN CHỜ DUYỆT
-          .fs-4.fw-bold.text-dark= thongKe.donChoXacNhan
+          .fs-4.fw-bold.text-dark#miniChoDuyet= thongKe.donChoXacNhan
         span.badge.rounded-pill(style="background: #FFF3E0; color: #E65100; font-size: 14px; padding: 8px 12px;")
           i.fa-solid.fa-clock
 
     .col-12.col-sm-6.col-xl-3
-      .bb-card.p-3.d-flex.justify-content-between.align-items-center(style="border-left: 4.5px solid #1565C0 !important;")
+      .bb-card.p-3.d-flex.justify-content-between.align-items-center.bb-mini-status-card(style="border-left: 4.5px solid #1565C0 !important;")
         div
-          .small.fw-bold.text-muted ĐANG GIAO HÀNG
-          .fs-4.fw-bold.text-dark= thongKe.donDangGiao
+          .small.fw-bold.text-muted ĐANG XỬ LÝ &amp; GIAO
+          .fs-4.fw-bold.text-dark#miniDangXuLy= thongKe.donDangXuLy !== undefined ? thongKe.donDangXuLy : thongKe.donDangGiao
         span.badge.rounded-pill(style="background: #E3F2FD; color: #1565C0; font-size: 14px; padding: 8px 12px;")
           i.fa-solid.fa-truck-fast
 
     .col-12.col-sm-6.col-xl-3
-      .bb-card.p-3.d-flex.justify-content-between.align-items-center(style="border-left: 4.5px solid #2E7D32 !important;")
+      .bb-card.p-3.d-flex.justify-content-between.align-items-center.bb-mini-status-card(style="border-left: 4.5px solid #2E7D32 !important;")
         div
           .small.fw-bold.text-muted GIAO THÀNH CÔNG
-          .fs-4.fw-bold.text-dark= thongKe.donHoanTat
+          .fs-4.fw-bold.text-dark#miniHoanTat= thongKe.donHoanTat
         span.badge.rounded-pill(style="background: #E8F5E9; color: #2E7D32; font-size: 14px; padding: 8px 12px;")
           i.fa-solid.fa-circle-check
 
     .col-12.col-sm-6.col-xl-3
-      .bb-card.p-3.d-flex.justify-content-between.align-items-center(style="border-left: 4.5px solid #C62828 !important;")
+      .bb-card.p-3.d-flex.justify-content-between.align-items-center.bb-mini-status-card(style="border-left: 4.5px solid #C62828 !important;")
         div
           .small.fw-bold.text-muted ĐƠN ĐÃ HỦY
-          .fs-4.fw-bold.text-dark= thongKe.donDaHuy
+          .fs-4.fw-bold.text-dark#miniDaHuy= thongKe.donDaHuy
         span.badge.rounded-pill(style="background: #FFEBEE; color: #C62828; font-size: 14px; padding: 8px 12px;")
           i.fa-solid.fa-circle-xmark
 
   //- ========================================================
-  //- 6. HÀNG BẢNG DỮ LIỆU ĐƠN MỚI & MÓN BÁN CHẠY (BORDẺ CỰC ĐẬM BATHBOOM)
+  //- 6. HÀNG BẢNG DỮ LIỆU ĐƠN MỚI & MÓN BÁN CHẠY (VIỀN ĐẬM BATHBOOM)
   //- ========================================================
   .row.g-4
     //- Cột trái: Đơn hàng mới nhất
@@ -174,7 +225,7 @@ block content
           div.d-flex.align-items-center.gap-2
             i.fa-solid.fa-file-invoice-dollar(style="color: #C98F91; font-size: 18px;")
             h3(style="font-family: 'Playfair Display', serif; font-size: 17px; margin: 0; color: #4A3E3D; font-weight: 700;")
-              | Đơn hàng mới đặt gần đây
+              | Đơn hàng trong khoảng thời gian chọn
           a.stats-filter-btn(href="/admin/don-hang", title="Xem tất cả đơn", style="font-size: 12px; font-weight: 600;")
             span Xem tất cả &rarr;
 
@@ -182,13 +233,13 @@ block content
           table.table-custom
             thead
               tr
-                th(style="width: 100px;") Mã ĐH
+                th(style="width: 110px;") Mã ĐH
                 th(style="text-align: left;") Khách hàng
-                th(style="width: 120px;") Ngày đặt
+                th(style="width: 130px;") Ngày đặt
                 th(style="text-align: right; width: 120px;") Tổng tiền
-                th(style="width: 130px;") Trạng thái
+                th(style="width: 135px;") Trạng thái
                 th(style="width: 70px;") Xem
-            tbody
+            tbody#recentOrdersTbody
               if thongKe.donHangMoiNhat && thongKe.donHangMoiNhat.length > 0
                 each don in thongKe.donHangMoiNhat
                   tr
@@ -233,7 +284,7 @@ block content
               else
                 tr
                   td(colspan="6", style="text-align: center; padding: 30px; color: #888;")
-                    | Chưa có đơn hàng nào trong hệ thống.
+                    | Không có đơn hàng nào trong khoảng thời gian này.
 
     //- Cột phải: Top món bán chạy nhất
     .col-12.col-xl-4
@@ -275,147 +326,614 @@ block content
           else
             .text-center.py-5.text-muted Chưa có dữ liệu món bán chạy.
 
+  style.
+    .bb-dashboard-filter-bar {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 12px !important;
+      flex-wrap: wrap !important;
+    }
+    .bb-date-range-picker {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #FAF6F1;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1.5px solid #DFD3C7;
+    }
+    .bb-date-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #8D7B6F;
+      font-size: 12px;
+    }
+    .bb-date-input {
+      border: none;
+      background: transparent;
+      font-size: 12px;
+      font-weight: 600;
+      color: #4A3E3D;
+      outline: none;
+      cursor: pointer;
+    }
+    .bb-date-sep {
+      color: #B09F93;
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .bb-kpi-card, .bb-mini-status-card, .bb-chart-card-pro {
+      transition: transform 0.22s ease, box-shadow 0.22s ease !important;
+    }
+    .bb-kpi-card:hover, .bb-mini-status-card:hover {
+      transform: translateY(-3px) !important;
+      box-shadow: 0 12px 26px rgba(74, 62, 61, 0.11) !important;
+    }
+    .bb-chart-header-pro {
+      align-items: flex-start !important;
+      gap: 10px !important;
+      flex-wrap: wrap !important;
+      padding-bottom: 10px !important;
+    }
+    .bb-chart-subtitle {
+      margin: 2px 0 0;
+      font-size: 11.5px;
+      color: #8D7B6F;
+    }
+    .bb-chart-type-switch {
+      display: inline-flex;
+      background: #F6F0E9;
+      padding: 3px;
+      border-radius: 999px;
+      border: 1px solid #E2D5C8;
+      gap: 3px;
+    }
+    .bb-chart-mode-btn {
+      border: none;
+      background: transparent;
+      color: #6B5B57;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.18s ease;
+    }
+    .bb-chart-mode-btn.is-active {
+      background: #4A3E3D;
+      color: #FFFDFB;
+      box-shadow: 0 2px 6px rgba(74, 62, 61, 0.2);
+    }
+    .bb-chart-summary-strip {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+      padding: 8px 13px;
+      margin-bottom: 10px;
+      background: #FCF9F5;
+      border: 1px solid #ECE2D8;
+      border-radius: 11px;
+      font-size: 12px;
+    }
+    .bb-chart-sum-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .bb-sum-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .bb-sum-label { color: #7B6E6D; font-weight: 500; }
+    .bb-sum-val { color: #3D312E; font-weight: 800; }
+    .bb-donut-legend-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 12px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed #E6DCD2;
+    }
+    .bb-donut-legend-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: #FCF9F5;
+    }
+    .bb-legend-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .bb-legend-name { color: #5A4D4A; font-weight: 600; }
+    .bb-legend-count { color: #3D312E; font-weight: 800; }
+
 block scripts
   script.
     document.addEventListener('DOMContentLoaded', function() {
-      // 1. Dữ liệu từ Service Controller
-      const lineLabels = !{JSON.stringify(thongKe.chartLabels || [])};
-      const lineRevenue = !{JSON.stringify(thongKe.chartRevenue || [])};
-      const donutLabels = !{JSON.stringify(thongKe.donutLabels || [])};
-      const donutCounts = !{JSON.stringify(thongKe.donutCounts || [])};
-      const donutColors = !{JSON.stringify(thongKe.donutColors || [])};
+      let currentChartMode = 'mixed';
+      let mainRevenueChart = null;
+      let statusDonutChart = null;
 
-      // Thiết lập Font chữ chuẩn BATHBOOM
-      if (typeof Chart !== 'undefined') {
+      let stateData = {
+        labels: !{JSON.stringify(thongKe.chartLabels || [])},
+        revenue: !{JSON.stringify(thongKe.chartRevenue || [])},
+        orderValue: !{JSON.stringify(thongKe.chartOrderValue || thongKe.chartRevenue || [])},
+        orders: !{JSON.stringify(thongKe.chartOrders || [])},
+        donutLabels: !{JSON.stringify(thongKe.donutLabels || [])},
+        donutCounts: !{JSON.stringify(thongKe.donutCounts || [])},
+        donutColors: !{JSON.stringify(thongKe.donutColors || [])},
+      };
+
+      function formatVnd(n) {
+        return Number(n || 0).toLocaleString('vi-VN') + 'đ';
+      }
+
+      function formatDateVN(iso) {
+        if (!iso) return '';
+        const d = new Date(iso);
+        return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' +
+               d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+      }
+
+      function buildMainDatasets(ctx, mode, dataObj) {
+        const lineContext = ctx.getContext('2d');
+        const revGrad = lineContext.createLinearGradient(0, 0, 0, 270);
+        revGrad.addColorStop(0, 'rgba(201, 143, 145, 0.48)');
+        revGrad.addColorStop(1, 'rgba(201, 143, 145, 0.03)');
+
+        const barGrad = lineContext.createLinearGradient(0, 0, 0, 270);
+        barGrad.addColorStop(0, 'rgba(229, 193, 133, 0.72)');
+        barGrad.addColorStop(1, 'rgba(229, 193, 133, 0.20)');
+
+        if (mode === 'line') {
+          return [
+            {
+              type: 'line',
+              label: 'Doanh thu thực thu (VNĐ)',
+              data: dataObj.revenue,
+              borderColor: '#C98F91',
+              borderWidth: 3,
+              backgroundColor: revGrad,
+              fill: true,
+              tension: 0.4,
+              pointBackgroundColor: '#ffffff',
+              pointBorderColor: '#C98F91',
+              pointBorderWidth: 2.5,
+              pointRadius: 5,
+              pointHoverRadius: 8,
+              yAxisID: 'y',
+            },
+            {
+              type: 'line',
+              label: 'Giá trị đơn đặt (VNĐ)',
+              data: dataObj.orderValue,
+              borderColor: '#D4A373',
+              borderDash: [5, 4],
+              borderWidth: 2.2,
+              backgroundColor: 'transparent',
+              fill: false,
+              tension: 0.4,
+              pointBackgroundColor: '#ffffff',
+              pointBorderColor: '#D4A373',
+              pointRadius: 4,
+              yAxisID: 'y',
+            },
+          ];
+        }
+
+        if (mode === 'bar') {
+          return [
+            {
+              type: 'bar',
+              label: 'Doanh thu thực thu (VNĐ)',
+              data: dataObj.revenue,
+              backgroundColor: '#C98F91',
+              borderRadius: 8,
+              maxBarThickness: 32,
+              yAxisID: 'y',
+            },
+            {
+              type: 'bar',
+              label: 'Giá trị đơn đặt (VNĐ)',
+              data: dataObj.orderValue,
+              backgroundColor: barGrad,
+              borderColor: '#D4A373',
+              borderWidth: 1.5,
+              borderRadius: 8,
+              maxBarThickness: 32,
+              yAxisID: 'y',
+            },
+          ];
+        }
+
+        // Mặc định: Mixed Chart (Cột Giá trị đơn + Đường Doanh thu thực thu + Điểm Số lượng đơn)
+        return [
+          {
+            type: 'line',
+            label: 'Doanh thu thực thu (VNĐ)',
+            data: dataObj.revenue,
+            borderColor: '#C98F91',
+            borderWidth: 3.2,
+            backgroundColor: revGrad,
+            fill: true,
+            tension: 0.38,
+            pointBackgroundColor: '#ffffff',
+            pointBorderColor: '#C98F91',
+            pointBorderWidth: 2.5,
+            pointRadius: 5,
+            pointHoverRadius: 8,
+            yAxisID: 'y',
+            order: 1,
+          },
+          {
+            type: 'bar',
+            label: 'Tổng giá trị đơn đặt (VNĐ)',
+            data: dataObj.orderValue,
+            backgroundColor: barGrad,
+            borderColor: '#D4A373',
+            borderWidth: 1.5,
+            borderRadius: 8,
+            maxBarThickness: 34,
+            yAxisID: 'y',
+            order: 2,
+          },
+          {
+            type: 'line',
+            label: 'Số lượng đơn',
+            data: dataObj.orders,
+            borderColor: '#557A56',
+            borderWidth: 2,
+            borderDash: [4, 4],
+            backgroundColor: '#557A56',
+            fill: false,
+            tension: 0.3,
+            pointBackgroundColor: '#557A56',
+            pointBorderColor: '#ffffff',
+            pointBorderWidth: 1.5,
+            pointRadius: 4,
+            yAxisID: 'yOrders',
+            order: 0,
+          },
+        ];
+      }
+
+      function initOrUpdateCharts() {
+        if (typeof Chart === 'undefined') return;
         Chart.defaults.font.family = "'Poppins', 'Be Vietnam Pro', sans-serif";
         Chart.defaults.color = '#7B6E6D';
 
-        // ==========================================
-        // BIỂU ĐỒ 1: DOANH THU & TĂNG TRƯỞNG (LINE CHART)
-        // ==========================================
         const ctxLine = document.getElementById('revenueLineChart');
         if (ctxLine) {
-          const lineContext = ctxLine.getContext('2d');
-          const revenueGradient = lineContext.createLinearGradient(0, 0, 0, 260);
-          revenueGradient.addColorStop(0, 'rgba(201, 143, 145, 0.45)');
-          revenueGradient.addColorStop(1, 'rgba(201, 143, 145, 0.02)');
-
-          new Chart(ctxLine, {
-            type: 'line',
+          if (mainRevenueChart) {
+            mainRevenueChart.destroy();
+          }
+          mainRevenueChart = new Chart(ctxLine, {
+            type: 'bar',
             data: {
-              labels: lineLabels.length > 0 ? lineLabels : ['Chưa có số liệu'],
-              datasets: [{
-                label: 'Doanh thu (VNĐ)',
-                data: lineRevenue.length > 0 ? lineRevenue : [0],
-                borderColor: '#C98F91',
-                borderWidth: 3,
-                backgroundColor: revenueGradient,
-                fill: true,
-                tension: 0.4,
-                pointBackgroundColor: '#ffffff',
-                pointBorderColor: '#C98F91',
-                pointBorderWidth: 2.5,
-                pointRadius: 5,
-                pointHoverRadius: 8,
-                pointHoverBackgroundColor: '#C98F91',
-                pointHoverBorderColor: '#ffffff',
-                pointHoverBorderWidth: 3
-              }]
+              labels: stateData.labels.length > 0 ? stateData.labels : ['Chưa có số liệu'],
+              datasets: buildMainDatasets(ctxLine, currentChartMode, stateData),
             },
             options: {
               responsive: true,
               maintainAspectRatio: false,
+              interaction: {
+                mode: 'index',
+                intersect: false,
+              },
               plugins: {
-                legend: { display: false },
+                legend: {
+                  display: true,
+                  position: 'top',
+                  align: 'end',
+                  labels: {
+                    usePointStyle: true,
+                    pointStyle: 'circle',
+                    boxWidth: 8,
+                    font: { size: 11.5, weight: '600' },
+                    color: '#5A4D4A',
+                  },
+                },
                 tooltip: {
-                  backgroundColor: '#4A3E3D',
-                  titleColor: '#FAF7F2',
-                  bodyColor: '#FAF7F2',
+                  backgroundColor: '#3D312E',
+                  titleColor: '#FFF8F0',
+                  bodyColor: '#FFF8F0',
                   padding: 12,
-                  cornerRadius: 10,
-                  displayColors: false,
+                  cornerRadius: 11,
                   callbacks: {
                     label: function(context) {
+                      const label = context.dataset.label || '';
                       const val = context.parsed.y || 0;
-                      return ' Doanh thu: ' + val.toLocaleString('vi-VN') + ' đ';
-                    }
-                  }
-                }
+                      if (context.dataset.yAxisID === 'yOrders') {
+                        return ' 📦 ' + label + ': ' + val + ' đơn';
+                      }
+                      return ' 💰 ' + label + ': ' + val.toLocaleString('vi-VN') + 'đ';
+                    },
+                  },
+                },
               },
               scales: {
                 x: {
                   grid: { display: false, drawBorder: false },
-                  ticks: { font: { size: 12 }, color: '#888' }
+                  ticks: { font: { size: 11.5, weight: '600' }, color: '#6E5D53' },
                 },
                 y: {
+                  type: 'linear',
+                  position: 'left',
                   beginAtZero: true,
-                  grid: { color: 'rgba(236, 228, 220, 0.6)', drawBorder: false },
+                  grid: { color: 'rgba(230, 220, 210, 0.65)', drawBorder: false },
                   ticks: {
-                    font: { size: 11.5 },
-                    color: '#888',
+                    font: { size: 11 },
+                    color: '#7B6E6D',
                     callback: function(value) {
                       if (value >= 1000000) return (value / 1000000).toFixed(1).replace('.0', '') + ' tr';
-                      if (value >= 1000) return (value / 1000).toFixed(0) + ' k';
+                      if (value >= 1000) return (value / 1000).toFixed(0) + 'k';
                       return value;
-                    }
-                  }
-                }
-              }
-            }
+                    },
+                  },
+                },
+                yOrders: {
+                  type: 'linear',
+                  position: 'right',
+                  beginAtZero: true,
+                  display: currentChartMode === 'mixed',
+                  grid: { drawOnChartArea: false },
+                  ticks: {
+                    stepSize: 1,
+                    font: { size: 11, weight: '600' },
+                    color: '#557A56',
+                    callback: function(value) {
+                      return Number.isInteger(value) ? value + ' đơn' : '';
+                    },
+                  },
+                },
+              },
+            },
           });
         }
 
-        // ==========================================
-        // BIỂU ĐỒ 2: CƠ CẤU TRẠNG THÁI (DONUT CHART)
-        // ==========================================
         const ctxDonut = document.getElementById('orderStatusDonutChart');
         if (ctxDonut) {
-          new Chart(ctxDonut, {
-            type: 'doughnut',
-            data: {
-              labels: donutLabels,
-              datasets: [{
-                data: donutCounts,
-                backgroundColor: donutColors,
-                borderWidth: 3,
-                borderColor: '#ffffff',
-                hoverOffset: 6,
-                borderRadius: 6
-              }]
-            },
-            options: {
-              responsive: true,
-              maintainAspectRatio: false,
-              cutout: '72%',
-              plugins: {
-                legend: {
-                  position: 'bottom',
-                  labels: {
-                    padding: 14,
-                    usePointStyle: true,
-                    pointStyle: 'circle',
-                    font: { size: 11.5, weight: '500' },
-                    color: '#555'
-                  }
+          if (statusDonutChart) {
+            statusDonutChart.data.labels = stateData.donutLabels;
+            statusDonutChart.data.datasets[0].data = stateData.donutCounts;
+            statusDonutChart.update();
+          } else {
+            statusDonutChart = new Chart(ctxDonut, {
+              type: 'doughnut',
+              data: {
+                labels: stateData.donutLabels,
+                datasets: [{
+                  data: stateData.donutCounts,
+                  backgroundColor: stateData.donutColors,
+                  borderWidth: 3,
+                  borderColor: '#ffffff',
+                  hoverOffset: 7,
+                  borderRadius: 6,
+                }],
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '72%',
+                plugins: {
+                  legend: { display: false },
+                  tooltip: {
+                    backgroundColor: '#3D312E',
+                    titleColor: '#FFF8F0',
+                    bodyColor: '#FFF8F0',
+                    padding: 10,
+                    cornerRadius: 9,
+                    callbacks: {
+                      label: function(context) {
+                        const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                        const val = context.parsed || 0;
+                        const pct = total > 0 ? ((val / total) * 100).toFixed(1) : 0;
+                        return ' ' + context.label + ': ' + val + ' đơn (' + pct + '%)';
+                      },
+                    },
+                  },
                 },
-                tooltip: {
-                  backgroundColor: '#4A3E3D',
-                  titleColor: '#FAF7F2',
-                  bodyColor: '#FAF7F2',
-                  padding: 10,
-                  cornerRadius: 8,
-                  callbacks: {
-                    label: function(context) {
-                      const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                      const val = context.parsed || 0;
-                      const pct = total > 0 ? ((val / total) * 100).toFixed(1) : 0;
-                      return ' ' + context.label + ': ' + val + ' đơn (' + pct + '%)';
-                    }
-                  }
-                }
-              }
-            }
-          });
+              },
+            });
+          }
         }
       }
+
+      // Đổi kiểu biểu đồ (Kết hợp / Đường sóng / Cột) tức thì
+      window.doiKieuBieuDo = function(mode) {
+        currentChartMode = mode;
+        document.querySelectorAll('.bb-chart-mode-btn').forEach((btn) => {
+          btn.classList.toggle('is-active', btn.getAttribute('data-mode') === mode);
+        });
+        initOrUpdateCharts();
+      };
+
+      function renderStatusBadgeHtml(status) {
+        const map = {
+          'cho-xac-nhan': '<span class="bb-badge bb-badge--amber"><i class="fa-solid fa-clock" style="font-size:9.5px;"></i> Chờ duyệt</span>',
+          'da-xac-nhan': '<span class="bb-badge bb-badge--blue"><i class="fa-solid fa-circle-check" style="font-size:9.5px;"></i> Đã xác nhận</span>',
+          'dang-che-bien': '<span class="bb-badge bb-badge--purple"><i class="fa-solid fa-fire" style="font-size:9.5px;"></i> Đang chiên gà</span>',
+          'dang-giao': '<span class="bb-badge bb-badge--blue"><i class="fa-solid fa-truck-fast" style="font-size:9.5px;"></i> Đang giao</span>',
+          'da-giao': '<span class="bb-badge bb-badge--green"><i class="fa-solid fa-circle-check" style="font-size:9.5px;"></i> Hoàn tất</span>',
+          'da-huy': '<span class="bb-badge bb-badge--red"><i class="fa-solid fa-circle-xmark" style="font-size:9.5px;"></i> Đã hủy</span>',
+        };
+        return map[status] || status;
+      }
+
+      function capNhatGiaoDienDashboard(d) {
+        const setTxt = (id, val) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = val;
+        };
+
+        // 1. Cập nhật Topbar Pills & KPI Cards
+        setTxt('pillDoanhThu', formatVnd(d.tongDoanhThu));
+        setTxt('pillHoanTat', `${d.donHoanTat} thành công`);
+        setTxt('pillChoDuyet', `${d.donChoXacNhan} chờ duyệt`);
+        setTxt('pillDaHuy', `${d.donDaHuy} đã hủy`);
+        const huyWrap = document.getElementById('pillDaHuyWrap');
+        if (huyWrap) huyWrap.style.display = d.donDaHuy > 0 ? '' : 'none';
+
+        setTxt('kpiDoanhThu', formatVnd(d.tongDoanhThu));
+        setTxt('kpiGiaTriDonDat', `Tổng giá trị đơn đặt: ${formatVnd(d.tongGiaTriDonDat || d.tongDoanhThu)}`);
+        setTxt('kpiTongDon', d.tongDonHang);
+        setTxt('kpiDonCho', `${d.donChoXacNhan} đơn chờ xác nhận`);
+        setTxt('kpiTongMon', d.tongSanPham);
+        setTxt('kpiMonChiTiet', `${d.sanPhamDangBan} đang bán / ${d.sanPhamHetHang} hết hàng`);
+        setTxt('kpiTongKhach', d.tongKhachHang);
+        setTxt('kpiTongUser', `${d.tongNguoiDung} tổng tài khoản hệ thống`);
+
+        // 2. Cập nhật dải tóm tắt trong biểu đồ & nhãn thời gian
+        setTxt('chartTimeLabel', d.nhanThoiGian || 'Toàn thời gian');
+        setTxt('chartSumRev', formatVnd(d.tongDoanhThu));
+        setTxt('chartSumOrderVal', formatVnd(d.tongGiaTriDonDat || d.tongDoanhThu));
+        setTxt('chartSumOrderCnt', `${d.tongDonHang} đơn`);
+        setTxt('donutCenterCount', d.tongDonHang);
+
+        // 3. Cập nhật 4 thẻ mini trạng thái
+        setTxt('miniChoDuyet', d.donChoXacNhan);
+        setTxt('miniDangXuLy', d.donDangXuLy !== undefined ? d.donDangXuLy : d.donDangGiao);
+        setTxt('miniHoanTat', d.donHoanTat);
+        setTxt('miniDaHuy', d.donDaHuy);
+
+        // 4. Cập nhật lưới chú giải Donut
+        const legendGrid = document.getElementById('donutLegendGrid');
+        if (legendGrid && Array.isArray(d.donutLabels)) {
+          legendGrid.innerHTML = d.donutLabels.map((lbl, idx) => `
+            <div class="bb-donut-legend-item">
+              <div class="d-flex align-items-center gap-2">
+                <span class="bb-legend-dot" style="background:${d.donutColors[idx] || '#888'};"></span>
+                <span class="bb-legend-name">${lbl}</span>
+              </div>
+              <strong class="bb-legend-count">${d.donutCounts[idx] || 0} đơn</strong>
+            </div>
+          `).join('');
+        }
+
+        // 5. Cập nhật bảng Đơn hàng gần đây
+        const tbody = document.getElementById('recentOrdersTbody');
+        if (tbody) {
+          if (Array.isArray(d.donHangMoiNhat) && d.donHangMoiNhat.length > 0) {
+            tbody.innerHTML = d.donHangMoiNhat.map((don) => `
+              <tr>
+                <td style="text-align:center;font-weight:700;color:#8E9F8E;">#${don.maDonHang}</td>
+                <td style="text-align:left;">
+                  <div class="fw-bold" style="color:#4A3E3D;">${don.thongTinNguoiNhan?.hoTen || 'Khách hàng'}</div>
+                  <div class="small text-muted">${don.thongTinNguoiNhan?.soDienThoai || ''}</div>
+                </td>
+                <td style="text-align:center;color:#7B6E6D;font-size:12px;">${formatDateVN(don.createdAt)}</td>
+                <td style="text-align:right;font-weight:700;color:#2B2523;">${formatVnd(don.tongThanhToan)}</td>
+                <td style="text-align:center;">${renderStatusBadgeHtml(don.trangThaiDonHang)}</td>
+                <td style="text-align:center;">
+                  <div class="table-actions">
+                    <a class="btn-mini-action btn-mini-view" href="/admin/don-hang/chi-tiet/${don._id}" title="Xem chi tiết đơn">
+                      <i class="fa-solid fa-eye"></i>
+                    </a>
+                  </div>
+                </td>
+              </tr>
+            `).join('');
+          } else {
+            tbody.innerHTML = `
+              <tr>
+                <td colspan="6" style="text-align:center;padding:30px;color:#888;">
+                  Không có đơn hàng nào trong khoảng thời gian này.
+                </td>
+              </tr>
+            `;
+          }
+        }
+
+        // 6. Vẽ lại 2 biểu đồ Realtime
+        stateData = {
+          labels: d.chartLabels || [],
+          revenue: d.chartRevenue || [],
+          orderValue: d.chartOrderValue || d.chartRevenue || [],
+          orders: d.chartOrders || [],
+          donutLabels: d.donutLabels || [],
+          donutCounts: d.donutCounts || [],
+          donutColors: d.donutColors || [],
+        };
+        initOrUpdateCharts();
+      }
+
+      // Lọc Realtime theo nút Preset (Tất cả, Hôm nay, Hôm qua, 7 ngày, 30 ngày, Tháng này, Năm nay)
+      window.locThongKeRealtime = async function(preset) {
+        document.querySelectorAll('.stats-filter-btn[data-preset]').forEach((btn) => {
+          btn.classList.toggle('is-active', btn.getAttribute('data-preset') === preset);
+        });
+        const inpTu = document.getElementById('filterTuNgay');
+        const inpDen = document.getElementById('filterDenNgay');
+        if (inpTu) inpTu.value = '';
+        if (inpDen) inpDen.value = '';
+
+        try {
+          const url = `/admin/api/tong-quan?khoangThoiGian=${encodeURIComponent(preset)}`;
+          window.history.replaceState({}, '', `/admin?khoangThoiGian=${encodeURIComponent(preset)}`);
+          const res = await window.adminApi.get(url);
+          if (res && res.data) {
+            capNhatGiaoDienDashboard(res.data);
+          }
+        } catch (err) {
+          console.error('Lỗi tải thống kê realtime:', err);
+        }
+      };
+
+      // Lọc Realtime khi chọn Từ ngày -> Đến ngày
+      window.locThongKeTheoNgay = async function() {
+        const tuNgay = document.getElementById('filterTuNgay')?.value || '';
+        const denNgay = document.getElementById('filterDenNgay')?.value || '';
+        if (!tuNgay && !denNgay) return;
+
+        document.querySelectorAll('.stats-filter-btn[data-preset]').forEach((btn) => {
+          btn.classList.remove('is-active');
+        });
+
+        try {
+          const params = new URLSearchParams();
+          if (tuNgay) params.set('tuNgay', tuNgay);
+          if (denNgay) params.set('denNgay', denNgay);
+          window.history.replaceState({}, '', `/admin?${params.toString()}`);
+          const res = await window.adminApi.get(`/admin/api/tong-quan?${params.toString()}`);
+          if (res && res.data) {
+            capNhatGiaoDienDashboard(res.data);
+          }
+        } catch (err) {
+          console.error('Lỗi lọc theo ngày:', err);
+        }
+      };
+
+      // Tự động đồng bộ KPI & Biểu đồ tức thì khi nhận sự kiện Socket.IO Realtime
+      let realtimeDebounce = null;
+      window.addEventListener('chipchip:realtime-update', function (ev) {
+        if (!ev.detail || ev.detail.lamMoiDashboard === false) return;
+        clearTimeout(realtimeDebounce);
+        realtimeDebounce = setTimeout(async () => {
+          try {
+            const qs = window.location.search || '';
+            const res = await window.adminApi.get(`/admin/api/tong-quan${qs}`);
+            if (res && res.data) {
+              capNhatGiaoDienDashboard(res.data);
+            }
+          } catch (err) {
+            console.warn('Không thể làm mới biểu đồ realtime:', err);
+          }
+        }, 350);
+      });
+
+      // Khởi tạo biểu đồ lần đầu
+      initOrUpdateCharts();
     });

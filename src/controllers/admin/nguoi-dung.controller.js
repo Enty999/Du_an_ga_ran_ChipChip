@@ -1,4 +1,15 @@
-// Controller Admin: Quản lý Người dùng & Phân quyền ChipChip
+/**
+ * ============================================================================
+ * CONTROLLER ADMIN (SSR): QUẢN LÝ NGƯỜI DÙNG & PHÂN QUYỀN - CHIPCHIP
+ * ============================================================================
+ * Chức năng chính:
+ *   - `index`            : Hiển thị danh sách tài khoản, bộ lọc vai trò/trạng thái & modal
+ *   - `renderChinhSua`   : Hiển thị trang chỉnh sửa quyền & đặt lại mật khẩu
+ *   - `xuLiThemMoi`      : Tạo tài khoản mới (tự băm mật khẩu bcrypt)
+ *   - `xuLiChinhSua`     : Cập nhật thông tin/vai trò (chặn tự khóa hoặc tự hạ quyền chính mình)
+ *   - `xuLiDoiTrangThai` : Khóa hoặc Mở khóa nhanh tài khoản
+ *   - `xuLiXoa`          : Xóa tài khoản (chặn xóa tài khoản Admin & chính mình)
+ */
 const nguoiDungService = require("../../services/nguoi-dung.service");
 const { dinhDangNgay } = require("../../utils/dinh-dang.util");
 
@@ -15,7 +26,7 @@ const index = async (req, res) => {
       vaiTro,
       trangThai,
       trang: trang || 1,
-      gioiHan: 10,
+      gioiHan: Number(req.query.gioiHan) || 100,
     });
 
     res.render("admin/pages/nguoi-dung/index", {
@@ -25,6 +36,7 @@ const index = async (req, res) => {
       tongSo: ketQua.tongSo,
       tongSoTrang: ketQua.tongSoTrang,
       trangHienTai: ketQua.trangHienTai,
+      thongKeNhanh: ketQua.thongKeNhanh,
       boLoc: {
         tuKhoa: tuKhoa || "",
         vaiTro: vaiTro || "tat-ca",
@@ -73,7 +85,8 @@ const renderChinhSua = async (req, res) => {
 const xuLiChinhSua = async (req, res) => {
   try {
     const { id } = req.params;
-    await nguoiDungService.capNhat(id, req.body);
+    const idAdmin = res.locals.nguoiDung ? res.locals.nguoiDung._id : null;
+    await nguoiDungService.capNhat(id, req.body, idAdmin);
     res.redirect("/admin/nguoi-dung?thongBao=" + encodeURIComponent("Cập nhật thông tin tài khoản thành công!"));
   } catch (error) {
     console.error("Lỗi cập nhật người dùng:", error);
@@ -89,7 +102,8 @@ const xuLiDoiTrangThai = async (req, res) => {
   try {
     const { id } = req.params;
     const { trangThai } = req.body;
-    const u = await nguoiDungService.doiTrangThai(id, trangThai);
+    const idAdmin = res.locals.nguoiDung ? res.locals.nguoiDung._id : null;
+    const u = await nguoiDungService.doiTrangThai(id, trangThai, idAdmin);
     if (req.xhr || req.headers.accept?.includes("application/json") || req.body.isAjax) {
       return res.json({ success: true, message: "Đã thay đổi trạng thái tài khoản!", data: u });
     }
@@ -97,7 +111,7 @@ const xuLiDoiTrangThai = async (req, res) => {
   } catch (error) {
     console.error("Lỗi thay đổi trạng thái tài khoản:", error);
     if (req.xhr || req.headers.accept?.includes("application/json") || req.body.isAjax) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(400).json({ success: false, message: error.message });
     }
     res.redirect("/admin/nguoi-dung?loi=" + encodeURIComponent(error.message));
   }
@@ -124,7 +138,8 @@ const xuLiThemMoi = async (req, res) => {
 const xuLiXoa = async (req, res) => {
   try {
     const { id } = req.params;
-    await nguoiDungService.xoa(id);
+    const idAdmin = res.locals.nguoiDung ? res.locals.nguoiDung._id : null;
+    await nguoiDungService.xoa(id, idAdmin);
     res.redirect("/admin/nguoi-dung?thongBao=" + encodeURIComponent("Đã xóa tài khoản người dùng!"));
   } catch (error) {
     console.error("Lỗi xóa người dùng:", error);
@@ -140,4 +155,3 @@ module.exports = {
   xuLiXoa,
   xuLiDoiTrangThai,
 };
-

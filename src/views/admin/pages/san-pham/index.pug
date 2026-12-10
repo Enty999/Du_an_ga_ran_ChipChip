@@ -15,11 +15,15 @@ block content
           | #{tongSo} món
         span.stat-pill.stat-pill-active(title="Đang hiển thị bán cho khách")
           i.fa-solid.fa-circle-check
-          | Đang kinh doanh
-        if boLoc.trangThai && boLoc.trangThai !== 'tat-ca'
-          span.stat-pill.stat-pill-out(title="Bộ lọc đang chọn")
-            i.fa-solid.fa-filter
-            | #{boLoc.trangThai}
+          | #{thongKeNhanh ? thongKeNhanh.dangBan : 0} đang bán
+        if thongKeNhanh && thongKeNhanh.hetHang > 0
+          span.stat-pill.stat-pill-out(title="Món tạm hết hàng")
+            i.fa-solid.fa-triangle-exclamation
+            | #{thongKeNhanh.hetHang} hết hàng
+        if thongKeNhanh && thongKeNhanh.ngungBan > 0
+          span.stat-pill.stat-pill-disabled(title="Món ngừng kinh doanh")
+            i.fa-solid.fa-circle-pause
+            | #{thongKeNhanh.ngungBan} ngừng bán
 
     div(style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;")
       button.btn-open-modal(type="button", onclick="openAdminModal('modalThemSanPham')")
@@ -49,12 +53,21 @@ block content
             option(value=dm._id.toString())= dm.tenDanhMuc
 
       //- Lọc theo trạng thái realtime
-      div(style="min-width: 165px;")
+      div(style="min-width: 150px;")
         select#realtime-status-sp.realtime-select(data-filter-key="trangthai", style="width: 100%;")
-          option(value="tat-ca") -- Trạng thái bán --
+          option(value="tat-ca") -- Trạng thái --
           option(value="dang-ban") 🟢 Đang bán
           option(value="het-hang") 🟠 Hết hàng
           option(value="ngung-ban") 🔴 Ngừng bán
+
+      //- Sắp xếp thông minh realtime (0ms)
+      div(style="min-width: 175px;")
+        select#realtime-sort-sp.realtime-select(onchange="window.sapXepBangSanPhamRealtime(this.value)", style="width: 100%;")
+          option(value="mac-dinh") ✨ Sắp xếp: Mặc định
+          option(value="ban-chay") 🔥 Bán chạy nhất
+          option(value="gia-tang") 💰 Giá: Thấp → Cao
+          option(value="gia-giam") 💎 Giá: Cao → Thấp
+          option(value="ton-it") 📦 Tồn kho: Ít → Nhiều
 
       //- Huy hiệu đếm realtime
       span#realtime-count-sp.realtime-count-badge
@@ -73,36 +86,46 @@ block content
             th(style="width: 55px; text-align: center;") Ảnh
             th(style="text-align: left; min-width: 180px;") Tên món ăn
             th(style="width: 130px; text-align: center;") Danh mục
-            th(style="width: 110px; text-align: right;") Giá gốc
-            th(style="width: 110px; text-align: right;") Giảm giá
-            th(style="width: 90px; text-align: center;") Tồn kho
+            th(style="width: 105px; text-align: right;") Giá gốc
+            th(style="width: 105px; text-align: right;") Giảm giá
+            th(style="width: 85px; text-align: center;") Đã bán
+            th(style="width: 85px; text-align: center;") Tồn kho
             th(style="width: 100px; text-align: center;") Nhãn
-            th(style="width: 135px; text-align: center;") Bật / Tắt bán
-            th(style="width: 110px; text-align: center;") Thao tác
-        tbody
+            th(style="width: 130px; text-align: center;") Bật / Tắt bán
+            th(style="width: 105px; text-align: center;") Thao tác
+        tbody#tbodySanPhamAdmin
           if sanPham && sanPham.length > 0
             each mon, index in sanPham
               - const isNgungBan = mon.trangThai === 'ngung-ban';
               - const maDmStr = mon.maDanhMuc ? (mon.maDanhMuc._id ? mon.maDanhMuc._id.toString() : mon.maDanhMuc.toString()) : '';
-              tr(class=isNgungBan ? 'row-disabled is-disabled' : '', data-danhmuc=maDmStr, data-trangthai=mon.trangThai)
+              - const giaThucTe = (mon.giaKhuyenMai && mon.giaKhuyenMai > 0) ? mon.giaKhuyenMai : mon.giaGoc;
+              tr(
+                class=isNgungBan ? 'row-disabled is-disabled' : '',
+                data-danhmuc=maDmStr,
+                data-trangthai=mon.trangThai,
+                data-daban=mon.daBan || 0,
+                data-gia=giaThucTe || 0,
+                data-tonkho=mon.soLuongTon || 0,
+                data-order=index
+              )
                 //- 1. STT
-                td(style="text-align: center; font-weight: 700; color: #888;")
+                td.col-stt-sp(style="text-align: center; font-weight: 700; color: #888;")
                   | ##{index + 1}
 
-                //- 2. Hình ảnh
+                //- 2. Hình ảnh (Nhấn để phóng to Lightbox 1:1)
                 td(style="text-align: center;")
                   img(
                     src=mon.hinhAnh,
                     alt=mon.tenSanPham,
+                    title="Nhấn để phóng to xem ảnh món ăn 1:1",
+                    onclick=`window.openImageLightbox(this.src, '${mon.tenSanPham.replace(/'/g, "\\'")} - ${dinhDangTien(mon.giaGoc)}')`,
                     onerror="this.src='/images/trang-chu/thuc-don-01.jpg'",
-                    style="width: 38px; height: 38px; object-fit: cover; border-radius: 7px; border: 1px solid #ECE2D8; display: inline-block; vertical-align: middle;"
+                    style="width: 40px; height: 40px; object-fit: cover; border-radius: 8px; border: 1.5px solid #DFD3C7; display: inline-block; vertical-align: middle; cursor: zoom-in; transition: transform 0.18s ease;"
                   )
 
-                //- 3. Tên món ăn
+                //- 3. Tên món ăn (Gọn sạch tiếng Việt)
                 td(style="text-align: left;")
                   .fw-bold(style="color: #4A3E3D; line-height: 1.35;")= mon.tenSanPham
-                  if mon.tenTiengAnh
-                    .small.text-muted(style="font-style: italic; font-size: 11.5px;")= mon.tenTiengAnh
                   if mon.khauPhan
                     span.badge(style="background: #FAF5F0; color: #7B6E6D; border: 1px solid #ECE2D8; font-size: 10.5px; margin-top: 3px;")= mon.khauPhan
 
@@ -121,6 +144,17 @@ block content
                     span(style="color: #D32F2F; font-weight: 700;")= dinhDangTien(mon.giaKhuyenMai)
                   else
                     span(style="color: #bbb;") -
+
+                //- 7. Lượt đã bán (Tự động cập nhật từ đơn hàng thật)
+                td(style="text-align: center;")
+                  if (mon.daBan || 0) >= 10
+                    span(style="background: #FFF3E0; color: #C2410C; border: 1px solid #FED7AA; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 800; display: inline-flex; align-items: center; gap: 3px;", title="Món bán chạy nổi bật")
+                      i.fa-solid.fa-fire(style="font-size: 10px; color: #EA580C;")
+                      | #{mon.daBan}
+                  else if (mon.daBan || 0) > 0
+                    span(style="background: #F4EFEB; color: #4A3E3D; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700;")= mon.daBan
+                  else
+                    span(style="color: #bbb; font-size: 12px;") 0
 
                 //- 7. Tồn kho
                 td(style="text-align: center;")
@@ -142,19 +176,28 @@ block content
                   else
                     span(style="color: #bbb;") -
 
-                //- 9. Trạng thái: CÔNG TẮC 3D BẬT / TẮT BÁN (CHUẨN UIVERSE DRY-RABBIT-69 & RESTFUL PATCH)
+                //- 10. Trạng thái: CÔNG TẮC 3D BẬT / TẮT BÁN (Khóa gạt nếu tồn kho = 0 + Tooltip)
                 td(style="text-align: center;")
-                  .switch-status-wrap
-                    label.switch.switch--sm(title="Gạt công tắc để Bật/Tắt bán món ăn này")
-                      input.cb(
-                        type="checkbox",
-                        checked=mon.trangThai === 'dang-ban',
-                        onchange=`toggleTrangThaiApi(this, '/admin/api/san-pham/${mon._id}/trang-thai', 'Đang bán', 'Ngừng bán', 'dang-ban', 'ngung-ban')`
-                      )
-                      span.toggle
-                        span.left off
-                        span.right on
-                    span.switch-status-label(style="color: " + (mon.trangThai === 'dang-ban' ? '#2e7d32' : '#888888'))= mon.trangThai === 'dang-ban' ? 'Đang bán' : (mon.trangThai === 'het-hang' ? 'Hết hàng' : 'Ngừng bán')
+                  if (mon.soLuongTon || 0) <= 0
+                    .switch-status-wrap.bb-locked-wrap(data-bb-tip="Hết tồn kho (0 phần) — bấm Sửa để nhập thêm kho rồi mới mở bán lại")
+                      label.switch.switch--sm.switch-locked
+                        input.cb(type="checkbox", checked=false, disabled)
+                        span.toggle
+                          span.left off
+                          span.right on
+                      span.switch-status-label(style="color: #C62828;") Hết hàng
+                  else
+                    .switch-status-wrap
+                      label.switch.switch--sm(title="Gạt công tắc để Bật/Tắt bán món ăn này")
+                        input.cb(
+                          type="checkbox",
+                          checked=mon.trangThai === 'dang-ban',
+                          onchange=`toggleTrangThaiApi(this, '/admin/api/san-pham/${mon._id}/trang-thai', 'Đang bán', 'Ngừng bán', 'dang-ban', 'ngung-ban')`
+                        )
+                        span.toggle
+                          span.left off
+                          span.right on
+                      span.switch-status-label(style="color: " + (mon.trangThai === 'dang-ban' ? '#2e7d32' : '#888888'))= mon.trangThai === 'dang-ban' ? 'Đang bán' : 'Ngừng bán'
 
                 //- 10. Thao tác CRUD (Nút mini chuẩn BATHBOOM RESTFUL)
                 td(style="text-align: center;")
@@ -175,8 +218,11 @@ block content
                       data-hinhanh=mon.hinhAnh,
                       data-huyhieu=mon.huyHieu || '',
                       data-noibat=mon.noiBat ? '1' : '0',
+                      data-banchay=mon.banChay ? '1' : '0',
                       data-trangthai=mon.trangThai,
                       data-mota=mon.moTa || '',
+                      data-bienthe=JSON.stringify(mon.bienTheKhauPhan || []),
+                      data-tuychon=JSON.stringify(mon.tuyChonThem || []),
                       onclick="moModalSuaSanPham(this)"
                     )
                       i.fa-solid.fa-pen-to-square
@@ -224,9 +270,9 @@ block content
         button.modal-close-btn(type="button", onclick="closeAdminModal('modalThemSanPham')", title="Đóng cửa sổ") &times;
 
       form(action="/admin/api/san-pham", method="POST", onsubmit="event.preventDefault(); window.xuLiSubmitModalRestful(this, { method: 'POST', modalId: 'modalThemSanPham' })")
-        .modal-body
-          .form-grid-modal
-            //- Tên món ăn
+        .modal-body(style="padding: 16px 22px !important;")
+          .form-grid-modal(style="gap: 10px 14px !important;")
+            //- HÀNG 1: Tên món ăn & Danh mục món (2 cột cân đối, gọn sạch)
             .form-group-modal
               label.form-label-with-icon
                 span.label-icon-badge.badge-pink
@@ -235,110 +281,185 @@ block content
                 span(style="color: #D32F2F; font-weight: 700;") *
               input.form-control-custom(type="text", name="tenSanPham", placeholder="Ví dụ: Gà Giòn Sốt Cay Hàn Quốc", required)
 
-            //- Tên tiếng Anh
-            .form-group-modal
-              label.form-label-with-icon
-                span.label-icon-badge.badge-blue
-                  i.fa-solid.fa-language
-                | Tên tiếng Anh (phụ)
-              input.form-control-custom(type="text", name="tenTiengAnh", placeholder="Ví dụ: Spicy Crispy Chicken")
-
-            //- Danh mục
             .form-group-modal
               label.form-label-with-icon
                 span.label-icon-badge.badge-green
                   i.fa-solid.fa-tags
                 | Danh mục món 
                 span(style="color: #D32F2F; font-weight: 700;") *
-              select.form-control-custom(name="maDanhMuc", required)
-                option(value="") -- Chọn danh mục thực đơn --
+              select#them_maDanhMuc.form-control-custom(name="maDanhMuc", required, onchange="window.capNhatGoiYTheoDanhMuc('them')")
+                option(value="", data-slug="") -- Chọn danh mục --
                 each dm in danhMucList
-                  option(value=dm._id)= dm.tenDanhMuc
+                  option(value=dm._id, data-slug=dm.slug)= dm.tenDanhMuc
 
-            //- Khẩu phần
-            .form-group-modal
-              label.form-label-with-icon
-                span.label-icon-badge.badge-yellow
-                  i.fa-solid.fa-bowl-food
-                | Khẩu phần hiển thị
-              input.form-control-custom(type="text", name="khauPhan", placeholder="1 phần, 2 miếng, Combo...", value="1 phần")
+            //- HÀNG 2: Giá gốc, Giá khuyến mãi & Định lượng chuẩn (3 cột cân đối)
+            .form-row-3col
+              .form-group-modal
+                label.form-label-with-icon
+                  span.label-icon-badge.badge-yellow
+                    i.fa-solid.fa-tag
+                  | Giá gốc (VNĐ) 
+                  span(style="color: #D32F2F; font-weight: 700;") *
+                input.form-control-custom(type="number", name="giaGoc", placeholder="Ví dụ: 45000", min="0", required)
 
-            //- Giá gốc
-            .form-group-modal
-              label.form-label-with-icon
-                span.label-icon-badge.badge-yellow
-                  i.fa-solid.fa-tag
-                | Giá gốc (VNĐ) 
-                span(style="color: #D32F2F; font-weight: 700;") *
-              input.form-control-custom(type="number", name="giaGoc", placeholder="Ví dụ: 45000", min="0", required)
+              .form-group-modal
+                label.form-label-with-icon
+                  span.label-icon-badge.badge-pink
+                    i.fa-solid.fa-percent
+                  | Giá khuyến mãi (VNĐ)
+                input.form-control-custom(type="number", name="giaKhuyenMai", placeholder="0 nếu không giảm", min="0")
 
-            //- Giá khuyến mãi
-            .form-group-modal
-              label.form-label-with-icon
-                span.label-icon-badge.badge-pink
-                  i.fa-solid.fa-percent
-                | Giá khuyến mãi (VNĐ)
-              input.form-control-custom(type="number", name="giaKhuyenMai", placeholder="Ví dụ: 39000", min="0")
+              .form-group-modal
+                label.form-label-with-icon(title="Nhãn hiển thị ngắn gọn trên thẻ món ở Trang chủ & Thực đơn")
+                  span.label-icon-badge.badge-yellow
+                    i.fa-solid.fa-bowl-food
+                  | Định lượng chuẩn
+                input#them_khauPhan.form-control-custom(type="text", name="khauPhan", placeholder="2 miếng, 1 ly 500ml...", value="1 phần")
 
-            //- Tồn kho
-            .form-group-modal
-              label.form-label-with-icon
-                span.label-icon-badge.badge-teal
-                  i.fa-solid.fa-boxes-stacked
-                | Tồn kho ban đầu
-              input.form-control-custom(type="number", name="soLuongTon", value="100", min="0")
+            //- HÀNG 3: Tồn kho, Trạng thái bán & Nhãn huy hiệu (3 cột cân đối)
+            .form-row-3col
+              .form-group-modal
+                label.form-label-with-icon
+                  span.label-icon-badge.badge-teal
+                    i.fa-solid.fa-boxes-stacked
+                  | Số lượng tồn kho
+                input.form-control-custom(type="number", name="soLuongTon", value="100", min="0")
 
-            //- Trạng thái bán
-            .form-group-modal
-              label.form-label-with-icon
-                span.label-icon-badge.badge-green
-                  i.fa-solid.fa-toggle-on
-                | Trạng thái kinh doanh
-              select.form-control-custom(name="trangThai")
-                option(value="dang-ban") 🟢 Đang bán phục vụ khách
-                option(value="het-hang") 🟠 Hết hàng tạm thời
-                option(value="ngung-ban") 🔴 Ngừng bán
+              .form-group-modal
+                label.form-label-with-icon
+                  span.label-icon-badge.badge-green
+                    i.fa-solid.fa-toggle-on
+                  | Trạng thái bán
+                select.form-control-custom(name="trangThai")
+                  option(value="dang-ban") 🟢 Đang bán
+                  option(value="het-hang") 🟠 Hết hàng
+                  option(value="ngung-ban") 🔴 Ngừng bán
 
-            //- Huy hiệu
-            .form-group-modal
-              label.form-label-with-icon
-                span.label-icon-badge.badge-yellow
-                  i.fa-solid.fa-fire
-                | Huy hiệu nổi bật (Badge)
-              input.form-control-custom(type="text", name="huyHieu", placeholder="Bán chạy, Siêu cay, New...")
+              .form-group-modal
+                label.form-label-with-icon
+                  span.label-icon-badge.badge-yellow
+                    i.fa-solid.fa-award
+                  | Nhãn huy hiệu
+                input.form-control-custom(type="text", name="huyHieu", placeholder="Bán chạy, Món mới...")
 
-            //- Nổi bật Checkbox
-            .form-group-modal(style="display: flex; align-items: center; justify-content: flex-start; padding-top: 26px;")
-              .form-check
-                input.form-check-input#noiBatMoi(type="checkbox", name="noiBat", value="true")
-                label.form-check-label(for="noiBatMoi", style="font-size: 13px; font-weight: 600; color: #4A3E3D; cursor: pointer;")
-                  | ⭐ Ghim vào mục "Món Ăn Nổi Bật"
+            //- HÀNG 3.5: TÙY CHỌN NHIỀU SIZE & GHI CHÚ THÊM (SIÊU TINH GỌN, ĐÓNG/MỞ)
+            .col-full
+              input#them_bienTheKhauPhanJson(type="hidden", name="bienTheKhauPhanJson", value="[]")
+              input#them_tuyChonThemJson(type="hidden", name="tuyChonThemJson", value="[]")
+              .bb-variant-accordion#variantBox_them
+                .bb-variant-header(onclick="window.toggleVariantBox('them')")
+                  .bb-variant-header-left
+                    i.fa-solid.fa-sliders(style="color: #C98F91;")
+                    span.bb-variant-title Nhiều size / Tùy chọn thêm (không bắt buộc)
+                    span.bb-variant-summary#variantSummary_them 1 mức giá chuẩn
+                  .bb-variant-header-right(onclick="event.stopPropagation()")
+                    button.bb-variant-auto-btn(type="button", onclick="window.apDungGoiYThongMinh('them')", title="Tự điền nhanh 2–3 size & tùy chọn theo nhóm món")
+                      i.fa-solid.fa-wand-magic-sparkles
+                      span Gợi ý nhanh
+                    button.bb-variant-toggle-btn(type="button", onclick="window.toggleVariantBox('them')", title="Mở rộng / Thu gọn")
+                      i.fa-solid.fa-chevron-down#variantChevron_them
+                .bb-variant-body#variantBody_them(style="display: none;")
+                  .bb-variant-sec-head
+                    span.bb-variant-sec-label#variantPortionLabel_them Các mức size / phần &amp; giá bán
+                    button.bb-variant-add-btn(type="button", onclick="window.themDongBienThe('them')")
+                      i.fa-solid.fa-plus
+                      span Thêm size
+                  .bb-variant-rows#variantRows_them
+                  .bb-option-simple-row
+                    label.bb-variant-sec-label#variantOptionLabel_them(for="variantSimpleOpt_them") Tùy chọn thêm (cách nhau dấu phẩy)
+                    input.bb-compact-input#variantSimpleOpt_them(
+                      type="text",
+                      placeholder="VD: Không cay, Cay ngọt, Cay nồng (hoặc Đá vừa, Ít đá, Ít đường)...",
+                      oninput="window.capNhatTuyChonDonGian('them', this.value)"
+                    )
 
-            //- Đường dẫn hình ảnh & Preview trực tiếp
+            //- HÀNG 4: Ghim nổi bật Trang chủ (Bán chạy tự động tính theo doanh số thật)
+            .col-full
+              .d-flex.align-items-center.justify-content-between.flex-wrap.gap-2
+                label.form-label-with-icon.m-0
+                  span.label-icon-badge.badge-pink
+                    i.fa-solid.fa-star
+                  | Hiển thị ưu tiên
+                  span.small.text-muted.ms-1 (Nhãn "Bán chạy" tự động cập nhật theo đơn hàng thật)
+                .bb-flag-pills-row
+                  label.bb-flag-pill(for="noiBatMoi")
+                    input#noiBatMoi(type="checkbox", name="noiBat", value="true")
+                    span ⭐ Ghim nổi bật Trang chủ
+
+            //- HÀNG 5: Hình ảnh đại diện & AI Studio 1:1 (Gọn trong 1 hộp ngang 2 dòng mảnh)
             .col-full
               label.form-label-with-icon
                 span.label-icon-badge.badge-blue
                   i.fa-solid.fa-image
-                | Hình ảnh đại diện món ăn
-              .modal-image-row
-                .modal-image-thumb
+                | Hình ảnh món ăn (Tự động nén nhẹ hoặc tạo ảnh Studio 1:1 bằng AI)
+              .bb-media-studio-box
+                .bb-media-thumb-1x1(
+                  title="Nhấn để phóng to xem ảnh 1:1 (1024×1024)",
+                  onclick="window.openImageLightbox(document.getElementById('previewThemHinhAnh').src, 'Xem trước ảnh món ăn 1:1')"
+                )
                   img#previewThemHinhAnh(src="/images/trang-chu/thuc-don-01.jpg", alt="Ảnh xem trước", onerror="this.src='/images/trang-chu/thuc-don-01.jpg'")
-                div(style="flex: 1;")
-                  input#inputThemHinhAnh.form-control-custom(
-                    type="text",
-                    name="hinhAnh",
-                    placeholder="Nhập link ảnh hoặc /images/trang-chu/thuc-don-01.jpg",
-                    value="/images/trang-chu/thuc-don-01.jpg"
-                  )
-                  small.text-muted(style="font-size: 11px;") Ảnh tự động xem trước bên cạnh khi nhập URL
+                  span.bb-media-thumb-zoom
+                    i.fa-solid.fa-magnifying-glass-plus
+                .bb-media-controls
+                  //- Dòng 1: URL + Tải ảnh từ máy + Chọn kho mẫu
+                  .bb-media-line
+                    input#inputThemHinhAnh.bb-compact-input(
+                      type="text",
+                      name="hinhAnh",
+                      autocomplete="off",
+                      placeholder="Dán link ảnh từ web (https://...) hoặc bấm Tải ảnh / Kho ảnh mẫu...",
+                      value="/images/trang-chu/thuc-don-01.jpg"
+                    )
+                    label.bb-btn-upload-sm(title="Tải ảnh từ máy tính (Tự động nén WebP)")
+                      i.fa-solid.fa-cloud-arrow-up
+                      span Tải ảnh
+                      input(
+                        type="file",
+                        accept="image/*",
+                        style="display: none;",
+                        onchange="window.xuLiTaiAnhNen(this, 'inputThemHinhAnh', 'previewThemHinhAnh', 'san-pham')"
+                      )
+                    if khoAnhMau && khoAnhMau.length > 0
+                      button.bb-btn-gallery-sm(
+                        type="button",
+                        onclick="window.moThuVienAnhMau('inputThemHinhAnh', 'previewThemHinhAnh')",
+                        title="Xem hình ảnh trực quan trong kho mẫu và bấm chọn"
+                      )
+                        i.fa-solid.fa-images
+                        span Kho ảnh mẫu
+                  //- Dòng 2: Ô nhập Prompt tạo ảnh AI rõ ràng + Nút Render ảnh AI 1:1
+                  .bb-media-line
+                    input#aiImgPromptThem.bb-compact-input.bb-compact-input--ai(
+                      type="text",
+                      placeholder="✨ Nhập mô tả (Prompt) cho AI vẽ ảnh: VD đĩa gỗ, sốt phô mai chảy, ánh sáng studio...",
+                      onkeydown="if(event.key==='Enter'){event.preventDefault();this.nextElementSibling.click();}"
+                    )
+                    button.bb-ai-magic-btn(
+                      type="button",
+                      onclick="window.renderAnhAiSanPham(this, { promptSelector: '#aiImgPromptThem', inputUrlId: 'inputThemHinhAnh', previewImgId: 'previewThemHinhAnh' })"
+                    )
+                      i.fa-solid.fa-wand-magic-sparkles
+                      span Tạo ảnh AI 1:1
 
-            //- Mô tả
+            //- HÀNG 6: Mô tả hương vị & Thanh AI Copywriter trên cùng 1 hàng
             .col-full
-              label.form-label-with-icon
-                span.label-icon-badge.badge-purple
-                  i.fa-solid.fa-align-left
-                | Mô tả hương vị &amp; nguyên liệu
-              textarea.form-control-custom(name="moTa", rows="3", placeholder="Độ giòn da, sốt ướp đậm đà, thịt mềm mọng nước...")
+              .bb-desc-toolbar
+                label.form-label-with-icon.m-0
+                  span.label-icon-badge.badge-purple
+                    i.fa-solid.fa-align-left
+                  | Mô tả hương vị &amp; nguyên liệu
+                .bb-desc-ai-group
+                  input#aiDescPromptThem.bb-compact-input.bb-compact-input--ai(
+                    type="text",
+                    placeholder="✨ Ghi chú cho AI viết mô tả (tùy chọn)..."
+                  )
+                  button.bb-ai-magic-btn(
+                    type="button",
+                    onclick="window.taoMoTaAiSanPham(this, { promptSelector: '#aiDescPromptThem' })"
+                  )
+                    i.fa-solid.fa-wand-magic-sparkles
+                    span AI Viết mô tả
+              textarea.form-control-custom(name="moTa", rows="2", placeholder="Độ giòn da, sốt ướp đậm đà, thịt mềm mọng nước...")
 
         .modal-footer
           button.btn-modal-cancel(type="button", onclick="closeAdminModal('modalThemSanPham')") Hủy bỏ
@@ -347,7 +468,7 @@ block content
             span Thêm vào thực đơn
 
   //- ========================================================
-  //- 5. POPUP MODAL CHỈNH SỬA SẢN PHẨM (CHUẨN 1 MÀN HÌNH BATHBOOM)
+  //- 5. POPUP MODAL CHỈNH SỬA SẢN PHẨM (BỐ CỤC CÂN ĐỐI 1 MÀN HÌNH)
   //- ========================================================
   .modal-overlay#modalSuaSanPham(onclick="handleBackdropClick(event, 'modalSuaSanPham')")
     .modal-box
@@ -357,13 +478,16 @@ block content
             i.fa-solid.fa-pen-to-square
           div
             h2.modal-header-title#modalSuaTieuDe Chỉnh sửa món ăn
-            p.modal-header-sub Cập nhật chi tiết giá, hình ảnh và khẩu phần phục vụ
+            p.modal-header-sub
+              | Cập nhật chi tiết giá, hình ảnh và khẩu phần • Slug: 
+              code#edit_slug_badge(style="background: #EFE7DF; color: #5A4338; padding: 1px 6px; border-radius: 5px; font-size: 11px;")
         button.modal-close-btn(type="button", onclick="closeAdminModal('modalSuaSanPham')", title="Đóng cửa sổ") &times;
 
       form#formSuaSanPham(action="", method="POST", onsubmit="event.preventDefault(); window.xuLiSubmitModalRestful(this, { method: 'PUT', modalId: 'modalSuaSanPham' })")
-        .modal-body
-          .form-grid-modal
-            //- Tên món ăn
+        input#edit_slug(type="hidden", name="slug", data-slug-source="#edit_tenSanPham")
+        .modal-body(style="padding: 16px 22px !important;")
+          .form-grid-modal(style="gap: 10px 14px !important;")
+            //- HÀNG 1: Tên món ăn & Danh mục món (2 cột cân đối, gọn sạch)
             .form-group-modal
               label.form-label-with-icon
                 span.label-icon-badge.badge-pink
@@ -372,120 +496,183 @@ block content
                 span(style="color: #D32F2F; font-weight: 700;") *
               input#edit_tenSanPham.form-control-custom(type="text", name="tenSanPham", required)
 
-            //- Tên tiếng Anh
-            .form-group-modal
-              label.form-label-with-icon
-                span.label-icon-badge.badge-blue
-                  i.fa-solid.fa-language
-                | Tên tiếng Anh (phụ)
-              input#edit_tenTiengAnh.form-control-custom(type="text", name="tenTiengAnh")
-
-            //- Slug (Tự động sinh từ tên món ăn, không sửa thủ công)
-            .form-group-modal
-              label.form-label-with-icon
-                span.label-icon-badge.badge-teal
-                  i.fa-solid.fa-link
-                | Slug tĩnh (URL)
-                small(style="font-size: 11px; color: #888; font-weight: 500; margin-left: 6px;") (Tự động sinh từ tên món)
-              input#edit_slug.form-control-custom(
-                type="text",
-                name="slug",
-                readonly="readonly",
-                data-slug-source="#edit_tenSanPham",
-                style="background-color: #F8F9FA; cursor: not-allowed; color: #555; font-family: monospace; font-size: 12.5px; border-color: #E2E8F0;",
-                title="Đường dẫn tĩnh được tự động tạo từ tên món, không sửa thủ công"
-              )
-
-            //- Danh mục
             .form-group-modal
               label.form-label-with-icon
                 span.label-icon-badge.badge-green
                   i.fa-solid.fa-tags
                 | Danh mục món 
                 span(style="color: #D32F2F; font-weight: 700;") *
-              select#edit_maDanhMuc.form-control-custom(name="maDanhMuc", required)
+              select#edit_maDanhMuc.form-control-custom(name="maDanhMuc", required, onchange="window.capNhatGoiYTheoDanhMuc('edit')")
                 each dm in danhMucList
-                  option(value=dm._id.toString())= dm.tenDanhMuc
+                  option(value=dm._id.toString(), data-slug=dm.slug)= dm.tenDanhMuc
 
-            //- Khẩu phần
-            .form-group-modal
-              label.form-label-with-icon
-                span.label-icon-badge.badge-yellow
-                  i.fa-solid.fa-bowl-food
-                | Khẩu phần hiển thị
-              input#edit_khauPhan.form-control-custom(type="text", name="khauPhan")
+            //- HÀNG 2: Giá gốc, Giá khuyến mãi & Định lượng chuẩn (3 cột cân đối)
+            .form-row-3col
+              .form-group-modal
+                label.form-label-with-icon
+                  span.label-icon-badge.badge-yellow
+                    i.fa-solid.fa-tag
+                  | Giá gốc (VNĐ) 
+                  span(style="color: #D32F2F; font-weight: 700;") *
+                input#edit_giaGoc.form-control-custom(type="number", name="giaGoc", min="0", required)
 
-            //- Giá gốc
-            .form-group-modal
-              label.form-label-with-icon
-                span.label-icon-badge.badge-yellow
-                  i.fa-solid.fa-tag
-                | Giá gốc (VNĐ) 
-                span(style="color: #D32F2F; font-weight: 700;") *
-              input#edit_giaGoc.form-control-custom(type="number", name="giaGoc", min="0", required)
+              .form-group-modal
+                label.form-label-with-icon
+                  span.label-icon-badge.badge-pink
+                    i.fa-solid.fa-percent
+                  | Giá khuyến mãi (VNĐ)
+                input#edit_giaKhuyenMai.form-control-custom(type="number", name="giaKhuyenMai", min="0")
 
-            //- Giá khuyến mãi
-            .form-group-modal
-              label.form-label-with-icon
-                span.label-icon-badge.badge-pink
-                  i.fa-solid.fa-percent
-                | Giá khuyến mãi (VNĐ)
-              input#edit_giaKhuyenMai.form-control-custom(type="number", name="giaKhuyenMai", min="0")
+              .form-group-modal
+                label.form-label-with-icon(title="Nhãn hiển thị ngắn gọn trên thẻ món ở Trang chủ & Thực đơn")
+                  span.label-icon-badge.badge-yellow
+                    i.fa-solid.fa-bowl-food
+                  | Định lượng chuẩn
+                input#edit_khauPhan.form-control-custom(type="text", name="khauPhan")
 
-            //- Tồn kho
-            .form-group-modal
-              label.form-label-with-icon
-                span.label-icon-badge.badge-teal
-                  i.fa-solid.fa-boxes-stacked
-                | Tồn kho
-              input#edit_soLuongTon.form-control-custom(type="number", name="soLuongTon", min="0")
+            //- HÀNG 3: Tồn kho, Trạng thái bán & Nhãn huy hiệu (3 cột cân đối)
+            .form-row-3col
+              .form-group-modal
+                label.form-label-with-icon
+                  span.label-icon-badge.badge-teal
+                    i.fa-solid.fa-boxes-stacked
+                  | Số lượng tồn kho
+                input#edit_soLuongTon.form-control-custom(type="number", name="soLuongTon", min="0")
 
-            //- Trạng thái bán
-            .form-group-modal
-              label.form-label-with-icon
-                span.label-icon-badge.badge-green
-                  i.fa-solid.fa-toggle-on
-                | Trạng thái kinh doanh
-              select#edit_trangThai.form-control-custom(name="trangThai")
-                option(value="dang-ban") 🟢 Đang bán phục vụ khách
-                option(value="het-hang") 🟠 Hết hàng tạm thời
-                option(value="ngung-ban") 🔴 Ngừng bán
+              .form-group-modal
+                label.form-label-with-icon
+                  span.label-icon-badge.badge-green
+                    i.fa-solid.fa-toggle-on
+                  | Trạng thái bán
+                select#edit_trangThai.form-control-custom(name="trangThai")
+                  option(value="dang-ban") 🟢 Đang bán
+                  option(value="het-hang") 🟠 Hết hàng
+                  option(value="ngung-ban") 🔴 Ngừng bán
 
-            //- Huy hiệu
-            .form-group-modal
-              label.form-label-with-icon
-                span.label-icon-badge.badge-yellow
-                  i.fa-solid.fa-fire
-                | Huy hiệu nổi bật (Badge)
-              input#edit_huyHieu.form-control-custom(type="text", name="huyHieu")
+              .form-group-modal
+                label.form-label-with-icon
+                  span.label-icon-badge.badge-yellow
+                    i.fa-solid.fa-award
+                  | Nhãn huy hiệu
+                input#edit_huyHieu.form-control-custom(type="text", name="huyHieu", placeholder="Bán chạy nhất, Món mới...")
 
-            //- Nổi bật Checkbox
-            .form-group-modal(style="display: flex; align-items: center; justify-content: flex-start; padding-top: 26px;")
-              .form-check
-                input.form-check-input#edit_noiBat(type="checkbox", name="noiBat", value="true")
-                label.form-check-label(for="edit_noiBat", style="font-size: 13px; font-weight: 600; color: #4A3E3D; cursor: pointer;")
-                  | ⭐ Ghim vào mục "Món Ăn Nổi Bật"
+            //- HÀNG 3.5: TÙY CHỌN NHIỀU SIZE & GHI CHÚ THÊM (SIÊU TINH GỌN, ĐÓNG/MỞ)
+            .col-full
+              input#edit_bienTheKhauPhanJson(type="hidden", name="bienTheKhauPhanJson", value="[]")
+              input#edit_tuyChonThemJson(type="hidden", name="tuyChonThemJson", value="[]")
+              .bb-variant-accordion#variantBox_edit
+                .bb-variant-header(onclick="window.toggleVariantBox('edit')")
+                  .bb-variant-header-left
+                    i.fa-solid.fa-sliders(style="color: #C98F91;")
+                    span.bb-variant-title Nhiều size / Tùy chọn thêm (không bắt buộc)
+                    span.bb-variant-summary#variantSummary_edit 1 mức giá chuẩn
+                  .bb-variant-header-right(onclick="event.stopPropagation()")
+                    button.bb-variant-auto-btn(type="button", onclick="window.apDungGoiYThongMinh('edit')", title="Tự điền nhanh 2–3 size & tùy chọn theo nhóm món")
+                      i.fa-solid.fa-wand-magic-sparkles
+                      span Gợi ý nhanh
+                    button.bb-variant-toggle-btn(type="button", onclick="window.toggleVariantBox('edit')", title="Mở rộng / Thu gọn")
+                      i.fa-solid.fa-chevron-down#variantChevron_edit
+                .bb-variant-body#variantBody_edit(style="display: none;")
+                  .bb-variant-sec-head
+                    span.bb-variant-sec-label#variantPortionLabel_edit Các mức size / phần &amp; giá bán
+                    button.bb-variant-add-btn(type="button", onclick="window.themDongBienThe('edit')")
+                      i.fa-solid.fa-plus
+                      span Thêm size
+                  .bb-variant-rows#variantRows_edit
+                  .bb-option-simple-row
+                    label.bb-variant-sec-label#variantOptionLabel_edit(for="variantSimpleOpt_edit") Tùy chọn thêm (cách nhau dấu phẩy)
+                    input.bb-compact-input#variantSimpleOpt_edit(
+                      type="text",
+                      placeholder="VD: Không cay, Cay ngọt, Cay nồng (hoặc Đá vừa, Ít đá, Ít đường)...",
+                      oninput="window.capNhatTuyChonDonGian('edit', this.value)"
+                    )
 
-            //- Hình ảnh & Preview trực tiếp
+            //- HÀNG 4: Ghim nổi bật Trang chủ (Bán chạy tự động tính theo doanh số thật)
+            .col-full
+              .d-flex.align-items-center.justify-content-between.flex-wrap.gap-2
+                label.form-label-with-icon.m-0
+                  span.label-icon-badge.badge-pink
+                    i.fa-solid.fa-star
+                  | Hiển thị ưu tiên
+                  span.small.text-muted.ms-1 (Nhãn "Bán chạy" tự động cập nhật theo đơn hàng thật)
+                .bb-flag-pills-row
+                  label.bb-flag-pill(for="edit_noiBat")
+                    input#edit_noiBat(type="checkbox", name="noiBat", value="true")
+                    span ⭐ Ghim nổi bật Trang chủ
+
+            //- HÀNG 5: Hình ảnh đại diện & AI Studio 1:1 (Gọn trong 1 hộp ngang 2 dòng mảnh)
             .col-full
               label.form-label-with-icon
                 span.label-icon-badge.badge-blue
                   i.fa-solid.fa-image
-                | Hình ảnh đại diện món ăn
-              .modal-image-row
-                .modal-image-thumb
+                | Hình ảnh món ăn (Tự động nén nhẹ hoặc tạo ảnh Studio 1:1 bằng AI)
+              .bb-media-studio-box
+                .bb-media-thumb-1x1(
+                  title="Nhấn để phóng to xem ảnh 1:1 (1024×1024)",
+                  onclick="window.openImageLightbox(document.getElementById('edit_imgPreview').src, document.getElementById('edit_tenSanPham').value || 'Ảnh sản phẩm 1:1')"
+                )
                   img#edit_imgPreview(src="/images/trang-chu/thuc-don-01.jpg", alt="Ảnh xem trước", onerror="this.src='/images/trang-chu/thuc-don-01.jpg'")
-                div(style="flex: 1;")
-                  input#edit_hinhAnh.form-control-custom(type="text", name="hinhAnh")
-                  small.text-muted(style="font-size: 11px;") Ảnh tự động xem trước bên cạnh khi nhập URL
+                  span.bb-media-thumb-zoom
+                    i.fa-solid.fa-magnifying-glass-plus
+                .bb-media-controls
+                  //- Dòng 1: URL + Tải ảnh từ máy + Chọn kho mẫu
+                  .bb-media-line
+                    input#edit_hinhAnh.bb-compact-input(
+                      type="text",
+                      name="hinhAnh",
+                      autocomplete="off",
+                      placeholder="Dán link ảnh từ web (https://...) hoặc bấm Tải ảnh / Kho ảnh mẫu..."
+                    )
+                    label.bb-btn-upload-sm(title="Tải ảnh từ máy tính (Tự động nén WebP)")
+                      i.fa-solid.fa-cloud-arrow-up
+                      span Tải ảnh
+                      input(
+                        type="file",
+                        accept="image/*",
+                        style="display: none;",
+                        onchange="window.xuLiTaiAnhNen(this, 'edit_hinhAnh', 'edit_imgPreview', 'san-pham')"
+                      )
+                    if khoAnhMau && khoAnhMau.length > 0
+                      button.bb-btn-gallery-sm(
+                        type="button",
+                        onclick="window.moThuVienAnhMau('edit_hinhAnh', 'edit_imgPreview')",
+                        title="Xem hình ảnh trực quan trong kho mẫu và bấm chọn"
+                      )
+                        i.fa-solid.fa-images
+                        span Kho ảnh mẫu
+                  //- Dòng 2: Ô nhập Prompt tạo ảnh AI rõ ràng + Nút Render ảnh AI 1:1
+                  .bb-media-line
+                    input#aiImgPromptSua.bb-compact-input.bb-compact-input--ai(
+                      type="text",
+                      placeholder="✨ Nhập mô tả (Prompt) cho AI vẽ ảnh: VD thêm khoai tây, sốt cay bóng đẹp, đĩa gỗ...",
+                      onkeydown="if(event.key==='Enter'){event.preventDefault();this.nextElementSibling.click();}"
+                    )
+                    button.bb-ai-magic-btn(
+                      type="button",
+                      onclick="window.renderAnhAiSanPham(this, { promptSelector: '#aiImgPromptSua', inputUrlId: 'edit_hinhAnh', previewImgId: 'edit_imgPreview' })"
+                    )
+                      i.fa-solid.fa-wand-magic-sparkles
+                      span Tạo ảnh AI 1:1
 
-            //- Mô tả
+            //- HÀNG 6: Mô tả hương vị & Thanh AI Copywriter trên cùng 1 hàng
             .col-full
-              label.form-label-with-icon
-                span.label-icon-badge.badge-purple
-                  i.fa-solid.fa-align-left
-                | Mô tả hương vị &amp; nguyên liệu
-              textarea#edit_moTa.form-control-custom(name="moTa", rows="3")
+              .bb-desc-toolbar
+                label.form-label-with-icon.m-0
+                  span.label-icon-badge.badge-purple
+                    i.fa-solid.fa-align-left
+                  | Mô tả hương vị &amp; nguyên liệu
+                .bb-desc-ai-group
+                  input#aiDescPromptSua.bb-compact-input.bb-compact-input--ai(
+                    type="text",
+                    placeholder="✨ Ghi chú cho AI viết lại mô tả (tùy chọn)..."
+                  )
+                  button.bb-ai-magic-btn(
+                    type="button",
+                    onclick="window.taoMoTaAiSanPham(this, { promptSelector: '#aiDescPromptSua' })"
+                  )
+                    i.fa-solid.fa-wand-magic-sparkles
+                    span AI Viết mô tả
+              textarea#edit_moTa.form-control-custom(name="moTa", rows="2")
 
         .modal-footer
           button.btn-modal-cancel(type="button", onclick="closeAdminModal('modalSuaSanPham')") Hủy bỏ
@@ -514,6 +701,27 @@ block content
       }
     });
 
+    window.sapXepBangSanPhamRealtime = function (kieu) {
+      const tbody = document.getElementById("tbodySanPhamAdmin");
+      if (!tbody) return;
+      const rows = Array.from(tbody.querySelectorAll("tr[data-trangthai]"));
+      rows.sort((a, b) => {
+        if (kieu === "ban-chay") return Number(b.dataset.daban || 0) - Number(a.dataset.daban || 0);
+        if (kieu === "gia-tang") return Number(a.dataset.gia || 0) - Number(b.dataset.gia || 0);
+        if (kieu === "gia-giam") return Number(b.dataset.gia || 0) - Number(a.dataset.gia || 0);
+        if (kieu === "ton-it") return Number(a.dataset.tonkho || 0) - Number(b.dataset.tonkho || 0);
+        return Number(a.dataset.order || 0) - Number(b.dataset.order || 0);
+      });
+      rows.forEach((tr, idx) => {
+        tbody.appendChild(tr);
+        const sttCell = tr.querySelector(".col-stt-sp");
+        if (sttCell) sttCell.textContent = "#" + (idx + 1);
+      });
+      if (typeof window.refreshAdminTablePagination === "function") {
+        window.refreshAdminTablePagination(true);
+      }
+    };
+
     function moModalSuaSanPham(btn) {
       const d = btn.dataset;
       const form = document.getElementById("formSuaSanPham");
@@ -528,8 +736,9 @@ block content
 
       // Điền dữ liệu vào form
       document.getElementById("edit_tenSanPham").value = d.tensanpham || "";
-      document.getElementById("edit_tenTiengAnh").value = d.tentienganh || "";
       document.getElementById("edit_slug").value = d.slug || "";
+      const slugBadge = document.getElementById("edit_slug_badge");
+      if (slugBadge) slugBadge.textContent = d.slug || "";
       document.getElementById("edit_maDanhMuc").value = d.danhmuc || "";
       document.getElementById("edit_khauPhan").value = d.khauphan || "1 phần";
       document.getElementById("edit_giaGoc").value = d.giagoc || 0;
@@ -538,6 +747,8 @@ block content
       document.getElementById("edit_huyHieu").value = d.huyhieu || "";
       document.getElementById("edit_trangThai").value = d.trangthai || "dang-ban";
       document.getElementById("edit_noiBat").checked = d.noibat === "1";
+      const elBanChay = document.getElementById("edit_banChay");
+      if (elBanChay) elBanChay.checked = d.banchay === "1";
       document.getElementById("edit_hinhAnh").value = d.hinhanh || "";
       document.getElementById("edit_moTa").value = d.mota || "";
 
@@ -547,7 +758,515 @@ block content
         preview.src = d.hinhanh || "/images/trang-chu/thuc-don-01.jpg";
       }
 
+      // Nạp biến thể khẩu phần & tùy chọn theo danh mục
+      let bienThe = [];
+      let tuyChon = [];
+      try { bienThe = JSON.parse(d.bienthe || "[]"); } catch {}
+      try { tuyChon = JSON.parse(d.tuychon || "[]"); } catch {}
+      window.napBienTheChoModal("edit", bienThe, tuyChon);
+
       // Mở modal
       window.openAdminModal("modalSuaSanPham");
+    }
+
+    // =========================================================================
+    // POPUP THƯ VIỆN KHO ẢNH MẪU TRỰC QUAN (NHÌN HÌNH BẤM CHỌN 1 CLICK)
+    // =========================================================================
+    (function () {
+      let targetInputId = "";
+      let targetPreviewId = "";
+
+      window.moThuVienAnhMau = function (inputId, previewId) {
+        targetInputId = inputId;
+        targetPreviewId = previewId;
+        const currentUrl = document.getElementById(inputId)?.value || "";
+        document.querySelectorAll(".bb-gallery-item").forEach((el) => {
+          el.classList.toggle("is-selected", el.dataset.url === currentUrl);
+        });
+        window.openAdminModal("modalKhoAnhMau");
+      };
+
+      window.chonAnhTuThuVien = function (url) {
+        if (targetInputId) {
+          const inp = document.getElementById(targetInputId);
+          if (inp) inp.value = url;
+        }
+        if (targetPreviewId) {
+          const img = document.getElementById(targetPreviewId);
+          if (img) img.src = url;
+        }
+        window.closeAdminModal("modalKhoAnhMau");
+      };
+    })();
+
+    // =========================================================================
+    // HỆ THỐNG BIẾN THỂ TINH GỌN (CHỈ 3 NHÓM CHÍNH: MÓN GÀ / ĐỒ UỐNG / KHÁC)
+    // =========================================================================
+    (function () {
+      const state = {
+        them: { bienThe: [], tuyChon: [] },
+        edit: { bienThe: [], tuyChon: [] },
+      };
+
+      function phanLoai3Nhom(slug = "", ten = "") {
+        const s = (slug + " " + ten).toLowerCase();
+        if (s.includes("uong") || s.includes("tra") || s.includes("nuoc") || s.includes("drink")) return "do-uong";
+        if (s.includes("ga")) return "ga";
+        return "khac";
+      }
+
+      function layCauHinhMau(loai, giaCoBan = 45000) {
+        const g = Math.max(10000, Number(giaCoBan) || 45000);
+        const lamTron = (v) => Math.round(v / 1000) * 1000;
+        if (loai === "do-uong") {
+          return {
+            nhanKhauPhan: "Kích cỡ ly (Size) & giá bán",
+            nhanTuyChon: "Tùy chọn đá / đường (cách nhau dấu phẩy)",
+            khauPhanMacDinh: "Size M (350ml)",
+            bienTheMau: [
+              { ten: "Size M (350ml)", gia: g },
+              { ten: "Size L (500ml)", gia: lamTron(g + 7000) },
+            ],
+            tuyChonGoiY: ["Đá vừa", "Ít đá", "Ít đường"],
+          };
+        }
+        if (loai === "ga") {
+          return {
+            nhanKhauPhan: "Khẩu phần gà & giá bán",
+            nhanTuyChon: "Cấp độ cay (cách nhau dấu phẩy)",
+            khauPhanMacDinh: "2 Miếng",
+            bienTheMau: [
+              { ten: "2 Miếng", gia: g },
+              { ten: "4 Miếng", gia: lamTron(g * 1.8) },
+              { ten: "Nửa con", gia: lamTron(g * 2.5) },
+            ],
+            tuyChonGoiY: ["Không cay", "Cay ngọt dịu nhẹ", "Cay nồng bùng nổ"],
+          };
+        }
+        return {
+          nhanKhauPhan: "Các mức phần / combo & giá bán",
+          nhanTuyChon: "Tùy chọn thêm (cách nhau dấu phẩy)",
+          khauPhanMacDinh: "Phần vừa",
+          bienTheMau: [
+            { ten: "Phần vừa", gia: g },
+            { ten: "Phần lớn", gia: lamTron(g * 1.5) },
+          ],
+          tuyChonGoiY: ["Thêm phô mai", "Không hành", "Sốt chấm riêng"],
+        };
+      }
+
+      function layLoaiDanhMucDangChon(mode) {
+        const sel = document.getElementById(mode === "edit" ? "edit_maDanhMuc" : "them_maDanhMuc");
+        if (!sel || sel.selectedIndex < 0) return "ga";
+        const opt = sel.options[sel.selectedIndex];
+        return phanLoai3Nhom(opt?.dataset?.slug || "", opt?.textContent || "");
+      }
+
+      function layGiaCoBan(mode) {
+        if (mode === "edit") {
+          const km = Number(document.getElementById("edit_giaKhuyenMai")?.value || 0);
+          const goc = Number(document.getElementById("edit_giaGoc")?.value || 0);
+          return km > 0 ? km : goc || 45000;
+        }
+        const form = document.querySelector("#modalThemSanPham form");
+        const km = Number(form?.querySelector('input[name="giaKhuyenMai"]')?.value || 0);
+        const goc = Number(form?.querySelector('input[name="giaGoc"]')?.value || 0);
+        return km > 0 ? km : goc || 45000;
+      }
+
+      function dongBoHiddenInputs(mode) {
+        const st = state[mode];
+        const inpBT = document.getElementById(mode + "_bienTheKhauPhanJson");
+        const inpTC = document.getElementById(mode + "_tuyChonThemJson");
+        if (inpBT) inpBT.value = JSON.stringify(st.bienThe.filter((x) => x.ten && x.ten.trim()));
+        if (inpTC) inpTC.value = JSON.stringify(st.tuyChon);
+
+        const summary = document.getElementById("variantSummary_" + mode);
+        if (summary) {
+          const soBT = st.bienThe.filter((x) => x.ten && x.ten.trim()).length;
+          const soTC = st.tuyChon.length;
+          if (soBT === 0 && soTC === 0) {
+            summary.textContent = "1 mức giá chuẩn";
+            summary.classList.remove("is-custom");
+          } else {
+            const parts = [];
+            if (soBT > 0) parts.push(`${soBT} size`);
+            if (soTC > 0) parts.push(`${soTC} tùy chọn`);
+            summary.textContent = parts.join(" • ");
+            summary.classList.add("is-custom");
+          }
+        }
+      }
+
+      function renderVariantUI(mode) {
+        const loai = layLoaiDanhMucDangChon(mode);
+        const mau = layCauHinhMau(loai, layGiaCoBan(mode));
+        const st = state[mode];
+
+        const lbP = document.getElementById("variantPortionLabel_" + mode);
+        const lbO = document.getElementById("variantOptionLabel_" + mode);
+        if (lbP) lbP.textContent = mau.nhanKhauPhan;
+        if (lbO) lbO.textContent = mau.nhanTuyChon;
+
+        const rowsEl = document.getElementById("variantRows_" + mode);
+        if (rowsEl) {
+          if (!st.bienThe.length) {
+            rowsEl.innerHTML = `<div class="bb-variant-empty">Đang bán 1 mức giá duy nhất. Bấm <strong>"Gợi ý nhanh"</strong> hoặc <strong>"+ Thêm size"</strong> nếu món có nhiều kích cỡ.</div>`;
+          } else {
+            rowsEl.innerHTML = st.bienThe
+              .map(
+                (item, idx) => `
+              <div class="bb-variant-row">
+                <input type="text" class="bb-compact-input" value="${String(item.ten || "").replace(/"/g, "&quot;")}" placeholder="Tên size (VD: Size L, 4 Miếng)..." oninput="window.suaDongBienThe('${mode}', ${idx}, 'ten', this.value)" />
+                <input type="number" class="bb-compact-input bb-variant-price" min="0" value="${Number(item.gia || 0)}" placeholder="Giá (VNĐ)" oninput="window.suaDongBienThe('${mode}', ${idx}, 'gia', this.value)" />
+                <button type="button" class="bb-variant-del-btn" onclick="window.xoaDongBienThe('${mode}', ${idx})" title="Xóa size này">&times;</button>
+              </div>`
+              )
+              .join("");
+          }
+        }
+
+        const optInput = document.getElementById("variantSimpleOpt_" + mode);
+        if (optInput) {
+          optInput.value = st.tuyChon.join(", ");
+        }
+
+        dongBoHiddenInputs(mode);
+      }
+
+      window.toggleVariantBox = function (mode, forceOpen) {
+        const body = document.getElementById("variantBody_" + mode);
+        const chev = document.getElementById("variantChevron_" + mode);
+        if (!body) return;
+        const willOpen = forceOpen !== undefined ? forceOpen : body.style.display === "none";
+        body.style.display = willOpen ? "block" : "none";
+        if (chev) chev.style.transform = willOpen ? "rotate(180deg)" : "rotate(0deg)";
+        if (willOpen) renderVariantUI(mode);
+      };
+
+      window.capNhatGoiYTheoDanhMuc = function (mode) {
+        renderVariantUI(mode);
+      };
+
+      window.apDungGoiYThongMinh = function (mode) {
+        const loai = layLoaiDanhMucDangChon(mode);
+        const mau = layCauHinhMau(loai, layGiaCoBan(mode));
+        state[mode].bienThe = mau.bienTheMau.map((x) => ({ ...x }));
+        state[mode].tuyChon = [...mau.tuyChonGoiY];
+
+        const kpInput = document.getElementById(mode === "edit" ? "edit_khauPhan" : "them_khauPhan");
+        if (kpInput && (!kpInput.value || kpInput.value === "1 phần")) {
+          kpInput.value = mau.khauPhanMacDinh;
+        }
+        window.toggleVariantBox(mode, true);
+        renderVariantUI(mode);
+      };
+
+      window.themDongBienThe = function (mode) {
+        state[mode].bienThe.push({ ten: "", gia: layGiaCoBan(mode) });
+        renderVariantUI(mode);
+      };
+
+      window.suaDongBienThe = function (mode, idx, field, val) {
+        if (!state[mode].bienThe[idx]) return;
+        state[mode].bienThe[idx][field] = field === "gia" ? Math.max(0, Number(val) || 0) : val;
+        dongBoHiddenInputs(mode);
+      };
+
+      window.xoaDongBienThe = function (mode, idx) {
+        state[mode].bienThe.splice(idx, 1);
+        renderVariantUI(mode);
+      };
+
+      window.capNhatTuyChonDonGian = function (mode, rawStr) {
+        state[mode].tuyChon = String(rawStr || "")
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        dongBoHiddenInputs(mode);
+      };
+
+      window.napBienTheChoModal = function (mode, bienThe = [], tuyChon = []) {
+        state[mode].bienThe = Array.isArray(bienThe) ? bienThe.map((x) => ({ ten: x.ten || "", gia: Number(x.gia) || 0 })) : [];
+        state[mode].tuyChon = Array.isArray(tuyChon) ? [...tuyChon] : [];
+        renderVariantUI(mode);
+        window.toggleVariantBox(mode, false);
+      };
+    })();
+
+  //- ========================================================
+  //- 6. POPUP THƯ VIỆN KHO ẢNH MẪU TRỰC QUAN (CHỌN BẰNG HÌNH)
+  //- ========================================================
+  .modal-overlay#modalKhoAnhMau(style="z-index: 10050;", onclick="handleBackdropClick(event, 'modalKhoAnhMau')")
+    .modal-box(style="max-width: 760px;")
+      .modal-header
+        .d-flex.align-items-center.gap-2
+          .modal-header-icon(style="background: #EEF2FF; color: #4338CA;")
+            i.fa-solid.fa-images
+          div
+            h2.modal-header-title Kho ảnh mẫu món ăn
+            p.modal-header-sub Nhìn trực quan và bấm trực tiếp vào ảnh bạn muốn chọn
+        button.modal-close-btn(type="button", onclick="closeAdminModal('modalKhoAnhMau')", title="Đóng thư viện") &times;
+      .modal-body(style="padding: 14px 18px; max-height: 68vh; overflow-y: auto;")
+        if khoAnhMau && khoAnhMau.length > 0
+          - const dsAnhSapXep = [...khoAnhMau].sort((a, b) => (b.includes('thuc-don') ? 1 : 0) - (a.includes('thuc-don') ? 1 : 0));
+          .bb-gallery-grid
+            each anhUrl in dsAnhSapXep
+              - const tenFile = anhUrl.split('/').pop();
+              button.bb-gallery-item(
+                type="button",
+                data-url=anhUrl,
+                onclick=`window.chonAnhTuThuVien('${anhUrl}')`,
+                title=`Chọn ảnh ${tenFile}`
+              )
+                img(src=anhUrl, alt=tenFile, loading="lazy", onerror="this.src='/images/trang-chu/thuc-don-01.jpg'")
+                span.bb-gallery-caption= tenFile
+        else
+          .text-center.py-4.text-muted Chưa có ảnh mẫu nào trong thư mục ảnh.
+
+  style.
+    .bb-btn-gallery-sm {
+      border: 1.5px solid #D5C8BC;
+      background: #FAF5F0;
+      color: #4A3E3D;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 0 11px;
+      height: 34px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.16s ease;
+    }
+    .bb-btn-gallery-sm:hover {
+      background: #4A3E3D;
+      color: #FFF8F0;
+      border-color: #4A3E3D;
+    }
+    .bb-gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(122px, 1fr));
+      gap: 10px;
+    }
+    .bb-gallery-item {
+      border: 2px solid #EAE0D5;
+      background: #FFFFFF;
+      border-radius: 12px;
+      padding: 5px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.18s ease;
+    }
+    .bb-gallery-item:hover {
+      border-color: #C98F91;
+      transform: translateY(-2px);
+      box-shadow: 0 6px 14px rgba(74, 62, 61, 0.12);
+    }
+    .bb-gallery-item.is-selected {
+      border-color: #C95B60;
+      background: #FFF5F5;
+      box-shadow: 0 0 0 3px rgba(201, 143, 145, 0.28);
+    }
+    .bb-gallery-item img {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      border-radius: 8px;
+    }
+    .bb-gallery-caption {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #6B5B57;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .bb-option-simple-row {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed #E5D9CD;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .bb-variant-accordion {
+      border: 1.5px solid #E5D9CD;
+      border-radius: 12px;
+      background: #FCF9F6;
+      overflow: hidden;
+    }
+    .bb-variant-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      cursor: pointer;
+      background: linear-gradient(90deg, #FAF4EE 0%, #FDFBF9 100%);
+      user-select: none;
+    }
+    .bb-variant-header-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .bb-variant-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #4A3E3D;
+    }
+    .bb-variant-summary {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #EFE7DF;
+      color: #7A6B65;
+    }
+    .bb-variant-summary.is-custom {
+      background: #E8F5E9;
+      color: #2E7D32;
+      border: 1px solid #C8E6C9;
+    }
+    .bb-variant-header-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .bb-variant-auto-btn {
+      border: 1px solid #E2B8BA;
+      background: #FFF3F3;
+      color: #B85D60;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.18s;
+    }
+    .bb-variant-auto-btn:hover {
+      background: #C98F91;
+      color: #FFFFFF;
+      border-color: #C98F91;
+    }
+    .bb-variant-toggle-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      border: 1px solid #DFD3C7;
+      background: #FFFFFF;
+      color: #6B5B57;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 11px;
+    }
+    .bb-variant-toggle-btn i { transition: transform 0.2s ease; }
+    .bb-variant-body {
+      padding: 12px;
+      border-top: 1px solid #ECE2D8;
+      background: #FFFFFF;
+    }
+    .bb-variant-sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .bb-variant-sec-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #5A4A46;
+    }
+    .bb-variant-add-btn {
+      border: 1px solid #D5DDD5;
+      background: #F1F6F1;
+      color: #4A634A;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .bb-variant-add-btn:hover {
+      background: #8E9F8E;
+      color: #FFFFFF;
+      border-color: #8E9F8E;
+    }
+    .bb-variant-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .bb-variant-row {
+      display: grid;
+      grid-template-columns: 1fr 140px 30px;
+      gap: 8px;
+      align-items: center;
+    }
+    .bb-variant-del-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      border: 1px solid #F3C4C6;
+      background: #FFF5F5;
+      color: #C62828;
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .bb-variant-del-btn:hover { background: #C62828; color: #FFFFFF; }
+    .bb-variant-empty {
+      font-size: 12px;
+      color: #8A7B75;
+      background: #FAF7F3;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px dashed #DFD3C7;
+    }
+    .bb-option-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .bb-opt-chip {
+      border: 1px solid #DFD3C7;
+      background: #FAF7F3;
+      color: #5A4D4A;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.16s;
+    }
+    .bb-opt-chip:hover { border-color: #C98F91; color: #A65256; }
+    .bb-opt-chip.is-active {
+      background: #FDE8E8;
+      color: #B85D60;
+      border-color: #C98F91;
+      font-weight: 700;
+    }
+    .bb-option-custom-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
     }
 

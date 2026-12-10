@@ -1,0 +1,845 @@
+extends ../../layouts/admin
+
+block content
+  //- ========================================================
+  //- 1. THANH TIÊU ĐỀ & HÀNH ĐỘNG NHANH (ĐỒNG BỘ BATHBOOM)
+  //- ========================================================
+  .mgmt-topbar
+    .mgmt-title-group
+      h1.mgmt-title
+        i.fa-solid.fa-wand-magic-sparkles(style="color: #C98F91; font-size: 20px;")
+        | Trung tâm Cấu hình &amp; Model AI
+      .stats-badge-group
+        span.stat-pill.stat-pill-active#pillServerLive
+          span.ai-led-dot
+          span#pillServerLiveText Đang kiểm tra máy chủ...
+        span.stat-pill.stat-pill-total(title="Khóa kết nối đã được ẩn bảo mật tuyệt đối")
+          i.fa-solid.fa-shield-halved
+          | Key: #{cauHinhAi.apiKeyAn || 'Đã cấu hình'}
+
+    div(style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;")
+      button.btn-modal-cancel#btnReloadModels(
+        type="button",
+        onclick="window.taiDanhSachModelMoiNhat(true)",
+        style="height: 38px; padding: 0 13px; display: inline-flex; align-items: center; gap: 6px;"
+      )
+        i.fa-solid.fa-rotate
+        span Làm mới danh sách
+      button.ai-btn-benchmark#btnAutoBenchmark(type="button", onclick="window.chayDoTocDoThongMinh()")
+        i.fa-solid.fa-gauge-high
+        span Quét &amp; Đo tốc độ AI
+      button.btn-open-modal#btnLuuCauHinhTop(type="button", onclick="document.getElementById('formCauHinhAi').requestSubmit()")
+        i.fa-solid.fa-floppy-disk
+        span Lưu &amp; Áp dụng ngay
+
+  //- ========================================================
+  //- 2. 4 THẺ KPI TỔNG QUAN HỆ THỐNG AI (NHÌN LÀ HIỂU NGAY)
+  //- ========================================================
+  .ai-kpi-grid
+    .ai-kpi-card
+      .ai-kpi-icon(style="background: #ECFDF3; color: #15803D;")
+        i.fa-solid.fa-server
+      .ai-kpi-info
+        .ai-kpi-label Máy chủ AI (9Router)
+        .ai-kpi-val#kpiServerState Đang kết nối...
+        .ai-kpi-sub#kpiServerPing Đang đo độ trễ phản hồi...
+
+    .ai-kpi-card
+      .ai-kpi-icon(style="background: #FDE8E8; color: #C95B60;")
+        i.fa-solid.fa-bolt
+      .ai-kpi-info
+        .ai-kpi-label Model Chính đang chạy
+        .ai-kpi-val#kpiMainModel= cauHinhAi.proxyModel
+        .ai-kpi-sub#kpiMainSpeed Chat • Mô tả món • Gợi ý Voucher
+
+    .ai-kpi-card
+      .ai-kpi-icon(style="background: #FFF8E1; color: #D97706;")
+        i.fa-solid.fa-shield-cat
+      .ai-kpi-info
+        .ai-kpi-label Model Dự Phòng (Tự chuyển)
+        .ai-kpi-val#kpiBackupModel= cauHinhAi.proxyBackupModel
+        .ai-kpi-sub Chống gián đoạn 24/7 khi quá tải
+
+    .ai-kpi-card
+      .ai-kpi-icon(style="background: #EEF2FF; color: #4338CA;")
+        i.fa-solid.fa-cubes
+      .ai-kpi-info
+        .ai-kpi-label Kho Model khả dụng
+        .ai-kpi-val#kpiModelTotal --
+        .ai-kpi-sub#kpiImageModelSub Ảnh 1:1: #{cauHinhAi.imageModel}
+
+  //- ========================================================
+  //- 3. BẢNG XẾP HẠNG ĐO TỐC ĐỘ THÔNG MINH (ẨN KHI CHƯA QUÉT)
+  //- ========================================================
+  .bb-card#benchmarkPanel(style="display: none; padding: 16px 20px; margin-bottom: 16px; border: 1.5px solid #E5C7C9;")
+    .d-flex.align-items-center.justify-content-between.flex-wrap.gap-2.mb-3
+      div
+        h3(style="font-size: 14.5px; font-weight: 800; color: #382D2C; margin: 0;")
+          i.fa-solid.fa-trophy.me-2(style="color: #D97706;")
+          | Bảng xếp hạng tốc độ thực tế các Model AI
+        .small.text-muted#benchmarkSubText Đang gửi tín hiệu kiểm tra đồng thời tới các model mới nhất...
+      div(style="display: flex; gap: 8px;")
+        button.ai-btn-apply-best#btnApplyFastest(type="button", style="display: none;", onclick="window.apDungTop2NhanhNhat()")
+          i.fa-solid.fa-wand-magic-sparkles
+          span Tự chọn Top 2 nhanh nhất
+        button.btn-modal-cancel(type="button", onclick="document.getElementById('benchmarkPanel').style.display='none'", style="height: 32px; padding: 0 10px; font-size: 12px;") Đóng
+    .ai-bench-list#benchmarkResults
+
+  //- ========================================================
+  //- 4. GỢI Ý BỘ CẤU HÌNH CHUẨN 1-CLICK (PRESETS)
+  //- ========================================================
+  .bb-card(style="padding: 16px 20px; margin-bottom: 16px;")
+    .d-flex.align-items-center.justify-content-between.flex-wrap.gap-2.mb-2
+      div
+        strong(style="color: #4A3E3D; font-size: 14px;")
+          i.fa-solid.fa-sliders.me-1(style="color: #C98F91;")
+          | Bộ cấu hình khuyến nghị (Chọn nhanh 1 chạm)
+        .small.text-muted Chọn nhanh theo nhu cầu thực tế, sau đó bấm "Lưu &amp; Áp dụng ngay" để kích hoạt tức thì
+      button.ai-reset-link(type="button", onclick="window.khoiPhucMacDinhAi()")
+        i.fa-solid.fa-arrow-rotate-left
+        span Khôi phục mặc định chuẩn
+
+    .ai-preset-grid
+      button.ai-preset-card(
+        type="button",
+        onclick="window.chonBoPresetAi('ag/gemini-3-flash', 'ag/gemini-4-hydrogen-low', 'ag/gemini-3.1-flash-image')"
+      )
+        .ai-preset-head
+          span.ai-preset-tag.is-fast ⚡ Nhanh nhất (Khuyên dùng)
+          span.ai-preset-speed ~1.5s
+        .ai-preset-title Gemini 3 Flash + 4 Hydrogen
+        .ai-preset-desc Tốc độ phản hồi siêu nhanh cho mọi tác vụ bán hàng. Tự động chuyển sang Gemini 4 Hydrogen nếu cần.
+
+      button.ai-preset-card(
+        type="button",
+        onclick="window.chonBoPresetAi('ag/gemini-4-hydrogen-low', 'ag/gemini-4-neon-low', 'ag/gemini-3.1-flash-image')"
+      )
+        .ai-preset-head
+          span.ai-preset-tag.is-new ✨ Thế hệ Gemini 4 mới
+          span.ai-preset-speed ~3.0s
+        .ai-preset-title Gemini 4 Hydrogen + 4 Neon
+        .ai-preset-desc Chạy hoàn toàn bằng dòng Gemini 4 đời mới nhất, cân bằng tối ưu giữa tốc độ và trí thông minh.
+
+      button.ai-preset-card(
+        type="button",
+        onclick="window.chonBoPresetAi('ag/gemini-4-neon-low', 'ag/claude-sonnet-5-5-low', 'ag/gemini-3.1-flash-image')"
+      )
+        .ai-preset-head
+          span.ai-preset-tag.is-pro 🧠 Viết lách &amp; Phân tích sâu
+          span.ai-preset-speed ~4.2s
+        .ai-preset-title Gemini 4 Neon + Claude Sonnet 5.5
+        .ai-preset-desc Lý tưởng cho phân tích kinh doanh chi tiết, viết mô tả thực đơn hấp dẫn và đề xuất khuyến mãi.
+
+  //- ========================================================
+  //- 5. FORM CẤU HÌNH CHI TIẾT 3 VAI TRÒ AI
+  //- ========================================================
+  form#formCauHinhAi(onsubmit="event.preventDefault(); window.luuCauHinhAi()")
+    .ai-config-grid
+      //- THẺ 1: MODEL CHÍNH
+      .bb-card.ai-role-card
+        .ai-role-head
+          .ai-role-icon(style="background: #FDE8E8; color: #C95B60;")
+            i.fa-solid.fa-comments
+          div
+            h3.ai-role-title 1. Model Chính (Xử lý chính)
+            p.ai-role-sub Phụ trách Trợ lý AI Chat, viết mô tả món ăn và gợi ý mã giảm giá
+        .ai-role-body
+          label.ai-field-label Chọn từ danh sách model hiện có
+          select.form-control-custom.ai-model-select#select_proxyModel(onchange="document.getElementById('input_proxyModel').value = this.value")
+            option(value=cauHinhAi.proxyModel)= cauHinhAi.proxyModel
+
+          label.ai-field-label.mt-2 Tên Model áp dụng (có thể tự gõ)
+          .ai-input-test-row
+            input.form-control-custom#input_proxyModel(
+              type="text",
+              name="proxyModel",
+              value=cauHinhAi.proxyModel,
+              required,
+              placeholder="Ví dụ: ag/gemini-3-flash"
+            )
+            button.ai-test-btn(type="button", onclick="window.kiemTraModel('input_proxyModel', 'result_proxyModel', this)")
+              i.fa-solid.fa-bolt
+              span Test
+          .ai-test-result#result_proxyModel
+
+      //- THẺ 2: MODEL DỰ PHÒNG
+      .bb-card.ai-role-card
+        .ai-role-head
+          .ai-role-icon(style="background: #E8F5E9; color: #2E7D32;")
+            i.fa-solid.fa-shield-halved
+          div
+            h3.ai-role-title 2. Model Dự Phòng (Backup)
+            p.ai-role-sub Tự động kích hoạt ngay lập tức nếu Model Chính quá tải hoặc bảo trì
+        .ai-role-body
+          label.ai-field-label Chọn từ danh sách model hiện có
+          select.form-control-custom.ai-model-select#select_proxyBackupModel(onchange="document.getElementById('input_proxyBackupModel').value = this.value")
+            option(value=cauHinhAi.proxyBackupModel)= cauHinhAi.proxyBackupModel
+
+          label.ai-field-label.mt-2 Tên Model dự phòng áp dụng
+          .ai-input-test-row
+            input.form-control-custom#input_proxyBackupModel(
+              type="text",
+              name="proxyBackupModel",
+              value=cauHinhAi.proxyBackupModel,
+              required,
+              placeholder="Ví dụ: ag/gemini-4-hydrogen-low"
+            )
+            button.ai-test-btn(type="button", onclick="window.kiemTraModel('input_proxyBackupModel', 'result_proxyBackupModel', this)")
+              i.fa-solid.fa-bolt
+              span Test
+          .ai-test-result#result_proxyBackupModel
+
+      //- THẺ 3: MODEL TẠO ẢNH 1:1
+      .bb-card.ai-role-card
+        .ai-role-head
+          .ai-role-icon(style="background: #EEF2FF; color: #4338CA;")
+            i.fa-solid.fa-image
+          div
+            h3.ai-role-title 3. Model Tạo Ảnh Món Ăn 1:1
+            p.ai-role-sub Vẽ ảnh studio 1024×1024 trong form sản phẩm &amp; lưu tự động lên Cloudinary
+        .ai-role-body
+          label.ai-field-label Chọn từ danh sách model hiện có
+          select.form-control-custom.ai-model-select#select_imageModel(onchange="document.getElementById('input_imageModel').value = this.value")
+            option(value=cauHinhAi.imageModel)= cauHinhAi.imageModel
+
+          label.ai-field-label.mt-2 Tên Model tạo ảnh áp dụng
+          .ai-input-test-row
+            input.form-control-custom#input_imageModel(
+              type="text",
+              name="imageModel",
+              value=cauHinhAi.imageModel,
+              required,
+              placeholder="Ví dụ: ag/gemini-3.1-flash-image"
+            )
+            button.ai-test-btn(type="button", onclick="window.kiemTraModel('input_imageModel', 'result_imageModel', this)")
+              i.fa-solid.fa-bolt
+              span Test ảnh
+          .ai-test-result#result_imageModel
+
+    //- THANH LƯU CẤU HÌNH & THÔNG TIN CẬP NHẬT
+    .bb-card(style="padding: 14px 20px; margin-top: 16px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;")
+      .small.text-muted
+        i.fa-solid.fa-clock-rotate-left.me-1
+        | Lưu gần nhất bởi 
+        strong#metaNguoiCapNhat= cauHinhAi.nguoiCapNhat || 'Hệ thống'
+        if cauHinhAi.updatedAt
+          |  lúc 
+          strong#metaThoiGian= dinhDangNgay(cauHinhAi.updatedAt)
+        |  • Máy chủ: 
+        code(style="font-size: 11.5px; color: #5A4A46;")= cauHinhAi.proxyEndpoint
+      div(style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;")
+        button.btn-modal-cancel(type="button", onclick="window.kiemTraTatCaModel()")
+          i.fa-solid.fa-stethoscope.me-1
+          span Test cả 3 model đang chọn
+        button.btn-modal-submit.btn-modal-submit--rose#btnLuuCauHinhBottom(type="submit")
+          i.fa-solid.fa-floppy-disk
+          span Lưu &amp; Áp dụng ngay
+
+  //- ========================================================
+  //- 6. KHUNG THỬ NGHIỆM TRỢ LÝ AI TRỰC TIẾP (LIVE SANDBOX)
+  //- ========================================================
+  .bb-card(style="padding: 18px 20px; margin-top: 16px;")
+    .d-flex.align-items-center.justify-content-between.flex-wrap.gap-2.mb-2
+      div
+        strong(style="color: #4A3E3D; font-size: 14px;")
+          i.fa-solid.fa-flask-vial.me-1(style="color: #8E9F8E;")
+          | Thử nhanh Trợ lý AI sau khi đổi Model
+        .small.text-muted Kiểm chứng trực tiếp tốc độ và độ chính xác với dữ liệu cửa hàng ChipChip
+      .ai-quick-prompts
+        button.ai-chip-btn(type="button", onclick="window.thuNhanhChatAi('Doanh thu và số đơn hàng hiện tại là bao nhiêu?')") 📊 Hỏi doanh thu
+        button.ai-chip-btn(type="button", onclick="window.thuNhanhChatAi('Liệt kê 3 món ăn bán chạy nhất của quán')") 🍗 Top món bán chạy
+        button.ai-chip-btn(type="button", onclick="window.thuNhanhChatAi('Có đơn hàng nào đang chờ duyệt không?')") 📦 Đơn chờ duyệt
+
+    .ai-sandbox-row
+      input.form-control-custom#sandboxPromptInput(
+        type="text",
+        placeholder="Nhập câu hỏi thử cho Trợ lý AI rồi nhấn Gửi thử...",
+        value="Doanh thu và số đơn hàng hiện tại là bao nhiêu?",
+        onkeydown="if(event.key==='Enter'){event.preventDefault();window.thuNhanhChatAi();}"
+      )
+      button.btn-open-modal#btnSandboxRun(type="button", onclick="window.thuNhanhChatAi()", style="height: 40px; white-space: nowrap;")
+        i.fa-solid.fa-paper-plane
+        span Gửi thử AI
+    .ai-sandbox-output#sandboxOutput(style="display: none;")
+
+  style.
+    @keyframes aiLedPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55); }
+      50% { box-shadow: 0 0 0 5px rgba(34, 197, 94, 0); }
+    }
+    .ai-led-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22C55E;
+      display: inline-block;
+      animation: aiLedPulse 1.8s infinite;
+    }
+    .ai-led-dot.is-err { background: #EF4444; animation: none; }
+
+    .ai-btn-benchmark {
+      height: 38px;
+      padding: 0 14px;
+      border-radius: 10px;
+      border: 1.5px solid #D9B7BA;
+      background: linear-gradient(135deg, #FFF5F5 0%, #FDE8E8 100%);
+      color: #B85D60;
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .ai-btn-benchmark:hover {
+      background: #C98F91;
+      color: #FFFFFF;
+      border-color: #C98F91;
+      transform: translateY(-1px);
+    }
+    .ai-btn-benchmark:disabled { opacity: 0.65; cursor: wait; }
+
+    .ai-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .ai-kpi-card {
+      background: #FFFFFF;
+      border: 1.5px solid #E6DBD0;
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 3px 10px rgba(74, 62, 61, 0.04);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .ai-kpi-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px rgba(74, 62, 61, 0.08);
+    }
+    .ai-kpi-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .ai-kpi-info { min-width: 0; flex: 1; }
+    .ai-kpi-label { font-size: 11.5px; font-weight: 600; color: #8D7B6F; }
+    .ai-kpi-val {
+      font-size: 14px;
+      font-weight: 800;
+      color: #2B2523;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ai-kpi-sub { font-size: 11px; color: #7B6E6D; margin-top: 1px; }
+
+    .ai-bench-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .ai-bench-row {
+      display: grid;
+      grid-template-columns: 36px minmax(180px, 1.3fr) 1fr 110px 100px;
+      gap: 12px;
+      align-items: center;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: #FAF7F3;
+      border: 1px solid #ECE2D8;
+      font-size: 12.5px;
+    }
+    .ai-bench-bar-wrap {
+      height: 8px;
+      background: #EAE0D5;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .ai-bench-bar {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.45s ease;
+    }
+    .ai-bench-bar.is-fast { background: linear-gradient(90deg, #22C55E, #16A34A); }
+    .ai-bench-bar.is-mid { background: linear-gradient(90deg, #F59E0B, #D97706); }
+    .ai-bench-bar.is-slow { background: linear-gradient(90deg, #EF4444, #DC2626); }
+
+    .ai-btn-apply-best {
+      border: none;
+      background: linear-gradient(135deg, #2E7D32, #1B5E20);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ai-btn-apply-best:hover { opacity: 0.92; }
+
+    .ai-reset-link {
+      border: 1px solid #DFD3C7;
+      background: #FAF5F0;
+      color: #5A4D4A;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .ai-reset-link:hover { background: #4A3E3D; color: #FFF8F0; border-color: #4A3E3D; }
+
+    .ai-preset-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .ai-preset-card {
+      text-align: left;
+      border: 1.5px solid #E6DBD0;
+      background: #FCF9F6;
+      border-radius: 12px;
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .ai-preset-card:hover {
+      border-color: #C98F91;
+      background: #FFF8F7;
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(74, 62, 61, 0.08);
+    }
+    .ai-preset-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .ai-preset-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .ai-preset-tag.is-fast { background: #ECFDF3; color: #15803D; }
+    .ai-preset-tag.is-new { background: #FDE8E8; color: #B85D60; }
+    .ai-preset-tag.is-pro { background: #EEF2FF; color: #4338CA; }
+    .ai-preset-speed { font-size: 11.5px; font-weight: 700; color: #8D7B6F; }
+    .ai-preset-title { font-size: 13.5px; font-weight: 700; color: #382D2C; margin-bottom: 3px; }
+    .ai-preset-desc { font-size: 11.5px; color: #7B6E6D; line-height: 1.4; }
+
+    .ai-config-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .ai-role-card {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .ai-role-head { display: flex; align-items: flex-start; gap: 12px; }
+    .ai-role-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      flex-shrink: 0;
+    }
+    .ai-role-title { font-size: 14.5px; font-weight: 700; color: #382D2C; margin: 0 0 2px; }
+    .ai-role-sub { font-size: 12px; color: #7B6E6D; margin: 0; line-height: 1.4; }
+    .ai-field-label { display: block; font-size: 12px; font-weight: 700; color: #5A4D4A; margin-bottom: 5px; }
+    .ai-input-test-row { display: flex; gap: 8px; align-items: center; }
+    .ai-test-btn {
+      border: 1.5px solid #DFD3C7;
+      background: #FAF5F0;
+      color: #4A3E3D;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 0 12px;
+      height: 38px;
+      border-radius: 9px;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.18s;
+    }
+    .ai-test-btn:hover { background: #4A3E3D; color: #FFF8F0; border-color: #4A3E3D; }
+    .ai-test-btn:disabled { opacity: 0.6; cursor: wait; }
+    .ai-test-result { margin-top: 8px; font-size: 12px; min-height: 20px; font-weight: 600; }
+    .ai-test-result.is-ok { color: #15803D; }
+    .ai-test-result.is-err { color: #C62828; }
+
+    .ai-quick-prompts { display: flex; gap: 6px; flex-wrap: wrap; }
+    .ai-chip-btn {
+      border: 1px solid #DFD3C7;
+      background: #FAF7F3;
+      color: #5A4D4A;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.16s;
+    }
+    .ai-chip-btn:hover { border-color: #C98F91; color: #B85D60; background: #FFF5F5; }
+    .ai-sandbox-row { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
+    .ai-sandbox-output {
+      margin-top: 12px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: #FAF7F3;
+      border: 1.5px solid #E6DBD0;
+      font-size: 13px;
+      line-height: 1.55;
+      color: #382D2C;
+      white-space: pre-line;
+    }
+    @media (max-width: 768px) {
+      .ai-bench-row { grid-template-columns: 28px 1fr 85px; }
+      .ai-bench-bar-wrap, .ai-bench-action-col { display: none; }
+    }
+
+  script.
+    (function () {
+      let top2NhanhNhat = [];
+
+      function phanNhomModels(list) {
+        const groups = {
+          "✨ Gemini 4 (Mới nhất)": [],
+          "⚡ Gemini 3 (Nhanh & Ổn định)": [],
+          "🧠 Claude 5.5 / 4.6": [],
+          "🎨 Tạo ảnh / Khác": [],
+        };
+        list.forEach((id) => {
+          if (/image|imagen|flux|dall/i.test(id)) groups["🎨 Tạo ảnh / Khác"].push(id);
+          else if (id.includes("gemini-4")) groups["✨ Gemini 4 (Mới nhất)"].push(id);
+          else if (id.includes("gemini-3") || id.includes("gemini-pro")) groups["⚡ Gemini 3 (Nhanh & Ổn định)"].push(id);
+          else if (id.includes("claude")) groups["🧠 Claude 5.5 / 4.6"].push(id);
+          else groups["🎨 Tạo ảnh / Khác"].push(id);
+        });
+        return groups;
+      }
+
+      function dienOptionsChoSelect(selectId, currentVal, groups) {
+        const sel = document.getElementById(selectId);
+        if (!sel) return;
+        let html = "";
+        let found = false;
+        Object.entries(groups).forEach(([label, items]) => {
+          if (!items.length) return;
+          html += `<optgroup label="${label}">`;
+          items.forEach((m) => {
+            const isSel = m === currentVal;
+            if (isSel) found = true;
+            html += `<option value="${m}" ${isSel ? "selected" : ""}>${m}</option>`;
+          });
+          html += `</optgroup>`;
+        });
+        if (currentVal && !found) {
+          html = `<option value="${currentVal}" selected>${currentVal} (Đang dùng)</option>` + html;
+        }
+        sel.innerHTML = html;
+      }
+
+      window.taiDanhSachModelMoiNhat = async function (showToast = false) {
+        const btn = document.getElementById("btnReloadModels");
+        const kpiState = document.getElementById("kpiServerState");
+        const kpiPing = document.getElementById("kpiServerPing");
+        const kpiTotal = document.getElementById("kpiModelTotal");
+        const pillText = document.getElementById("pillServerLiveText");
+        const led = document.querySelector("#pillServerLive .ai-led-dot");
+
+        if (btn) btn.disabled = true;
+        const t0 = performance.now();
+
+        try {
+          const res = await fetch("/admin/api/ai/models", { headers: { Accept: "application/json" } });
+          const pingMs = Math.round(performance.now() - t0);
+          const json = await res.json();
+          const data = json.data || {};
+          const list = Array.isArray(data.danhSach) ? data.danhSach : [];
+          const groups = phanNhomModels(list);
+
+          dienOptionsChoSelect("select_proxyModel", document.getElementById("input_proxyModel").value, groups);
+          dienOptionsChoSelect("select_proxyBackupModel", document.getElementById("input_proxyBackupModel").value, groups);
+          dienOptionsChoSelect("select_imageModel", document.getElementById("input_imageModel").value, groups);
+
+          const isLive = data.nguon === "9router-live";
+          if (kpiState) kpiState.textContent = isLive ? "Trực tuyến (Online)" : "Chế độ dự phòng";
+          if (kpiPing) kpiPing.textContent = isLive ? `Ping máy chủ: ${pingMs}ms • Kết nối ổn định` : (data.canhBao || "Đang dùng danh sách mặc định");
+          if (kpiTotal) kpiTotal.textContent = `${list.length} models`;
+          if (pillText) pillText.textContent = isLive ? `Server AI Online (${pingMs}ms)` : "Dùng danh sách dự phòng";
+          if (led) led.classList.toggle("is-err", !isLive);
+
+          if (showToast && window.Swal) {
+            Swal.fire({ toast: true, position: "top-end", icon: "success", title: `Đã đồng bộ ${list.length} model (${pingMs}ms)!`, showConfirmButton: false, timer: 2000 });
+          }
+        } catch (err) {
+          if (kpiState) kpiState.textContent = "Mất kết nối";
+          if (kpiPing) kpiPing.textContent = err.message;
+          if (pillText) pillText.textContent = "Server AI gián đoạn";
+          if (led) led.classList.add("is-err");
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      };
+
+      window.chonBoPresetAi = function (mainM, backupM, imgM) {
+        document.getElementById("input_proxyModel").value = mainM;
+        document.getElementById("input_proxyBackupModel").value = backupM;
+        document.getElementById("input_imageModel").value = imgM;
+        ["select_proxyModel", "select_proxyBackupModel", "select_imageModel"].forEach((id, i) => {
+          const el = document.getElementById(id);
+          const val = [mainM, backupM, imgM][i];
+          if (el) el.value = val;
+        });
+
+        if (window.Swal) {
+          Swal.fire({
+            toast: true,
+            position: "top-end",
+            icon: "info",
+            title: "Đã điền bộ Model! Nhấn 'Lưu & Áp dụng ngay' để kích hoạt.",
+            showConfirmButton: false,
+            timer: 2500,
+          });
+        }
+      };
+
+      window.khoiPhucMacDinhAi = function () {
+        window.chonBoPresetAi("ag/gemini-3-flash", "ag/gemini-4-hydrogen-low", "ag/gemini-3.1-flash-image");
+      };
+
+      window.kiemTraModel = async function (inputId, resultId, btn) {
+        const model = (document.getElementById(inputId)?.value || "").trim();
+        const resEl = document.getElementById(resultId);
+        if (!model || !resEl) return;
+
+        if (btn) btn.disabled = true;
+        resEl.className = "ai-test-result text-muted";
+        resEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin me-1"></i>Đang đo tốc độ <code>${model}</code>...`;
+
+        try {
+          const r = await fetch("/admin/api/ai/kiem-tra-model", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({ model }),
+          });
+          const json = await r.json();
+          const d = json.data || {};
+          if (d.hoatDong) {
+            resEl.className = "ai-test-result is-ok";
+            resEl.innerHTML = `<i class="fa-solid fa-circle-check me-1"></i>${d.thongBao}`;
+            if (inputId === "input_proxyModel") {
+              const sp = document.getElementById("kpiMainSpeed");
+              if (sp) sp.textContent = `Tốc độ đo gần nhất: ${(d.thoiGianMs / 1000).toFixed(2)}s • Sẵn sàng`;
+            }
+          } else {
+            resEl.className = "ai-test-result is-err";
+            resEl.innerHTML = `<i class="fa-solid fa-circle-xmark me-1"></i>${d.thongBao || json.message || "Model không hoạt động"}`;
+          }
+          return d;
+        } catch (err) {
+          resEl.className = "ai-test-result is-err";
+          resEl.innerHTML = `<i class="fa-solid fa-circle-xmark me-1"></i>Lỗi kết nối: ${err.message}`;
+          return { model, hoatDong: false, thoiGianMs: 0 };
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      };
+
+      window.kiemTraTatCaModel = function () {
+        document.querySelectorAll(".ai-test-btn").forEach((b) => b.click());
+      };
+
+      window.chayDoTocDoThongMinh = async function () {
+        const panel = document.getElementById("benchmarkPanel");
+        const listEl = document.getElementById("benchmarkResults");
+        const subEl = document.getElementById("benchmarkSubText");
+        const btnRun = document.getElementById("btnAutoBenchmark");
+        const btnApply = document.getElementById("btnApplyFastest");
+
+        const ungVien = [
+          "ag/gemini-3-flash",
+          "ag/gemini-4-hydrogen-low",
+          "ag/gemini-4-carbon-low",
+          "ag/gemini-4-neon-low",
+          "ag/claude-sonnet-5-5-low",
+        ];
+
+        panel.style.display = "block";
+        btnApply.style.display = "none";
+        if (btnRun) btnRun.disabled = true;
+        subEl.textContent = "Đang đo đồng thời tốc độ thực tế của 5 model hàng đầu (chờ khoảng 5–8 giây)...";
+        listEl.innerHTML = `<div class="text-center py-3 text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i>Đang kiểm tra phản hồi trực tiếp từ 9Router...</div>`;
+
+        try {
+          const results = await Promise.all(
+            ungVien.map(async (model) => {
+              const r = await fetch("/admin/api/ai/kiem-tra-model", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Accept: "application/json" },
+                body: JSON.stringify({ model }),
+              });
+              const j = await r.json();
+              return j.data || { model, hoatDong: false, thoiGianMs: 99999 };
+            })
+          );
+
+          results.sort((a, b) => {
+            if (a.hoatDong !== b.hoatDong) return a.hoatDong ? -1 : 1;
+            return (a.thoiGianMs || 99999) - (b.thoiGianMs || 99999);
+          });
+
+          const okList = results.filter((x) => x.hoatDong);
+          top2NhanhNhat = okList.slice(0, 2).map((x) => x.model);
+          const maxMs = Math.max(...okList.map((x) => x.thoiGianMs || 1000), 5000);
+
+          listEl.innerHTML = results
+            .map((item, idx) => {
+              const sec = ((item.thoiGianMs || 0) / 1000).toFixed(2);
+              const pct = item.hoatDong ? Math.max(14, Math.min(100, Math.round((item.thoiGianMs / maxMs) * 100))) : 100;
+              const barCls = !item.hoatDong ? "is-slow" : item.thoiGianMs < 2500 ? "is-fast" : item.thoiGianMs < 4500 ? "is-mid" : "is-slow";
+              const rankIcon = !item.hoatDong ? "❌" : idx === 0 ? "🏆" : idx === 1 ? "🥈" : `#${idx + 1}`;
+              return `
+                <div class="ai-bench-row">
+                  <div style="font-size: 16px; text-align: center;">${rankIcon}</div>
+                  <div>
+                    <strong style="color: #2B2523;">${item.model}</strong>
+                    <div style="font-size: 11px; color: ${item.hoatDong ? "#15803D" : "#C62828"};">
+                      ${item.hoatDong ? (idx === 0 ? "Nhanh nhất • Khuyên làm Model Chính" : idx === 1 ? "Rất nhanh • Hợp làm Dự Phòng" : "Hoạt động ổn định") : "Không khả dụng (" + (item.status || "Lỗi") + ")"}
+                    </div>
+                  </div>
+                  <div class="ai-bench-bar-wrap">
+                    <div class="ai-bench-bar ${barCls}" style="width: ${pct}%;"></div>
+                  </div>
+                  <div style="font-weight: 800; text-align: right; color: ${item.hoatDong ? "#382D2C" : "#C62828"};">
+                    ${item.hoatDong ? sec + " giây" : "Thất bại"}
+                  </div>
+                  <div class="ai-bench-action-col" style="text-align: right;">
+                    ${item.hoatDong ? `<button type="button" class="ai-chip-btn" onclick="document.getElementById('input_proxyModel').value='${item.model}';document.getElementById('select_proxyModel').value='${item.model}';">Chọn chính</button>` : ""}
+                  </div>
+                </div>
+              `;
+            })
+            .join("");
+
+          subEl.textContent = `Hoàn tất! Có ${okList.length}/${results.length} model đang hoạt động tốt. Nhanh nhất: ${top2NhanhNhat[0] || "Không có"}.`;
+          if (top2NhanhNhat.length >= 1) {
+            btnApply.style.display = "inline-flex";
+          }
+        } catch (err) {
+          listEl.innerHTML = `<div class="text-danger small">Lỗi khi quét tốc độ: ${err.message}</div>`;
+        } finally {
+          if (btnRun) btnRun.disabled = false;
+        }
+      };
+
+      window.apDungTop2NhanhNhat = function () {
+        if (!top2NhanhNhat.length) return;
+        const m1 = top2NhanhNhat[0];
+        const m2 = top2NhanhNhat[1] || top2NhanhNhat[0];
+        const img = document.getElementById("input_imageModel")?.value || "ag/gemini-3.1-flash-image";
+        window.chonBoPresetAi(m1, m2, img);
+        window.luuCauHinhAi();
+      };
+
+      window.luuCauHinhAi = async function () {
+        const proxyModel = (document.getElementById("input_proxyModel")?.value || "").trim();
+        const proxyBackupModel = (document.getElementById("input_proxyBackupModel")?.value || "").trim();
+        const imageModel = (document.getElementById("input_imageModel")?.value || "").trim();
+
+        const btnBottom = document.getElementById("btnLuuCauHinhBottom");
+        if (btnBottom) btnBottom.disabled = true;
+
+        try {
+          const r = await fetch("/admin/api/ai/cau-hinh", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({ proxyModel, proxyBackupModel, imageModel }),
+          });
+          const json = await r.json();
+          if (!r.ok || !json.thanhCong) {
+            throw new Error(json.message || "Không thể lưu cấu hình AI");
+          }
+
+          document.getElementById("kpiMainModel").textContent = proxyModel;
+          document.getElementById("kpiBackupModel").textContent = proxyBackupModel;
+          document.getElementById("kpiImageModelSub").textContent = "Ảnh 1:1: " + imageModel;
+          const metaUser = document.getElementById("metaNguoiCapNhat");
+          if (metaUser && json.data?.nguoiCapNhat) metaUser.textContent = json.data.nguoiCapNhat;
+
+          if (window.Swal) {
+            Swal.fire({
+              icon: "success",
+              title: "Đã áp dụng Model AI mới tức thì!",
+              html: `Model chính: <strong>${proxyModel}</strong><br>Dự phòng: <strong>${proxyBackupModel}</strong><br>Tạo ảnh 1:1: <strong>${imageModel}</strong>`,
+              confirmButtonColor: "#C98F91",
+            });
+          }
+        } catch (err) {
+          if (window.Swal) {
+            Swal.fire({ icon: "error", title: "Lỗi lưu cấu hình", text: err.message });
+          }
+        } finally {
+          if (btnBottom) btnBottom.disabled = false;
+        }
+      };
+
+      window.thuNhanhChatAi = async function (promptText) {
+        const inp = document.getElementById("sandboxPromptInput");
+        const out = document.getElementById("sandboxOutput");
+        const btn = document.getElementById("btnSandboxRun");
+        if (promptText && inp) inp.value = promptText;
+        const msg = (inp?.value || "").trim();
+        if (!msg || !out) return;
+
+        out.style.display = "block";
+        out.innerHTML = `<i class="fa-solid fa-spinner fa-spin me-2" style="color:#C98F91;"></i>Đang gửi câu hỏi tới <strong>${document.getElementById("kpiMainModel")?.textContent}</strong>...`;
+        if (btn) btn.disabled = true;
+        const t0 = performance.now();
+
+        try {
+          const r = await fetch("/admin/api/ai/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({ message: msg, currentPage: "/admin/cau-hinh-ai" }),
+          });
+          const sec = ((performance.now() - t0) / 1000).toFixed(2);
+          const json = await r.json();
+          const reply = json.reply || json.data?.reply || json.message || "Không có phản hồi.";
+          out.innerHTML = `<div style="font-size:11.5px;font-weight:700;color:#15803D;margin-bottom:6px;"><i class="fa-solid fa-circle-check me-1"></i>Phản hồi thực tế trong ${sec} giây (Model: ${document.getElementById("kpiMainModel")?.textContent})</div><div>${reply.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</div>`;
+        } catch (err) {
+          out.innerHTML = `<span style="color:#C62828;">Lỗi kiểm thử Trợ lý AI: ${err.message}</span>`;
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      };
+
+      document.addEventListener("DOMContentLoaded", function () {
+        window.taiDanhSachModelMoiNhat(false);
+      });
+    })();

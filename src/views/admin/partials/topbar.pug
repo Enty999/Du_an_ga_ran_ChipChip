@@ -10,8 +10,944 @@ header.admin-topbar
       i.fa-solid.fa-arrow-up-right-from-square
       span Xem Website
 
+    //- ========================================================================
+    //- TRUNG TÂM THÔNG BÁO SỰ KIỆN REALTIME (CHUẨN PHONG CÁCH FACEBOOK)
+    //- ========================================================================
+    .bb-noti-wrapper#bbNotiWrapper
+      button.bb-noti-bell-btn#bbNotiBellBtn(
+        type="button",
+        onclick="window.toggleBbNotiDropdown(event)",
+        title="Thông báo sự kiện cửa hàng"
+      )
+        i.fa-solid.fa-bell#bbNotiBellIcon
+        span.bb-noti-badge#bbNotiBadge(style="display: none;") 0
+
+      //- Hộp Dropdown Thông báo chuẩn Facebook
+      .bb-noti-dropdown#bbNotiDropdown(onclick="event.stopPropagation()")
+        .bb-noti-header
+          .bb-noti-title-row
+            h3.bb-noti-title Thông báo
+            span.bb-noti-unread-pill#bbNotiUnreadPill 0 mới
+            span.bb-socket-live-pill#bbSocketLiveBadge(title="Kênh Socket.IO Realtime Quản trị")
+              span.bb-socket-dot
+              span#bbSocketLiveText Đang nối...
+          .bb-noti-actions
+            button.bb-noti-action-btn(
+              type="button",
+              onclick="window.markAllBbNotificationsRead()",
+              title="Đánh dấu tất cả là đã đọc"
+            )
+              i.fa-solid.fa-check-double
+              span Đọc hết
+            button.bb-noti-action-icon(
+              type="button",
+              onclick="window.fetchBbNotifications(true)",
+              title="Làm mới thông báo"
+            )
+              i.fa-solid.fa-rotate-right
+
+        //- Thanh Tab lọc nhanh 4 cột vừa khít (không bao giờ hiện thanh cuộn ngang)
+        .bb-noti-tabs
+          button.bb-noti-tab.bb-noti-tab--all.is-active(type="button", data-tab="tat-ca", onclick="window.switchBbNotiTab('tat-ca')")
+            i.fa-solid.fa-layer-group
+            span Tất cả
+          button.bb-noti-tab.bb-noti-tab--unread(type="button", data-tab="chua-doc", onclick="window.switchBbNotiTab('chua-doc')")
+            i.fa-solid.fa-circle-dot
+            span Chưa đọc
+          button.bb-noti-tab.bb-noti-tab--order(type="button", data-tab="don-hang", onclick="window.switchBbNotiTab('don-hang')")
+            i.fa-solid.fa-receipt
+            span Đơn hàng
+          button.bb-noti-tab.bb-noti-tab--sys(type="button", data-tab="he-thong", onclick="window.switchBbNotiTab('he-thong')")
+            i.fa-solid.fa-fire-burner
+            span Bếp &amp; Kho
+
+        //- Danh sách thông báo
+        .bb-noti-list#bbNotiList
+          .bb-noti-loading
+            i.fa-solid.fa-circle-notch.fa-spin
+            span Đang tải thông báo sự kiện...
+
+        //- Footer
+        .bb-noti-footer
+          a.bb-noti-footer-link(href="/admin/don-hang")
+            i.fa-solid.fa-receipt
+            span Xem tất cả đơn hàng trong hệ thống
+
+    //- Thông tin Quản trị viên
     .admin-topbar-profile
       .admin-topbar-profile-info
         strong.admin-topbar-name= locals.nguoiDung ? locals.nguoiDung.hoTen : 'Quản trị viên'
         span.admin-topbar-role= locals.nguoiDung && locals.nguoiDung.vaiTro === 'admin' ? 'Quản trị viên' : 'Nhân viên'
-      .admin-topbar-avatar= locals.nguoiDung ? locals.nguoiDung.hoTen.charAt(0).toUpperCase() : 'A'
+      if locals.nguoiDung && locals.nguoiDung.anhDaiDien
+        img.admin-topbar-avatar(src=locals.nguoiDung.anhDaiDien, alt=locals.nguoiDung.hoTen, style="object-fit: cover;", onerror="this.style.display='none'")
+      else
+        .admin-topbar-avatar= locals.nguoiDung ? locals.nguoiDung.hoTen.charAt(0).toUpperCase() : 'A'
+
+style.
+  @keyframes bbBellShake {
+    0%, 100% { transform: rotate(0); }
+    15% { transform: rotate(16deg); }
+    30% { transform: rotate(-14deg); }
+    45% { transform: rotate(11deg); }
+    60% { transform: rotate(-8deg); }
+    75% { transform: rotate(4deg); }
+  }
+  @keyframes bbNotiPop {
+    from { opacity: 0; transform: translateY(-8px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .bb-noti-wrapper {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+  .bb-noti-bell-btn {
+    position: relative;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1.5px solid #E2D5C8;
+    background: #FAF6F1;
+    color: #4A3E3D;
+    font-size: 16.5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .bb-noti-bell-btn:hover,
+  .bb-noti-bell-btn.is-active {
+    background: #F3E5D8;
+    border-color: #C98F91;
+    color: #C98F91;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(201, 143, 145, 0.22);
+  }
+  .bb-noti-bell-btn.is-ringing i {
+    animation: bbBellShake 0.85s ease;
+  }
+  .bb-noti-badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #E53935, #D32F2F);
+    color: #FFFFFF;
+    font-size: 10.5px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #FFFFFF;
+    box-shadow: 0 2px 6px rgba(211, 47, 47, 0.45);
+    line-height: 1;
+  }
+
+  /* HỘP DROPDOWN THÔNG BÁO CAO CẤP ĐA SẮC */
+  .bb-noti-dropdown {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    width: 440px;
+    max-width: calc(100vw - 24px);
+    background: #FFFFFF;
+    border: 2px solid #8D7B6F;
+    border-radius: 18px;
+    box-shadow: 0 22px 58px rgba(43, 35, 33, 0.24);
+    z-index: 9995;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .bb-noti-dropdown.is-open {
+    display: flex;
+    animation: bbNotiPop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .bb-noti-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 12px 14px 10px;
+    background: linear-gradient(135deg, #FFFBF8 0%, #F7EFE7 100%);
+    border-bottom: 1.5px solid #EAE0D5;
+  }
+  .bb-noti-title-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+  .bb-noti-title {
+    margin: 0;
+    font-family: 'Playfair Display', serif;
+    font-size: 17.5px;
+    font-weight: 700;
+    color: #382D2C;
+    white-space: nowrap;
+  }
+  .bb-noti-unread-pill {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #FDE8E8;
+    color: #C62828;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .bb-socket-live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #F3EFEA;
+    color: #8D7B6F;
+    border: 1px solid #E3D8CC;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: all 0.25s ease;
+  }
+  .bb-socket-live-pill.is-online {
+    background: #ECFDF3;
+    color: #15803D;
+    border-color: #BBF7D0;
+  }
+  .bb-socket-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #A8A29E;
+  }
+  .bb-socket-live-pill.is-online .bb-socket-dot {
+    background: #22C55E;
+    box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.22);
+  }
+  .bb-noti-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .bb-noti-action-btn {
+    border: 1px solid #DFD3C7;
+    background: #FFFFFF;
+    color: #5A4D4A;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 5px 9px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    transition: all 0.18s;
+  }
+  .bb-noti-action-btn:hover {
+    background: #4A3E3D;
+    color: #FFF8F0;
+    border-color: #4A3E3D;
+  }
+  .bb-noti-action-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border: 1px solid #DFD3C7;
+    background: #FFFFFF;
+    color: #5A4D4A;
+    font-size: 11.5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.18s;
+  }
+  .bb-noti-action-icon:hover {
+    background: #F3E5D8;
+    color: #C98F91;
+  }
+
+  /* TABS LỌC NHANH 4 CỘT ĐA SẮC (KHÔNG THANH CUỘN NGANG) */
+  .bb-noti-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+    padding: 8px 12px;
+    background: #FAF6F1;
+    border-bottom: 1.5px solid #EAE0D5;
+    overflow: hidden;
+  }
+  .bb-noti-tab {
+    border: 1px solid transparent;
+    background: transparent;
+    color: #6B5B57;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 6px 4px;
+    border-radius: 10px;
+    cursor: pointer;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    transition: all 0.18s ease;
+  }
+  .bb-noti-tab i { font-size: 10.5px; }
+  .bb-noti-tab:hover {
+    background: #EFE6DC;
+    color: #382D2C;
+  }
+  .bb-noti-tab--all.is-active {
+    background: #FDE8E8;
+    color: #B85D60;
+    border-color: #E6B8BA;
+  }
+  .bb-noti-tab--unread.is-active {
+    background: #FFF1F2;
+    color: #E11D48;
+    border-color: #FECDD3;
+  }
+  .bb-noti-tab--order.is-active {
+    background: #FFF7ED;
+    color: #C2410C;
+    border-color: #FED7AA;
+  }
+  .bb-noti-tab--sys.is-active {
+    background: #ECFDF5;
+    color: #047857;
+    border-color: #A7F3D0;
+  }
+  .bb-noti-tag-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 1.5px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  /* DANH SÁCH THÔNG BÁO */
+  .bb-noti-list {
+    max-height: 410px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    background: #FFFFFF;
+  }
+  .bb-noti-list::-webkit-scrollbar { width: 6px; }
+  .bb-noti-list::-webkit-scrollbar-thumb { background: #D6CBC1; border-radius: 6px; }
+
+  .bb-noti-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 11px 14px;
+    text-decoration: none;
+    color: #382D2C;
+    border-bottom: 1px solid #F5EFEA;
+    cursor: pointer;
+    transition: background 0.16s ease;
+    position: relative;
+  }
+  .bb-noti-item:hover {
+    background: #FAF5F0;
+  }
+  .bb-noti-item.is-unread {
+    background: #FFF9F6;
+  }
+  .bb-noti-item.is-unread:hover {
+    background: #FDF1EC;
+  }
+
+  /* Avatar tròn + Huy hiệu góc dưới phải chuẩn Facebook */
+  .bb-noti-avatar-wrap {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+    flex-shrink: 0;
+  }
+  .bb-noti-sub-badge {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9.5px;
+    color: #FFFFFF;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.18);
+  }
+
+  .bb-noti-content {
+    flex: 1;
+    min-width: 0;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: #4A3E3D;
+  }
+  .bb-noti-content strong {
+    color: #221B19;
+    font-weight: 700;
+  }
+  .bb-noti-time {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #8D7B6F;
+  }
+  .bb-noti-item.is-unread .bb-noti-time {
+    color: #C97A7D;
+    font-weight: 700;
+  }
+  .bb-noti-unread-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #D96B6E;
+    box-shadow: 0 0 0 3px rgba(217, 107, 110, 0.18);
+    flex-shrink: 0;
+    align-self: center;
+  }
+  .bb-noti-empty, .bb-noti-loading {
+    padding: 36px 20px;
+    text-align: center;
+    color: #8D7B6F;
+    font-size: 12.5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .bb-noti-empty i, .bb-noti-loading i {
+    font-size: 26px;
+    color: #C98F91;
+  }
+  .bb-noti-footer {
+    padding: 9px 14px;
+    background: #FAF7F3;
+    border-top: 1.5px solid #EAE0D5;
+    text-align: center;
+  }
+  .bb-noti-footer-link {
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 700;
+    color: #5A4338;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .bb-noti-footer-link:hover {
+    color: #C98F91;
+  }
+
+script.
+  (function () {
+    const READ_STORAGE_KEY = "chipchip_admin_noti_read_v1";
+    const LOCAL_EVENTS_KEY = "chipchip_admin_noti_events_v1";
+    let serverNotifications = [];
+    let currentTab = "tat-ca";
+
+    function getReadIds() {
+      try {
+        return new Set(JSON.parse(localStorage.getItem(READ_STORAGE_KEY) || "[]"));
+      } catch (e) {
+        return new Set();
+      }
+    }
+
+    function saveReadIds(setObj) {
+      try {
+        localStorage.setItem(READ_STORAGE_KEY, JSON.stringify(Array.from(setObj).slice(-200)));
+      } catch (e) {}
+    }
+
+    function getLocalEvents() {
+      try {
+        return JSON.parse(sessionStorage.getItem(LOCAL_EVENTS_KEY) || "[]");
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveLocalEvents(arr) {
+      try {
+        sessionStorage.setItem(LOCAL_EVENTS_KEY, JSON.stringify(arr.slice(0, 25)));
+      } catch (e) {}
+    }
+
+    // Cho phép mọi thao tác trên Admin (Thêm/Sửa/Xóa/Bật tắt/AI) bắn thông báo sự kiện tức thì vào Chuông
+    window.pushAdminNotification = function ({
+      titleHtml,
+      category = "he-thong",
+      type = "admin_action",
+      url = window.location.pathname,
+    }) {
+      if (!titleHtml) return;
+      const ev = {
+        id: "act_" + Date.now() + "_" + Math.floor(Math.random() * 999),
+        category,
+        type,
+        html: titleHtml,
+        url,
+        createdAt: new Date().toISOString(),
+        priority: 4,
+      };
+      const current = getLocalEvents();
+      current.unshift(ev);
+      saveLocalEvents(current);
+      renderNotificationCenter(true);
+      // Đồng bộ lại ngay số đếm trên Sidebar khi có sự kiện mới
+      setTimeout(() => window.fetchBbNotifications(false), 300);
+    };
+
+    function formatRelativeTime(isoDate) {
+      if (!isoDate) return "Vừa xong";
+      const diffSec = Math.max(0, Math.floor((Date.now() - new Date(isoDate).getTime()) / 1000));
+      if (diffSec < 45) return "Vừa xong";
+      const diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return `${diffMin} phút trước`;
+      const diffHour = Math.floor(diffMin / 60);
+      if (diffHour < 24) return `${diffHour} giờ trước`;
+      const diffDay = Math.floor(diffHour / 24);
+      if (diffDay < 30) return `${diffDay} ngày trước`;
+      const d = new Date(isoDate);
+      return d.toLocaleDateString("vi-VN");
+    }
+
+    function getIconStyleByType(type) {
+      const styles = {
+        order_pending: {
+          bg: "#FFF3E0",
+          color: "#E65100",
+          mainIcon: "fa-solid fa-bell-concierge",
+          subBg: "#FB8C00",
+          subIcon: "fa-solid fa-clock",
+        },
+        order_cooking: {
+          bg: "#F3E5F5",
+          color: "#8E24AA",
+          mainIcon: "fa-solid fa-fire-burner",
+          subBg: "#AB47BC",
+          subIcon: "fa-solid fa-drumstick-bite",
+        },
+        order_shipping: {
+          bg: "#E3F2FD",
+          color: "#1565C0",
+          mainIcon: "fa-solid fa-truck-fast",
+          subBg: "#1E88E5",
+          subIcon: "fa-solid fa-location-dot",
+        },
+        order_done: {
+          bg: "#E8F5E9",
+          color: "#2E7D32",
+          mainIcon: "fa-solid fa-sack-dollar",
+          subBg: "#43A047",
+          subIcon: "fa-solid fa-check",
+        },
+        order_cancel: {
+          bg: "#FFEBEE",
+          color: "#C62828",
+          mainIcon: "fa-solid fa-file-circle-xmark",
+          subBg: "#E53935",
+          subIcon: "fa-solid fa-xmark",
+        },
+        stock_out: {
+          bg: "#FFEBEE",
+          color: "#C62828",
+          mainIcon: "fa-solid fa-triangle-exclamation",
+          subBg: "#D32F2F",
+          subIcon: "fa-solid fa-box-open",
+        },
+        stock_low: {
+          bg: "#FFF8E1",
+          color: "#F57F17",
+          mainIcon: "fa-solid fa-boxes-stacked",
+          subBg: "#FFA000",
+          subIcon: "fa-solid fa-exclamation",
+        },
+        voucher_active: {
+          bg: "#FCE4EC",
+          color: "#AD1457",
+          mainIcon: "fa-solid fa-ticket",
+          subBg: "#C98F91",
+          subIcon: "fa-solid fa-percent",
+        },
+        user_locked: {
+          bg: "#ECEFF1",
+          color: "#455A64",
+          mainIcon: "fa-solid fa-user-lock",
+          subBg: "#D32F2F",
+          subIcon: "fa-solid fa-lock",
+        },
+        user_new: {
+          bg: "#E8EAF6",
+          color: "#3949AB",
+          mainIcon: "fa-solid fa-user-plus",
+          subBg: "#5C6BC0",
+          subIcon: "fa-solid fa-heart",
+        },
+        admin_action: {
+          bg: "#FDF3E7",
+          color: "#6E5536",
+          mainIcon: "fa-solid fa-wand-magic-sparkles",
+          subBg: "#C98F91",
+          subIcon: "fa-solid fa-bolt",
+        },
+      };
+      return styles[type] || styles.admin_action;
+    }
+
+    function getMergedNotifications() {
+      const localEvs = getLocalEvents();
+      const map = new Map();
+      [...localEvs, ...serverNotifications].forEach((item) => {
+        if (item && item.id && !map.has(item.id)) {
+          map.set(item.id, item);
+        }
+      });
+      return Array.from(map.values());
+    }
+
+    function renderNotificationCenter(animateBell = false) {
+      const allItems = getMergedNotifications();
+      const readSet = getReadIds();
+      const unreadCount = allItems.filter((it) => !readSet.has(it.id)).length;
+
+      const badge = document.getElementById("bbNotiBadge");
+      const pill = document.getElementById("bbNotiUnreadPill");
+      const bellBtn = document.getElementById("bbNotiBellBtn");
+
+      if (badge) {
+        if (unreadCount > 0) {
+          badge.style.display = "inline-flex";
+          badge.textContent = unreadCount > 99 ? "99+" : String(unreadCount);
+        } else {
+          badge.style.display = "none";
+        }
+      }
+      if (pill) {
+        pill.textContent = unreadCount > 0 ? `${unreadCount} mới` : "Đã đọc hết";
+        pill.style.background = unreadCount > 0 ? "#FDE8E8" : "#E8F5E9";
+        pill.style.color = unreadCount > 0 ? "#C62828" : "#2E7D32";
+      }
+      if (animateBell && bellBtn) {
+        bellBtn.classList.remove("is-ringing");
+        void bellBtn.offsetWidth;
+        bellBtn.classList.add("is-ringing");
+      }
+
+      const listEl = document.getElementById("bbNotiList");
+      if (!listEl) return;
+
+      const filtered = allItems.filter((it) => {
+        if (currentTab === "chua-doc") return !readSet.has(it.id);
+        if (currentTab === "don-hang") return it.category === "don-hang";
+        if (currentTab === "he-thong") return it.category === "he-thong";
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="bb-noti-empty">
+            <i class="fa-regular fa-bell-slash"></i>
+            <strong>Không có thông báo nào trong mục này</strong>
+            <span>Mọi sự kiện đơn hàng, kho bếp và thao tác mới sẽ hiển thị tại đây.</span>
+          </div>
+        `;
+        return;
+      }
+
+      const tagMetaByType = {
+        order_new: { accent: "#F59E0B", tagBg: "#FEF3C7", tagColor: "#B45309", tagText: "Cần duyệt ngay" },
+        order_cooking: { accent: "#9333EA", tagBg: "#F3E8FF", tagColor: "#7E22CE", tagText: "Đang chiên gà" },
+        order_shipping: { accent: "#2563EB", tagBg: "#DBEAFE", tagColor: "#1D4ED8", tagText: "Đang giao hàng" },
+        order_done: { accent: "#16A34A", tagBg: "#DCFCE7", tagColor: "#15803D", tagText: "Hoàn tất" },
+        order_cancel: { accent: "#DC2626", tagBg: "#FEE2E2", tagColor: "#B91C1C", tagText: "Đã hủy đơn" },
+        stock_out: { accent: "#DC2626", tagBg: "#FEE2E2", tagColor: "#B91C1C", tagText: "Hết hàng" },
+        stock_low: { accent: "#D97706", tagBg: "#FEF3C7", tagColor: "#B45309", tagText: "Sắp hết kho" },
+        voucher_active: { accent: "#DB2777", tagBg: "#FCE7F3", tagColor: "#BE185D", tagText: "Khuyến mãi" },
+        user_locked: { accent: "#475569", tagBg: "#E2E8F0", tagColor: "#334155", tagText: "Tài khoản khóa" },
+        user_new: { accent: "#4F46E5", tagBg: "#E0E7FF", tagColor: "#4338CA", tagText: "Khách mới" },
+        admin_action: { accent: "#C98F91", tagBg: "#FDE8E8", tagColor: "#B85D60", tagText: "Hệ thống" },
+      };
+
+      listEl.innerHTML = filtered
+        .map((it) => {
+          const isUnread = !readSet.has(it.id);
+          const st = getIconStyleByType(it.type);
+          const meta = tagMetaByType[it.type] || tagMetaByType.admin_action;
+          return `
+            <div class="bb-noti-item ${isUnread ? "is-unread" : ""}" style="border-left: 3.5px solid ${isUnread ? meta.accent : "transparent"};" onclick="window.handleBbNotiClick('${it.id}', '${it.url || "/admin"}')">
+              <div class="bb-noti-avatar-wrap" style="background:${st.bg};color:${st.color};box-shadow:0 3px 10px ${meta.accent}26;">
+                <i class="${st.mainIcon}"></i>
+                <span class="bb-noti-sub-badge" style="background:${st.subBg};">
+                  <i class="${st.subIcon}"></i>
+                </span>
+              </div>
+              <div class="bb-noti-content">
+                <div>${it.html}</div>
+                <div class="bb-noti-time" style="justify-content: space-between; margin-top: 5px;">
+                  <span style="display:inline-flex;align-items:center;gap:4px;">
+                    <i class="fa-regular fa-clock"></i>
+                    <span>${formatRelativeTime(it.createdAt)}</span>
+                  </span>
+                  <span class="bb-noti-tag-pill" style="background:${meta.tagBg};color:${meta.tagColor};">${meta.tagText}</span>
+                </div>
+              </div>
+              ${isUnread ? `<span class="bb-noti-unread-dot" style="background:${meta.accent};box-shadow:0 0 0 3px ${meta.accent}29;" title="Chưa đọc"></span>` : ""}
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    window.toggleBbNotiDropdown = function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      const dd = document.getElementById("bbNotiDropdown");
+      const btn = document.getElementById("bbNotiBellBtn");
+      if (!dd) return;
+      const isOpen = dd.classList.toggle("is-open");
+      if (btn) btn.classList.toggle("is-active", isOpen);
+      if (isOpen) {
+        window.fetchBbNotifications(false);
+      }
+    };
+
+    window.switchBbNotiTab = function (tab) {
+      currentTab = tab;
+      document.querySelectorAll(".bb-noti-tab").forEach((b) => {
+        b.classList.toggle("is-active", b.getAttribute("data-tab") === tab);
+      });
+      renderNotificationCenter(false);
+    };
+
+    window.markAllBbNotificationsRead = function () {
+      const readSet = getReadIds();
+      getMergedNotifications().forEach((it) => readSet.add(it.id));
+      saveReadIds(readSet);
+      renderNotificationCenter(false);
+    };
+
+    window.handleBbNotiClick = function (id, targetUrl) {
+      const readSet = getReadIds();
+      readSet.add(id);
+      saveReadIds(readSet);
+      renderNotificationCenter(false);
+
+      const dd = document.getElementById("bbNotiDropdown");
+      if (dd) dd.classList.remove("is-open");
+
+      if (!targetUrl) return;
+      if (typeof window.bbTryOpenModalInPlace === "function" && window.bbTryOpenModalInPlace(targetUrl)) {
+        return;
+      }
+      if (typeof window.triggerBbPageTransition === "function") {
+        window.triggerBbPageTransition(targetUrl, "Đang mở chi tiết thông báo...");
+      } else {
+        window.location.href = targetUrl;
+      }
+    };
+
+    // Cập nhật Realtime các Badge đếm số lượng trên Sidebar trái
+    window.updateBbSidebarBadges = function (counts) {
+      if (!counts) return;
+
+      function applyBadge(id, text, styleClass, tooltip) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (!text && text !== 0) {
+          el.style.display = "none";
+          return;
+        }
+        el.className = "bb-sidebar-badge " + styleClass;
+        el.textContent = String(text);
+        if (tooltip) el.title = tooltip;
+        el.style.display = "inline-flex";
+      }
+
+      // 1. Quản lý đơn hàng: Ưu tiên hiện số đơn chờ duyệt (Đỏ nhấp nháy), nếu không có thì hiện đơn đang xử lý hoặc tổng đơn
+      if (counts.donChoDuyet > 0) {
+        applyBadge(
+          "sbBadgeDonHang",
+          `${counts.donChoDuyet} chờ`,
+          "bb-sidebar-badge--urgent",
+          `Có ${counts.donChoDuyet} đơn hàng mới đang chờ bạn xác nhận!`
+        );
+      } else if (counts.donDangXuLy > 0) {
+        applyBadge(
+          "sbBadgeDonHang",
+          counts.donDangXuLy,
+          "bb-sidebar-badge--warn",
+          `Đang có ${counts.donDangXuLy} đơn hàng đang chiên/giao`
+        );
+      } else if (counts.tongDonHang > 0) {
+        applyBadge("sbBadgeDonHang", counts.tongDonHang, "bb-sidebar-badge--soft", "Tổng số đơn hàng");
+      }
+
+      // 2. Quản lý sản phẩm: Nếu có món hết hàng / sắp hết thì báo cam/đỏ, ngược lại hiện tổng món
+      if (counts.monCanXuLy > 0) {
+        applyBadge(
+          "sbBadgeSanPham",
+          `${counts.monCanXuLy} sắp hết`,
+          "bb-sidebar-badge--urgent",
+          `Có ${counts.monCanXuLy} món ăn sắp hết hoặc hết hàng cần bổ sung!`
+        );
+      } else if (counts.tongSanPham > 0) {
+        applyBadge("sbBadgeSanPham", counts.tongSanPham, "bb-sidebar-badge--soft", "Tổng số món ăn trong bếp");
+      }
+
+      // 3. Quản lý danh mục
+      if (counts.tongDanhMuc > 0) {
+        applyBadge("sbBadgeDanhMuc", counts.tongDanhMuc, "bb-sidebar-badge--soft", "Số danh mục thực đơn");
+      }
+
+      // 4. Mã khuyến mãi
+      if (counts.voucherDangChay > 0) {
+        applyBadge(
+          "sbBadgeKhuyenMai",
+          counts.voucherDangChay,
+          "bb-sidebar-badge--soft",
+          `${counts.voucherDangChay} mã giảm giá đang áp dụng`
+        );
+      }
+
+      // 5. Quản lý người dùng: Nếu có tài khoản bị khóa thì nhắc nhẹ, ngược lại hiện tổng tài khoản
+      if (counts.taiKhoanBiKhoa > 0) {
+        applyBadge(
+          "sbBadgeNguoiDung",
+          `${counts.taiKhoanBiKhoa} khóa`,
+          "bb-sidebar-badge--warn",
+          `Có ${counts.taiKhoanBiKhoa} tài khoản đang bị khóa`
+        );
+      } else if (counts.tongNguoiDung > 0) {
+        applyBadge("sbBadgeNguoiDung", counts.tongNguoiDung, "bb-sidebar-badge--soft", "Tổng số tài khoản");
+      }
+
+      // 6. Báo cáo & Thống kê: Hiện huy hiệu nếu đang có đơn chờ duyệt
+      if (counts.donChoDuyet > 0) {
+        applyBadge(
+          "sbBadgeTongQuan",
+          `${counts.donChoDuyet} mới`,
+          "bb-sidebar-badge--live",
+          `Có ${counts.donChoDuyet} đơn hàng mới cần xử lý`
+        );
+      } else {
+        const elTq = document.getElementById("sbBadgeTongQuan");
+        if (elTq) elTq.style.display = "none";
+      }
+    };
+
+    window.fetchBbNotifications = async function (animate = false) {
+      try {
+        const res = await fetch("/admin/api/thong-bao", {
+          headers: { Accept: "application/json" },
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (json && json.data) {
+          if (Array.isArray(json.data.danhSach)) {
+            serverNotifications = json.data.danhSach;
+            renderNotificationCenter(animate);
+          }
+          if (json.data.sidebarCounts) {
+            window.updateBbSidebarBadges(json.data.sidebarCounts);
+          }
+        }
+      } catch (err) {}
+    };
+
+    document.addEventListener("click", function (e) {
+      const wrap = document.getElementById("bbNotiWrapper");
+      const dd = document.getElementById("bbNotiDropdown");
+      const btn = document.getElementById("bbNotiBellBtn");
+      if (wrap && dd && !wrap.contains(e.target)) {
+        dd.classList.remove("is-open");
+        if (btn) btn.classList.remove("is-active");
+      }
+    });
+
+    function ketNoiSocketAdminRealtime() {
+      if (typeof window.io !== "function") return;
+      const livePill = document.getElementById("bbSocketLiveBadge");
+      const liveText = document.getElementById("bbSocketLiveText");
+
+      try {
+        const socket = window.io("/admin", {
+          withCredentials: true,
+          transports: ["websocket", "polling"],
+          reconnectionAttempts: 10,
+          reconnectionDelay: 2500,
+        });
+        window.chipchipAdminSocket = socket;
+
+        socket.on("connect", function () {
+          if (livePill) livePill.classList.add("is-online");
+          if (liveText) liveText.textContent = "Live";
+        });
+
+        socket.on("admin:ket-noi-thanh-cong", function (info) {
+          if (livePill) {
+            livePill.classList.add("is-online");
+            livePill.title = `Socket.IO Realtime đang bật (${info?.soAdminTrucTuyen || 1} quản trị viên trực tuyến)`;
+          }
+          if (liveText) liveText.textContent = "Live";
+        });
+
+        socket.on("disconnect", function () {
+          if (livePill) livePill.classList.remove("is-online");
+          if (liveText) liveText.textContent = "Mất kết nối";
+        });
+
+        socket.on("admin:su-kien-moi", function (suKien) {
+          if (!suKien) return;
+          if (typeof window.pushAdminNotification === "function") {
+            window.pushAdminNotification({
+              tieuDe: suKien.tieuDe || "Sự kiện mới",
+              noiDung: suKien.noiDung || "",
+              duongDan: suKien.duongDan || "/admin",
+              loai: suKien.loai || "he-thong",
+            });
+          }
+          // Đồng bộ ngay lập tức số đếm Badge Sidebar & danh sách thông báo
+          window.fetchBbNotifications(true);
+          // Thông báo cho trang Dashboard (nếu đang mở) tự cập nhật biểu đồ & KPI
+          window.dispatchEvent(new CustomEvent("chipchip:realtime-update", { detail: suKien }));
+        });
+      } catch (err) {
+        console.warn("[Socket.IO Admin] Không thể khởi tạo kết nối realtime:", err);
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+      window.fetchBbNotifications(true);
+      ketNoiSocketAdminRealtime();
+      // Dự phòng đồng bộ định kỳ mỗi 60 giây nếu trình duyệt ngủ đông
+      setInterval(() => window.fetchBbNotifications(false), 60000);
+    });
+  })();

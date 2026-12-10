@@ -69,16 +69,18 @@ class ThanhToanController {
       }
 
       const danhSachMonChuanHoa = danhSachMon.map((item) => ({
-        maSanPham: item.id,
-        soLuong: Number(item.soLuong) || 1,
+        maSanPham: item.id || item.maSanPham,
+        soLuong: Math.max(1, Number(item.soLuong) || 1),
         khauPhan: item.khauPhan ? String(item.khauPhan).trim() : "",
         doCay: item.doCay ? String(item.doCay).trim() : "",
+        capDoCay: item.capDoCay || item.doCay || "",
         ghiChu: item.ghiChu ? String(item.ghiChu).trim() : "",
       }));
 
-      // Kiểm tra tính tiền giảm giá thật từ Database (hỗ trợ chọn nhiều khuyến mãi qua checkbox)
+      // Kiểm tra tính tiền giảm giá thật từ Database (hỗ trợ chọn từ checkbox ở trang thanh toán, tối đa 1 mã hợp lệ)
       let tienGiamGia = 0;
       let maGiamGiaChuan = "";
+      let voucherDaApDungId = null;
       const danhSachMa = [
         ...new Set(
           String(maGiamGia || "")
@@ -89,19 +91,17 @@ class ThanhToanController {
       ];
 
       if (danhSachMa.length > 0) {
-        // Tính tổng tiền các món từ giá thật trong DB
+        // Tính tổng tiền các món từ giá thật trong DB (bao gồm biến thể kích cỡ)
         let tongTienMon = 0;
         for (const item of danhSachMonChuanHoa) {
           const sp = await SanPham.findById(item.maSanPham);
           if (sp) {
-            const gia = (sp.giaKhuyenMai && sp.giaKhuyenMai > 0) ? sp.giaKhuyenMai : sp.giaGoc;
+            const gia = donHangService.tinhGiaThucTeMon(sp, item.khauPhan);
             tongTienMon += gia * item.soLuong;
           }
         }
 
         const homNay = new Date();
-        const maHopLe = [];
-
         for (const code of danhSachMa) {
           const voucher = await KhuyenMai.findOne({
             maCode: code,
@@ -114,6 +114,7 @@ class ThanhToanController {
           });
 
           if (!voucher) continue;
+          if (voucher.ngayBatDau && new Date(voucher.ngayBatDau) > homNay) continue;
           if (voucher.soLuong && (voucher.daSuDung || 0) >= voucher.soLuong) continue;
 
           if (tongTienMon >= (voucher.donHangToiThieu || 0)) {
@@ -127,18 +128,13 @@ class ThanhToanController {
               giamChoMa = voucher.giaTriGiam;
             }
 
-            tienGiamGia += giamChoMa;
-            maHopLe.push(voucher.maCode);
-            await KhuyenMai.findByIdAndUpdate(voucher._id, { $inc: { daSuDung: 1 } });
+            tienGiamGia = Math.min(giamChoMa, tongTienMon);
+            maGiamGiaChuan = voucher.maCode;
+            voucherDaApDungId = voucher._id;
             // Mỗi đơn chỉ áp dụng tối đa 1 mã khuyến mãi
             break;
           }
         }
-
-        if (tienGiamGia > tongTienMon) {
-          tienGiamGia = tongTienMon;
-        }
-        maGiamGiaChuan = maHopLe.join(", ");
       }
 
       const donHangMoi = await donHangService.taoDonHang({
@@ -157,7 +153,12 @@ class ThanhToanController {
         phuongThucThanhToan: phuongThucThanhToan || "tien-mat",
       });
 
-      // Set cookie cho phép hủy đơn trong thời gian quy định (30s để test)
+      // Chỉ tăng lượt đã sử dụng của mã khi tạo đơn hàng thành công
+      if (voucherDaApDungId) {
+        await KhuyenMai.findByIdAndUpdate(voucherDaApDungId, { $inc: { daSuDung: 1 } });
+      }
+
+      // Set cookie cho phép khách tự hủy đơn trong thời gian quy định (THOI_GIAN_HUY_DON_MS)
       res.cookie(`huy_don_${donHangMoi.maDonHang}`, Date.now().toString(), {
         maxAge: THOI_GIAN_HUY_DON_MS,
         httpOnly: false,
@@ -177,7 +178,7 @@ class ThanhToanController {
       });
     } catch (error) {
       console.error("[LỖI ĐẶT HÀNG]:", error);
-      return res.status(500).json({
+      return res.status(400).json({
         thanhCong: false,
         thongBao: error.message || "Đặt hàng thất bại, vui lòng thử lại!",
       });
@@ -230,11 +231,18 @@ class ThanhToanController {
   async xacNhanThanhToan(req, res) {
     try {
       const { maDonHang } = req.body;
+      const donCheck = await DonHang.findOne({ maDonHang });
+      if (!donCheck) {
+        return res.status(404).json({ thanhCong: false, thongBao: "Không tìm thấy đơn hàng" });
+      }
+      if (donCheck.trangThaiDonHang === "da-huy") {
+        return res.status(400).json({ thanhCong: false, thongBao: "Đơn hàng đã bị hủy, không thể xác nhận thanh toán" });
+      }
       const donHang = await DonHang.findOneAndUpdate(
         { maDonHang },
         {
           trangThaiThanhToan: "da-thanh-toan",
-          trangThaiDonHang: "da-xac-nhan",
+          ...(donCheck.trangThaiDonHang === "cho-xac-nhan" ? { trangThaiDonHang: "da-xac-nhan" } : {}),
         },
         { returnDocument: "after" }
       );
@@ -350,10 +358,16 @@ class ThanhToanController {
         return res.status(404).json({ hopLe: false, thongBao: "Mã giảm giá không tồn tại hoặc đã hết hạn!" });
       }
 
-      // Kiểm tra hạn sử dụng
+      // Kiểm tra hạn sử dụng & lượt sử dụng
       const homNay = new Date();
+      if (voucher.ngayBatDau && new Date(voucher.ngayBatDau) > homNay) {
+        return res.status(400).json({ hopLe: false, thongBao: "Mã giảm giá chưa đến ngày bắt đầu áp dụng!" });
+      }
       if (voucher.ngayKetThuc && new Date(voucher.ngayKetThuc) < homNay) {
         return res.status(400).json({ hopLe: false, thongBao: "Mã giảm giá này đã hết hạn sử dụng!" });
+      }
+      if (voucher.soLuong > 0 && (voucher.daSuDung || 0) >= voucher.soLuong) {
+        return res.status(400).json({ hopLe: false, thongBao: "Mã giảm giá đã hết lượt sử dụng!" });
       }
 
       // Kiểm tra đơn hàng tối thiểu

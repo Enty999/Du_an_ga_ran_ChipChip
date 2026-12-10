@@ -3,9 +3,27 @@ const KhuyenMai = require("../models/khuyen-mai.model");
 
 class KhuyenMaiService {
   /**
+   * Tự động đồng bộ trạng thái "het-han" cho các mã đã quá ngày kết thúc hoặc hết lượt dùng
+   */
+  async dongBoTrangThaiHetHan() {
+    const homNay = new Date();
+    await KhuyenMai.updateMany(
+      {
+        trangThai: "hoat-dong",
+        $or: [
+          { ngayKetThuc: { $ne: null, $lt: homNay } },
+          { $expr: { $gte: ["$daSuDung", "$soLuong"] } },
+        ],
+      },
+      { $set: { trangThai: "het-han" } }
+    );
+  }
+
+  /**
    * Lấy danh sách khuyến mãi
    */
   async layDanhSach(dieuKien = {}, sapXep = { createdAt: -1 }) {
+    await this.dongBoTrangThaiHetHan();
     return await KhuyenMai.find(dieuKien).sort(sapXep).lean();
   }
 
@@ -17,10 +35,11 @@ class KhuyenMaiService {
   }
 
   /**
-   * Lấy theo mã code
+   * Lấy theo mã code (Chỉ lấy mã còn hiệu lực)
    */
   async layTheoCode(maCode) {
     if (!maCode) return null;
+    await this.dongBoTrangThaiHetHan();
     return await KhuyenMai.findOne({
       maCode: maCode.trim().toUpperCase(),
       trangThai: "hoat-dong",
@@ -67,10 +86,11 @@ class KhuyenMaiService {
   }
 
   /**
-   * Cập nhật khuyến mãi
+   * Cập nhật khuyến mãi (Hỗ trợ đổi cả maCode và kiểm tra trùng)
    */
   async capNhat(id, duLieu) {
     const {
+      maCode,
       tieuDe,
       moTa,
       loaiGiamGia,
@@ -83,15 +103,49 @@ class KhuyenMaiService {
       trangThai,
     } = duLieu;
 
+    const hienTai = await KhuyenMai.findById(id);
+    if (!hienTai) {
+      return null;
+    }
+
+    if (soLuong !== undefined && soLuong !== "" && Number(soLuong) < (hienTai.daSuDung || 0)) {
+      throw new Error(
+        `Số lượng phát hành (${soLuong}) không thể nhỏ hơn số lượt khách đã sử dụng (${hienTai.daSuDung})!`
+      );
+    }
+
+    const ngayKtKiemTra =
+      ngayKetThuc !== undefined
+        ? ngayKetThuc
+          ? new Date(ngayKetThuc)
+          : null
+        : hienTai.ngayKetThuc;
+    if ((trangThai || hienTai.trangThai) === "hoat-dong" && ngayKtKiemTra && new Date(ngayKtKiemTra) < new Date()) {
+      throw new Error("Mã đã quá ngày kết thúc — vui lòng gia hạn Ngày kết thúc trước khi đặt Đang áp dụng!");
+    }
+
+    let codeUpper;
+    if (maCode && maCode.trim()) {
+      codeUpper = maCode.trim().toUpperCase();
+      const trungCode = await KhuyenMai.findOne({
+        maCode: codeUpper,
+        _id: { $ne: id },
+      });
+      if (trungCode) {
+        throw new Error(`Mã khuyến mãi '${codeUpper}' đã được sử dụng!`);
+      }
+    }
+
     return await KhuyenMai.findByIdAndUpdate(
       id,
       {
+        ...(codeUpper && { maCode: codeUpper }),
         ...(tieuDe && { tieuDe: tieuDe.trim() }),
         ...(moTa !== undefined && { moTa: moTa.trim() }),
         ...(loaiGiamGia && { loaiGiamGia }),
         ...(giaTriGiam !== undefined && { giaTriGiam: Number(giaTriGiam) }),
-        ...(giamToiDa !== undefined && { giamToiDa: Number(giamToiDa) }),
-        ...(donHangToiThieu !== undefined && { donHangToiThieu: Number(donHangToiThieu) }),
+        ...(giamToiDa !== undefined && { giamToiDa: Number(giamToiDa) || 0 }),
+        ...(donHangToiThieu !== undefined && { donHangToiThieu: Number(donHangToiThieu) || 0 }),
         ...(soLuong !== undefined && { soLuong: Number(soLuong) }),
         ...(ngayBatDau !== undefined && { ngayBatDau: ngayBatDau ? new Date(ngayBatDau) : new Date() }),
         ...(ngayKetThuc !== undefined && { ngayKetThuc: ngayKetThuc ? new Date(ngayKetThuc) : null }),
@@ -102,16 +156,38 @@ class KhuyenMaiService {
   }
 
   /**
-   * Xóa khuyến mãi
+   * Xóa khuyến mãi (Chặn xóa nếu mã đã có khách áp dụng để giữ lịch sử đối soát)
    */
   async xoa(id) {
+    const km = await KhuyenMai.findById(id);
+    if (!km) {
+      throw new Error("Không tìm thấy mã khuyến mãi cần xóa!");
+    }
+    if ((km.daSuDung || 0) > 0) {
+      throw new Error(
+        `Mã "${km.maCode}" đã được áp dụng cho ${km.daSuDung} đơn hàng — vui lòng gạt Tạm dừng thay vì xóa!`
+      );
+    }
     return await KhuyenMai.findByIdAndDelete(id);
   }
 
   /**
-   * Đổi trạng thái nhanh voucher (hoat-dong / tam-dung / het-han)
+   * Đổi trạng thái nhanh voucher (Chặn bật lại mã đã hết hạn hoặc hết lượt nếu chưa gia hạn)
    */
   async doiTrangThai(id, trangThaiMoi) {
+    const km = await KhuyenMai.findById(id);
+    if (!km) {
+      throw new Error("Không tìm thấy mã khuyến mãi!");
+    }
+    if (trangThaiMoi === "hoat-dong") {
+      const homNay = new Date();
+      if (km.ngayKetThuc && new Date(km.ngayKetThuc) < homNay) {
+        throw new Error("Mã đã quá hạn sử dụng — vui lòng bấm Sửa để gia hạn ngày kết thúc trước khi bật!");
+      }
+      if (km.soLuong > 0 && (km.daSuDung || 0) >= km.soLuong) {
+        throw new Error("Mã đã hết lượt phát hành — vui lòng bấm Sửa để tăng số lượng trước khi bật!");
+      }
+    }
     return await KhuyenMai.findByIdAndUpdate(
       id,
       { trangThai: trangThaiMoi },
@@ -121,4 +197,3 @@ class KhuyenMaiService {
 }
 
 module.exports = new KhuyenMaiService();
-

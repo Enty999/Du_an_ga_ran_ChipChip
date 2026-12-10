@@ -76,7 +76,17 @@ block content
                 //- Tên danh mục
                 td(style="text-align: left;")
                   div(style="display: flex; align-items: center; gap: 9px;")
-                    span(style="width: 8px; height: 8px; border-radius: 50%; background: " + (dm.trangThai === 'hien-thi' ? '#8E9F8E' : '#E53935') + "; flex-shrink: 0; display: inline-block;")
+                    if dm.hinhAnh
+                      img(
+                        src=dm.hinhAnh,
+                        alt=dm.tenDanhMuc,
+                        title="Nhấn để phóng to ảnh danh mục",
+                        onclick=`window.openImageLightbox(this.src, 'Danh mục: ${dm.tenDanhMuc.replace(/'/g, "\\'")}')`,
+                        style="width: 34px; height: 34px; border-radius: 7px; object-fit: cover; border: 1.5px solid #DFD3C7; cursor: zoom-in;",
+                        onerror="this.style.display='none'"
+                      )
+                    else
+                      span(style="width: 8px; height: 8px; border-radius: 50%; background: " + (dm.trangThai === 'hien-thi' ? '#8E9F8E' : '#E53935') + "; flex-shrink: 0; display: inline-block;")
                     span.fw-bold(style="color: #4A3E3D; font-size: 13.5px;")= dm.tenDanhMuc
 
                 //- Slug tĩnh
@@ -123,19 +133,25 @@ block content
                       data-slug=dm.slug,
                       data-trangthai=dm.trangThai,
                       data-bieutuong=dm.bieuTuong || 'restaurant_menu',
+                      data-hinhanh=dm.hinhAnh || '',
                       data-mota=dm.moTa || '',
                       onclick="moModalSuaDanhMuc(this)"
                     )
                       i.fa-solid.fa-pen-to-square
 
-                    //- Nút Xóa (RESTful DELETE)
-                    form.form-xac-nhan-xoa.m-0(
-                      action=`/admin/api/danh-muc/${dm._id}`,
-                      method="POST",
-                      data-ten-muc=dm.tenDanhMuc
-                    )
-                      button.btn-mini-action.btn-mini-delete(type="submit", title="Xóa danh mục")
-                        i.fa-solid.fa-trash-can
+                    //- Nút Xóa (Khóa khi đang có món ăn liên kết + Tooltip giải thích rõ)
+                    if (dm.soLuongMon || 0) > 0
+                      span.bb-locked-wrap(data-bb-tip=`Không thể xóa vì đang có ${dm.soLuongMon} món ăn thuộc danh mục này`)
+                        button.btn-mini-action.btn-mini-delete.btn-mini-locked(type="button", disabled)
+                          i.fa-solid.fa-trash-can
+                    else
+                      form.form-xac-nhan-xoa.m-0(
+                        action=`/admin/api/danh-muc/${dm._id}`,
+                        method="POST",
+                        data-ten-muc=dm.tenDanhMuc
+                      )
+                        button.btn-mini-action.btn-mini-delete(type="submit", title="Xóa danh mục")
+                          i.fa-solid.fa-trash-can
           else
             tr
               td(colspan="7", style="text-align: center; padding: 45px 20px; color: #888;")
@@ -144,10 +160,10 @@ block content
                 p.small.text-muted Nhấn nút "Thêm danh mục mới" để bắt đầu thiết lập thực đơn.
 
   //- ========================================================
-  //- 3. POPUP MODAL THÊM DANH MỤC MỚI (CHUẨN 1 MÀN HÌNH BATHBOOM)
+  //- 3. POPUP MODAL THÊM DANH MỤC MỚI (BỐ CỤC CÂN ĐỐI 1 MÀN HÌNH + AI STUDIO)
   //- ========================================================
   .modal-overlay#modalThemDanhMuc(onclick="handleBackdropClick(event, 'modalThemDanhMuc')")
-    .modal-box.modal-box--sm
+    .modal-box
       .modal-header
         .d-flex.align-items-center.gap-2
           .modal-header-icon(style="background: #FDE8E8; color: #C98F91;")
@@ -158,8 +174,8 @@ block content
         button.modal-close-btn(type="button", onclick="closeAdminModal('modalThemDanhMuc')", title="Đóng cửa sổ") &times;
 
       form(action="/admin/api/danh-muc", method="POST", onsubmit="event.preventDefault(); window.xuLiSubmitModalRestful(this, { method: 'POST', modalId: 'modalThemDanhMuc' })")
-        .modal-body
-          .form-grid-modal
+        .modal-body(style="padding: 16px 22px !important;")
+          .form-grid-modal(style="gap: 10px 14px !important;")
             //- Tên danh mục
             .form-group-modal.col-full
               label.form-label-with-icon
@@ -167,41 +183,102 @@ block content
                   i.fa-solid.fa-tags
                 | Tên danh mục món 
                 span(style="color: #D32F2F; font-weight: 700;") *
-              input.form-control-custom(type="text", name="tenDanhMuc", placeholder="Ví dụ: Gà Giòn Truyền Thống, Burger, Đồ Uống...", required)
+              input#add_dm_tenDanhMuc.form-control-custom(type="text", name="tenDanhMuc", placeholder="Ví dụ: Gà Giòn Truyền Thống, Burger, Đồ Uống...", required)
 
-            //- Thứ tự
-            .form-group-modal
-              label.form-label-with-icon
-                span.label-icon-badge.badge-yellow
-                  i.fa-solid.fa-arrow-down-1-9
-                | Thứ tự ưu tiên
-              input.form-control-custom(type="number", name="thuTu", value="1", min="0")
+            //- Hàng 3 cột: Thứ tự, Trạng thái & Biểu tượng Icon
+            .form-row-3col
+              .form-group-modal
+                label.form-label-with-icon
+                  span.label-icon-badge.badge-yellow
+                    i.fa-solid.fa-arrow-down-1-9
+                  | Thứ tự ưu tiên
+                input.form-control-custom(type="number", name="thuTu", value="1", min="0")
 
-            //- Trạng thái
-            .form-group-modal
-              label.form-label-with-icon
-                span.label-icon-badge.badge-green
-                  i.fa-solid.fa-eye
-                | Trạng thái hiển thị
-              select.form-control-custom(name="trangThai")
-                option(value="hien-thi") 🟢 Hiển thị trên website
-                option(value="an") 🔴 Tạm ẩn khỏi website
+              .form-group-modal
+                label.form-label-with-icon
+                  span.label-icon-badge.badge-green
+                    i.fa-solid.fa-eye
+                  | Trạng thái hiển thị
+                select.form-control-custom(name="trangThai")
+                  option(value="hien-thi") 🟢 Hiển thị
+                  option(value="an") 🔴 Tạm ẩn
 
-            //- Biểu tượng
-            .form-group-modal.col-full
-              label.form-label-with-icon
-                span.label-icon-badge.badge-blue
-                  i.fa-solid.fa-icons
-                | Biểu tượng icon (Material Icon hoặc FontAwesome)
-              input.form-control-custom(type="text", name="bieuTuong", value="restaurant_menu", placeholder="restaurant_menu, fastfood, local_drink...")
+              .form-group-modal
+                label.form-label-with-icon
+                  span.label-icon-badge.badge-blue
+                    i.fa-solid.fa-icons
+                  | Biểu tượng hiển thị
+                .d-flex.align-items-center.gap-2
+                  span.material-symbols-outlined#add_dm_iconPreview(style="width:38px;height:38px;border-radius:9px;background:#FAF5F0;border:1.5px solid #DFD3C7;display:inline-flex;align-items:center;justify-content:center;color:#C95B60;font-size:20px;flex-shrink:0;") lunch_dining
+                  select.form-control-custom(name="bieuTuong", onchange="document.getElementById('add_dm_iconPreview').textContent = this.value")
+                    option(value="lunch_dining") 🍗 Gà rán / Burger
+                    option(value="local_fire_department") 🔥 Gà sốt cay / Món nóng
+                    option(value="fastfood") 🍟 Combo / Thức ăn nhanh
+                    option(value="local_cafe") 🧋 Trà sữa / Cà phê
+                    option(value="local_bar") 🥤 Nước ép / Đồ uống mát
+                    option(value="bakery_dining") 🥐 Món ăn kèm / Khoai tây
+                    option(value="ramen_dining") 🍜 Mì / Cơm / Món phụ
+                    option(value="icecream") 🍨 Tráng miệng / Kem
+                    option(value="local_offer") 🏷️ Ưu đãi / Tiết kiệm
+                    option(value="restaurant_menu") 🍽️ Thực đơn chung
 
-            //- Mô tả
+            //- Hình ảnh đại diện danh mục & AI Studio 1:1
             .col-full
               label.form-label-with-icon
-                span.label-icon-badge.badge-purple
-                  i.fa-solid.fa-align-left
-                | Mô tả chi tiết danh mục
-              textarea.form-control-custom(name="moTa", rows="3", placeholder="Giới thiệu về đặc trưng các món ăn thuộc nhóm này...")
+                span.label-icon-badge.badge-pink
+                  i.fa-solid.fa-image
+                | Hình ảnh đại diện danh mục (Tự nén nhẹ hoặc tạo bằng AI 1:1)
+              .bb-media-studio-box
+                .bb-media-thumb-1x1(
+                  title="Nhấn để phóng to xem ảnh 1:1",
+                  onclick="window.openImageLightbox(document.getElementById('previewThemDanhMucAnh').src, 'Ảnh đại diện danh mục')"
+                )
+                  img#previewThemDanhMucAnh(src="/images/trang-chu/thuc-don-01.jpg", alt="Ảnh danh mục", onerror="this.src='/images/trang-chu/thuc-don-01.jpg'")
+                  span.bb-media-thumb-zoom
+                    i.fa-solid.fa-magnifying-glass-plus
+                .bb-media-controls
+                  .bb-media-line
+                    input#inputThemDanhMucAnh.bb-compact-input(type="text", name="hinhAnh", autocomplete="off", placeholder="Dán link ảnh từ web (https://...) hoặc bấm Tải ảnh...")
+                    label.bb-btn-upload-sm
+                      i.fa-solid.fa-cloud-arrow-up
+                      span Tải ảnh
+                      input(
+                        type="file",
+                        accept="image/*",
+                        style="display: none;",
+                        onchange="window.xuLiTaiAnhNen(this, 'inputThemDanhMucAnh', 'previewThemDanhMucAnh', 'danh-muc')"
+                      )
+                  .bb-media-line
+                    input#aiImgPromptDmThem.bb-compact-input.bb-compact-input--ai(
+                      type="text",
+                      placeholder="✨ Gợi ý cho AI vẽ ảnh danh mục (tùy chọn)..."
+                    )
+                    button.bb-ai-magic-btn(
+                      type="button",
+                      onclick="window.renderAnhAiSanPham(this, { tenSelector: '#add_dm_tenDanhMuc', promptSelector: '#aiImgPromptDmThem', inputUrlId: 'inputThemDanhMucAnh', previewImgId: 'previewThemDanhMucAnh' })"
+                    )
+                      i.fa-solid.fa-wand-magic-sparkles
+                      span Tạo ảnh AI 1:1
+
+            //- Mô tả + AI Viết mô tả
+            .col-full
+              .bb-desc-toolbar
+                label.form-label-with-icon.m-0
+                  span.label-icon-badge.badge-purple
+                    i.fa-solid.fa-align-left
+                  | Mô tả chi tiết danh mục
+                .bb-desc-ai-group
+                  input#aiDescPromptDmThem.bb-compact-input.bb-compact-input--ai(
+                    type="text",
+                    placeholder="✨ Ghi chú cho AI viết mô tả danh mục..."
+                  )
+                  button.bb-ai-magic-btn(
+                    type="button",
+                    onclick="window.taoMoTaAiSanPham(this, { tenSelector: '#add_dm_tenDanhMuc', promptSelector: '#aiDescPromptDmThem' })"
+                  )
+                    i.fa-solid.fa-wand-magic-sparkles
+                    span AI Viết mô tả
+              textarea.form-control-custom(name="moTa", rows="2", placeholder="Giới thiệu về đặc trưng các món ăn thuộc nhóm này...")
 
         .modal-footer
           button.btn-modal-cancel(type="button", onclick="closeAdminModal('modalThemDanhMuc')") Hủy bỏ
@@ -210,22 +287,25 @@ block content
             span Tạo danh mục
 
   //- ========================================================
-  //- 4. POPUP MODAL CHỈNH SỬA DANH MỤC (CHUẨN 1 MÀN HÌNH BATHBOOM)
+  //- 4. POPUP MODAL CHỈNH SỬA DANH MỤC (BỐ CỤC CÂN ĐỐI 1 MÀN HÌNH + AI STUDIO)
   //- ========================================================
   .modal-overlay#modalSuaDanhMuc(onclick="handleBackdropClick(event, 'modalSuaDanhMuc')")
-    .modal-box.modal-box--sm
+    .modal-box
       .modal-header
         .d-flex.align-items-center.gap-2
           .modal-header-icon(style="background: #FDE8E8; color: #C98F91;")
             i.fa-solid.fa-pen-to-square
           div
             h2.modal-header-title#modalSuaDanhMucTieuDe Chỉnh sửa danh mục
-            p.modal-header-sub Cập nhật thứ tự, tên gọi và trạng thái hiển thị
+            p.modal-header-sub
+              | Cập nhật thứ tự, tên gọi và hình ảnh • Slug: 
+              code#edit_dm_slug_badge(style="background: #EFE7DF; color: #5A4338; padding: 1px 6px; border-radius: 5px; font-size: 11px;")
         button.modal-close-btn(type="button", onclick="closeAdminModal('modalSuaDanhMuc')", title="Đóng cửa sổ") &times;
 
       form#formSuaDanhMuc(action="", method="POST", onsubmit="event.preventDefault(); window.xuLiSubmitModalRestful(this, { method: 'PUT', modalId: 'modalSuaDanhMuc' })")
-        .modal-body
-          .form-grid-modal
+        input#edit_dm_slug(type="hidden", name="slug", data-slug-source="#edit_dm_tenDanhMuc")
+        .modal-body(style="padding: 16px 22px !important;")
+          .form-grid-modal(style="gap: 10px 14px !important;")
             //- Tên danh mục
             .form-group-modal.col-full
               label.form-label-with-icon
@@ -235,55 +315,100 @@ block content
                 span(style="color: #D32F2F; font-weight: 700;") *
               input#edit_dm_tenDanhMuc.form-control-custom(type="text", name="tenDanhMuc", required)
 
-            //- Thứ tự
-            .form-group-modal
-              label.form-label-with-icon
-                span.label-icon-badge.badge-yellow
-                  i.fa-solid.fa-arrow-down-1-9
-                | Thứ tự ưu tiên
-              input#edit_dm_thuTu.form-control-custom(type="number", name="thuTu", min="0")
+            //- Hàng 3 cột: Thứ tự, Trạng thái & Biểu tượng Icon
+            .form-row-3col
+              .form-group-modal
+                label.form-label-with-icon
+                  span.label-icon-badge.badge-yellow
+                    i.fa-solid.fa-arrow-down-1-9
+                  | Thứ tự ưu tiên
+                input#edit_dm_thuTu.form-control-custom(type="number", name="thuTu", min="0")
 
-            //- Trạng thái
-            .form-group-modal
-              label.form-label-with-icon
-                span.label-icon-badge.badge-green
-                  i.fa-solid.fa-eye
-                | Trạng thái hiển thị
-              select#edit_dm_trangThai.form-control-custom(name="trangThai")
-                option(value="hien-thi") 🟢 Hiển thị trên website
-                option(value="an") 🔴 Tạm ẩn khỏi website
+              .form-group-modal
+                label.form-label-with-icon
+                  span.label-icon-badge.badge-green
+                    i.fa-solid.fa-eye
+                  | Trạng thái hiển thị
+                select#edit_dm_trangThai.form-control-custom(name="trangThai")
+                  option(value="hien-thi") 🟢 Hiển thị
+                  option(value="an") 🔴 Tạm ẩn
 
-            //- Slug (Tự động sinh từ tên danh mục, không sửa thủ công)
-            .form-group-modal.col-full
-              label.form-label-with-icon
-                span.label-icon-badge.badge-teal
-                  i.fa-solid.fa-link
-                | Slug tĩnh (URL)
-                small(style="font-size: 11px; color: #888; font-weight: 500; margin-left: 6px;") (Tự động sinh từ tên danh mục)
-              input#edit_dm_slug.form-control-custom(
-                type="text",
-                name="slug",
-                readonly="readonly",
-                data-slug-source="#edit_dm_tenDanhMuc",
-                style="background-color: #F8F9FA; cursor: not-allowed; color: #555; font-family: monospace; font-size: 12.5px; border-color: #E2E8F0;",
-                title="Đường dẫn tĩnh được tự động tạo từ tên danh mục, không sửa thủ công"
-              )
+              .form-group-modal
+                label.form-label-with-icon
+                  span.label-icon-badge.badge-blue
+                    i.fa-solid.fa-icons
+                  | Biểu tượng hiển thị
+                .d-flex.align-items-center.gap-2
+                  span.material-symbols-outlined#edit_dm_iconPreview(style="width:38px;height:38px;border-radius:9px;background:#FAF5F0;border:1.5px solid #DFD3C7;display:inline-flex;align-items:center;justify-content:center;color:#C95B60;font-size:20px;flex-shrink:0;") lunch_dining
+                  select#edit_dm_bieuTuong.form-control-custom(name="bieuTuong", onchange="document.getElementById('edit_dm_iconPreview').textContent = this.value")
+                    option(value="lunch_dining") 🍗 Gà rán / Burger
+                    option(value="local_fire_department") 🔥 Gà sốt cay / Món nóng
+                    option(value="fastfood") 🍟 Combo / Thức ăn nhanh
+                    option(value="local_cafe") 🧋 Trà sữa / Cà phê
+                    option(value="local_bar") 🥤 Nước ép / Đồ uống mát
+                    option(value="bakery_dining") 🥐 Món ăn kèm / Khoai tây
+                    option(value="ramen_dining") 🍜 Mì / Cơm / Món phụ
+                    option(value="icecream") 🍨 Tráng miệng / Kem
+                    option(value="local_offer") 🏷️ Ưu đãi / Tiết kiệm
+                    option(value="restaurant_menu") 🍽️ Thực đơn chung
 
-            //- Biểu tượng
-            .form-group-modal.col-full
-              label.form-label-with-icon
-                span.label-icon-badge.badge-blue
-                  i.fa-solid.fa-icons
-                | Biểu tượng icon
-              input#edit_dm_bieuTuong.form-control-custom(type="text", name="bieuTuong")
-
-            //- Mô tả
+            //- Hình ảnh đại diện danh mục & AI Studio 1:1
             .col-full
               label.form-label-with-icon
-                span.label-icon-badge.badge-purple
-                  i.fa-solid.fa-align-left
-                | Mô tả chi tiết danh mục
-              textarea#edit_dm_moTa.form-control-custom(name="moTa", rows="3")
+                span.label-icon-badge.badge-pink
+                  i.fa-solid.fa-image
+                | Hình ảnh đại diện danh mục (Tự nén nhẹ hoặc tạo bằng AI 1:1)
+              .bb-media-studio-box
+                .bb-media-thumb-1x1(
+                  title="Nhấn để phóng to xem ảnh 1:1",
+                  onclick="window.openImageLightbox(document.getElementById('edit_dm_imgPreview').src, document.getElementById('edit_dm_tenDanhMuc').value || 'Ảnh danh mục')"
+                )
+                  img#edit_dm_imgPreview(src="/images/trang-chu/thuc-don-01.jpg", alt="Ảnh danh mục", onerror="this.src='/images/trang-chu/thuc-don-01.jpg'")
+                  span.bb-media-thumb-zoom
+                    i.fa-solid.fa-magnifying-glass-plus
+                .bb-media-controls
+                  .bb-media-line
+                    input#edit_dm_hinhAnh.bb-compact-input(type="text", name="hinhAnh", autocomplete="off", placeholder="Dán link ảnh từ web (https://...) hoặc bấm Tải ảnh...")
+                    label.bb-btn-upload-sm
+                      i.fa-solid.fa-cloud-arrow-up
+                      span Tải ảnh
+                      input(
+                        type="file",
+                        accept="image/*",
+                        style="display: none;",
+                        onchange="window.xuLiTaiAnhNen(this, 'edit_dm_hinhAnh', 'edit_dm_imgPreview', 'danh-muc')"
+                      )
+                  .bb-media-line
+                    input#aiImgPromptDmSua.bb-compact-input.bb-compact-input--ai(
+                      type="text",
+                      placeholder="✨ Gợi ý cho AI vẽ lại ảnh danh mục (tùy chọn)..."
+                    )
+                    button.bb-ai-magic-btn(
+                      type="button",
+                      onclick="window.renderAnhAiSanPham(this, { tenSelector: '#edit_dm_tenDanhMuc', promptSelector: '#aiImgPromptDmSua', inputUrlId: 'edit_dm_hinhAnh', previewImgId: 'edit_dm_imgPreview' })"
+                    )
+                      i.fa-solid.fa-wand-magic-sparkles
+                      span Tạo ảnh AI 1:1
+
+            //- Mô tả + AI Viết mô tả
+            .col-full
+              .bb-desc-toolbar
+                label.form-label-with-icon.m-0
+                  span.label-icon-badge.badge-purple
+                    i.fa-solid.fa-align-left
+                  | Mô tả chi tiết danh mục
+                .bb-desc-ai-group
+                  input#aiDescPromptDmSua.bb-compact-input.bb-compact-input--ai(
+                    type="text",
+                    placeholder="✨ Ghi chú cho AI viết lại mô tả..."
+                  )
+                  button.bb-ai-magic-btn(
+                    type="button",
+                    onclick="window.taoMoTaAiSanPham(this, { tenSelector: '#edit_dm_tenDanhMuc', promptSelector: '#aiDescPromptDmSua' })"
+                  )
+                    i.fa-solid.fa-wand-magic-sparkles
+                    span AI Viết mô tả
+              textarea#edit_dm_moTa.form-control-custom(name="moTa", rows="2")
 
         .modal-footer
           button.btn-modal-cancel(type="button", onclick="closeAdminModal('modalSuaDanhMuc')") Hủy bỏ
@@ -318,8 +443,19 @@ block content
       document.getElementById("edit_dm_tenDanhMuc").value = d.ten || "";
       document.getElementById("edit_dm_thuTu").value = d.thutu || 1;
       document.getElementById("edit_dm_slug").value = d.slug || "";
+      const dmSlugBadge = document.getElementById("edit_dm_slug_badge");
+      if (dmSlugBadge) dmSlugBadge.textContent = d.slug || "";
       document.getElementById("edit_dm_trangThai").value = d.trangthai || "hien-thi";
-      document.getElementById("edit_dm_bieuTuong").value = d.bieutuong || "restaurant_menu";
+      const elIcon = document.getElementById("edit_dm_bieuTuong");
+      if (elIcon) {
+        const val = d.bieutuong || "lunch_dining";
+        elIcon.value = Array.from(elIcon.options).some((o) => o.value === val) ? val : "restaurant_menu";
+        const iconPrev = document.getElementById("edit_dm_iconPreview");
+        if (iconPrev) iconPrev.textContent = elIcon.value;
+      }
+      document.getElementById("edit_dm_hinhAnh").value = d.hinhanh || "";
+      const dmPreview = document.getElementById("edit_dm_imgPreview");
+      if (dmPreview) dmPreview.src = d.hinhanh || "/images/trang-chu/thuc-don-01.jpg";
       document.getElementById("edit_dm_moTa").value = d.mota || "";
 
       window.openAdminModal("modalSuaDanhMuc");

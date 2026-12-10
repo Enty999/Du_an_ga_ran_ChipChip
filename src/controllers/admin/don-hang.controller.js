@@ -1,4 +1,13 @@
-// Controller Admin: Quản lý Đơn hàng gà rán ChipChip
+/**
+ * ============================================================================
+ * CONTROLLER ADMIN (SSR): QUẢN LÝ ĐƠN HÀNG - CHIPCHIP
+ * ============================================================================
+ * Chức năng chính:
+ *   - `index`               : Hiển thị trang danh sách & bộ lọc đơn hàng
+ *   - `chiTiet`             : Hiển thị trang chi tiết hóa đơn & in đơn
+ *   - `xuLiCapNhatTrangThai`: Xử lý đổi tiến trình đơn / thanh toán (hỗ trợ cả SSR Form & AJAX)
+ *   - `xuLiXoa`             : Xử lý xóa đơn hàng (chặn đơn Đã giao, hoàn kho nếu đơn chưa hủy)
+ */
 const donHangService = require("../../services/don-hang.service");
 const { dinhDangTien, dinhDangNgay } = require("../../utils/dinh-dang.util");
 
@@ -15,7 +24,7 @@ const index = async (req, res) => {
       trangThaiDonHang,
       trangThaiThanhToan,
       trang: trang || 1,
-      gioiHan: 10,
+      gioiHan: Number(req.query.gioiHan) || 100,
     });
 
     res.render("admin/pages/don-hang/index", {
@@ -25,6 +34,7 @@ const index = async (req, res) => {
       tongSo: ketQua.tongSo,
       tongSoTrang: ketQua.tongSoTrang,
       trangHienTai: ketQua.trangHienTai,
+      thongKeNhanh: ketQua.thongKeNhanh,
       boLoc: {
         tuKhoa: tuKhoa || "",
         trangThaiDonHang: trangThaiDonHang || "tat-ca",
@@ -97,7 +107,7 @@ const xuLiCapNhatTrangThai = async (req, res) => {
   } catch (error) {
     console.error("Lỗi cập nhật trạng thái đơn hàng:", error);
     if (req.xhr || req.headers.accept?.includes("application/json") || req.body.isAjax) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(400).json({ success: false, message: error.message });
     }
     res.redirect(`/admin/don-hang?loi=` + encodeURIComponent(error.message));
   }
@@ -118,7 +128,7 @@ const xuLiXoa = async (req, res) => {
   } catch (error) {
     console.error("Lỗi xóa đơn hàng:", error);
     if (req.xhr || req.headers.accept?.includes("application/json") || req.body.isAjax) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(400).json({ success: false, message: error.message });
     }
     res.redirect("/admin/don-hang?loi=" + encodeURIComponent(error.message));
   }

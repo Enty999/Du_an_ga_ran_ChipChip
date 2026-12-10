@@ -15,10 +15,14 @@ block content
           | #{tongSo} tài khoản
         span.stat-pill.stat-pill-user(title="Tài khoản khách hàng")
           i.fa-solid.fa-user(style="font-size: 10px;")
-          | Khách hàng
+          | #{thongKeNhanh ? thongKeNhanh.khachHang : 0} khách hàng
+        if thongKeNhanh && thongKeNhanh.nhanVien > 0
+          span.stat-pill.stat-pill-active(title="Tài khoản nhân viên")
+            i.fa-solid.fa-user-tie(style="font-size: 10px;")
+            | #{thongKeNhanh.nhanVien} nhân viên
         span.stat-pill.stat-pill-admin(title="Tài khoản quản trị viên")
           i.fa-solid.fa-shield-halved(style="font-size: 10px;")
-          | Admin
+          | #{thongKeNhanh ? thongKeNhanh.admin : 1} Admin
 
     div(style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;")
       button.btn-open-modal(type="button", onclick="openAdminModal('modalThemNguoiDung')")
@@ -88,8 +92,16 @@ block content
                 //- 2. Họ tên & Avatar
                 td(style="text-align: left;")
                   .d-flex.align-items-center.gap-2
-                    .sidebar-user-avatar(style="width: 34px; height: 34px; font-size: 12.5px; background: " + (u.vaiTro === 'admin' ? '#C98F91' : '#8E9F8E') + ";")
-                      = u.hoTen ? u.hoTen.charAt(0).toUpperCase() : 'U'
+                    if u.anhDaiDien
+                      img.sidebar-user-avatar(
+                        src=u.anhDaiDien,
+                        alt=u.hoTen,
+                        style="width: 34px; height: 34px; object-fit: cover;",
+                        onerror="this.style.display='none'"
+                      )
+                    else
+                      .sidebar-user-avatar(style="width: 34px; height: 34px; font-size: 12.5px; background: " + (u.vaiTro === 'admin' ? '#C98F91' : '#8E9F8E') + ";")
+                        = u.hoTen ? u.hoTen.charAt(0).toUpperCase() : 'U'
                     div
                       .fw-bold(style="color: #4A3E3D; font-size: 13px;")= u.hoTen
                       .small.text-muted(style="font-size: 11.5px;")= u.email
@@ -120,19 +132,29 @@ block content
                       i.fa-solid.fa-user(style="font-size: 9.5px;")
                       | Khách hàng
 
-                //- 6. Trạng thái: CÔNG TẮC 3D BẬT / TẮT (CHUẨN UIVERSE DRY-RABBIT-69 & RESTFUL PATCH)
+                //- 6. Trạng thái: CÔNG TẮC 3D BẬT / TẮT (Khóa cứng đối với tài khoản đang đăng nhập + Tooltip)
                 td(style="text-align: center;")
-                  .switch-status-wrap
-                    label.switch.switch--sm(title="Gạt công tắc để Khóa/Mở khóa tài khoản")
-                      input.cb(
-                        type="checkbox",
-                        checked=u.trangThai === 'hoat-dong',
-                        onchange=`toggleTrangThaiApi(this, '/admin/api/nguoi-dung/${u._id}/trang-thai', 'Hoạt động', 'Đã khóa', 'hoat-dong', 'khoa')`
-                      )
-                      span.toggle
-                        span.left off
-                        span.right on
-                    span.switch-status-label(style="color: " + (u.trangThai === 'hoat-dong' ? '#2e7d32' : '#888888'))= u.trangThai === 'hoat-dong' ? 'Hoạt động' : 'Đã khóa'
+                  - const isChinhMinh = locals.nguoiDung && String(u._id) === String(locals.nguoiDung._id);
+                  if isChinhMinh
+                    .switch-status-wrap.bb-locked-wrap(data-bb-tip="Không thể tự khóa tài khoản đang đăng nhập của chính bạn")
+                      label.switch.switch--sm.switch-locked
+                        input.cb(type="checkbox", checked=true, disabled)
+                        span.toggle
+                          span.left off
+                          span.right on
+                      span.switch-status-label(style="color: #2e7d32;") Bạn (Đang dùng)
+                  else
+                    .switch-status-wrap
+                      label.switch.switch--sm(title="Gạt công tắc để Khóa/Mở khóa tài khoản")
+                        input.cb(
+                          type="checkbox",
+                          checked=u.trangThai === 'hoat-dong',
+                          onchange=`toggleTrangThaiApi(this, '/admin/api/nguoi-dung/${u._id}/trang-thai', 'Hoạt động', 'Đã khóa', 'hoat-dong', 'khoa')`
+                        )
+                        span.toggle
+                          span.left off
+                          span.right on
+                      span.switch-status-label(style="color: " + (u.trangThai === 'hoat-dong' ? '#2e7d32' : '#888888'))= u.trangThai === 'hoat-dong' ? 'Hoạt động' : 'Đã khóa'
 
                 //- 7. Ngày tạo
                 td(style="text-align: center; color: #7B6E6D; font-size: 12px;")
@@ -153,6 +175,8 @@ block content
                       data-trangthai=u.trangThai,
                       data-diachi=u.diaChi || '',
                       data-ghichugiaohang=u.ghiChuGiaoHang || '',
+                      data-anhdaidien=u.anhDaiDien || '',
+                      data-chinhminh=(locals.nguoiDung && String(u._id) === String(locals.nguoiDung._id) ? '1' : '0'),
                       onclick="moModalSuaNguoiDung(this)"
                     )
                       i.fa-solid.fa-pen-to-square
@@ -165,6 +189,10 @@ block content
                         data-ten-muc=u.hoTen
                       )
                         button.btn-mini-action.btn-mini-delete(type="submit", title="Xóa tài khoản")
+                          i.fa-solid.fa-trash-can
+                    else
+                      span.bb-locked-wrap(data-bb-tip="Tài khoản Quản trị viên được bảo vệ — không thể xóa")
+                        button.btn-mini-action.btn-mini-delete.btn-mini-locked(type="button", disabled)
                           i.fa-solid.fa-trash-can
           else
             tr
@@ -226,8 +254,16 @@ block content
               label.form-label-with-icon
                 span.label-icon-badge.badge-yellow
                   i.fa-solid.fa-key
-                | Mật khẩu ban đầu
-              input.form-control-custom(type="password", name="password", placeholder="Mặc định: 123456")
+                | Mật khẩu ban đầu 
+                span(style="color: #D32F2F; font-weight: 700;") *
+              input.form-control-custom(
+                type="password",
+                name="password",
+                autocomplete="new-password",
+                minlength="6",
+                placeholder="Nhập tối thiểu 6 ký tự (VD: ChipChip@123)",
+                required
+              )
 
             //- Số điện thoại
             .form-group-modal
@@ -258,16 +294,41 @@ block content
                 option(value="hoat-dong") 🟢 Đang hoạt động bình thường
                 option(value="khoa") 🔒 Khóa tài khoản
 
-            //- Địa chỉ nhận hàng
+            //- Ảnh đại diện (Compact Media Box)
             .col-full
+              label.form-label-with-icon
+                span.label-icon-badge.badge-blue
+                  i.fa-solid.fa-camera
+                | Ảnh đại diện tài khoản (Tự động nén nhẹ chuẩn WebP)
+              .bb-media-studio-box
+                .bb-media-thumb-1x1(
+                  style="border-radius: 50% !important;",
+                  title="Nhấn để xem phóng to ảnh đại diện",
+                  onclick="window.openImageLightbox(document.getElementById('previewThemUserAnh').src, 'Ảnh đại diện tài khoản')"
+                )
+                  img#previewThemUserAnh(src="/images/trang-chu/thuc-don-01.jpg", alt="Avatar", onerror="this.src='/images/trang-chu/thuc-don-01.jpg'")
+                .bb-media-controls(style="justify-content: center !important;")
+                  .bb-media-line
+                    input#inputThemUserAnh.bb-compact-input(type="text", name="anhDaiDien", autocomplete="off", placeholder="Dán link ảnh từ web (https://...) hoặc bấm Tải ảnh...")
+                    label.bb-btn-upload-sm
+                      i.fa-solid.fa-cloud-arrow-up
+                      span Tải ảnh từ máy
+                      input(
+                        type="file",
+                        accept="image/*",
+                        style="display: none;",
+                        onchange="window.xuLiTaiAnhNen(this, 'inputThemUserAnh', 'previewThemUserAnh', 'nguoi-dung')"
+                      )
+
+            //- Địa chỉ nhận hàng & Ghi chú giao hàng (Xếp 2 cột cân đối gọn trong 1 màn hình)
+            .form-group-modal
               label.form-label-with-icon
                 span.label-icon-badge.badge-pink
                   i.fa-solid.fa-location-dot
                 | Địa chỉ nhận hàng mặc định
-              textarea.form-control-custom(name="diaChi", rows="2", placeholder="Địa chỉ giao nhận, số nhà, phường xã, quận huyện...")
+              input.form-control-custom(type="text", name="diaChi", placeholder="Số nhà, đường, phường/xã, quận/huyện...")
 
-            //- Ghi chú giao hàng
-            .col-full
+            .form-group-modal
               label.form-label-with-icon
                 span.label-icon-badge.badge-yellow
                   i.fa-solid.fa-note-sticky
@@ -328,7 +389,7 @@ block content
               input#edit_u_SDT.form-control-custom(type="tel", name="SDT")
 
             //- Phân quyền
-            .form-group-modal
+            .form-group-modal#edit_u_wrapVaiTro
               label.form-label-with-icon
                 span.label-icon-badge.badge-purple
                   i.fa-solid.fa-shield-halved
@@ -339,7 +400,7 @@ block content
                 option(value="admin") 🛡️ Quản trị viên (Toàn quyền hệ thống)
 
             //- Trạng thái
-            .form-group-modal
+            .form-group-modal#edit_u_wrapTrangThai
               label.form-label-with-icon
                 span.label-icon-badge.badge-teal
                   i.fa-solid.fa-toggle-on
@@ -354,18 +415,43 @@ block content
                 span.label-icon-badge.badge-yellow
                   i.fa-solid.fa-key
                 | Mật khẩu mới (Nếu cần đổi)
-              input.form-control-custom(type="password", name="matKhauMoi", placeholder="Để trống nếu không đổi")
+              input#edit_u_matKhauMoi.form-control-custom(type="password", name="matKhauMoi", autocomplete="new-password", placeholder="Để trống nếu không đổi")
 
-            //- Địa chỉ
+            //- Ảnh đại diện (Compact Media Box)
             .col-full
+              label.form-label-with-icon
+                span.label-icon-badge.badge-blue
+                  i.fa-solid.fa-camera
+                | Ảnh đại diện tài khoản (Tự động nén nhẹ chuẩn WebP)
+              .bb-media-studio-box
+                .bb-media-thumb-1x1(
+                  style="border-radius: 50% !important;",
+                  title="Nhấn để xem phóng to ảnh đại diện",
+                  onclick="window.openImageLightbox(document.getElementById('edit_u_imgPreview').src, document.getElementById('edit_u_hoTen').value || 'Ảnh đại diện')"
+                )
+                  img#edit_u_imgPreview(src="/images/trang-chu/thuc-don-01.jpg", alt="Avatar", onerror="this.src='/images/trang-chu/thuc-don-01.jpg'")
+                .bb-media-controls(style="justify-content: center !important;")
+                  .bb-media-line
+                    input#edit_u_anhDaiDien.bb-compact-input(type="text", name="anhDaiDien", autocomplete="off", placeholder="Dán link ảnh từ web (https://...) hoặc bấm Tải ảnh...")
+                    label.bb-btn-upload-sm
+                      i.fa-solid.fa-cloud-arrow-up
+                      span Tải ảnh từ máy
+                      input(
+                        type="file",
+                        accept="image/*",
+                        style="display: none;",
+                        onchange="window.xuLiTaiAnhNen(this, 'edit_u_anhDaiDien', 'edit_u_imgPreview', 'nguoi-dung')"
+                      )
+
+            //- Địa chỉ & Ghi chú giao hàng (Xếp 2 cột cân đối gọn trong 1 màn hình)
+            .form-group-modal
               label.form-label-with-icon
                 span.label-icon-badge.badge-pink
                   i.fa-solid.fa-location-dot
                 | Địa chỉ nhận hàng mặc định
-              textarea#edit_u_diaChi.form-control-custom(name="diaChi", rows="2")
+              input#edit_u_diaChi.form-control-custom(type="text", name="diaChi", placeholder="Địa chỉ nhận hàng...")
 
-            //- Ghi chú giao hàng
-            .col-full
+            .form-group-modal
               label.form-label-with-icon
                 span.label-icon-badge.badge-yellow
                   i.fa-solid.fa-note-sticky
@@ -405,10 +491,40 @@ block content
       document.getElementById("edit_u_hoTen").value = d.hoten || "";
       document.getElementById("edit_u_email").value = d.email || "";
       document.getElementById("edit_u_SDT").value = d.sdt || "";
-      document.getElementById("edit_u_vaiTro").value = d.vaitro || "khach-hang";
-      document.getElementById("edit_u_trangThai").value = d.trangthai || "hoat-dong";
+      const elVaiTro = document.getElementById("edit_u_vaiTro");
+      const elTrangThai = document.getElementById("edit_u_trangThai");
+      const wrapVaiTro = document.getElementById("edit_u_wrapVaiTro");
+      const wrapTrangThai = document.getElementById("edit_u_wrapTrangThai");
+      const laChinhMinh = d.chinhminh === "1";
+
+      if (elVaiTro) {
+        elVaiTro.value = d.vaitro || "khach-hang";
+        elVaiTro.disabled = laChinhMinh;
+        elVaiTro.style.opacity = laChinhMinh ? "0.65" : "1";
+        elVaiTro.style.cursor = laChinhMinh ? "not-allowed" : "";
+      }
+      if (elTrangThai) {
+        elTrangThai.value = d.trangthai || "hoat-dong";
+        elTrangThai.disabled = laChinhMinh;
+        elTrangThai.style.opacity = laChinhMinh ? "0.65" : "1";
+        elTrangThai.style.cursor = laChinhMinh ? "not-allowed" : "";
+      }
+      if (wrapVaiTro) {
+        if (laChinhMinh) wrapVaiTro.setAttribute("data-bb-tip", "Không thể tự hạ quyền tài khoản đang đăng nhập của chính bạn");
+        else wrapVaiTro.removeAttribute("data-bb-tip");
+      }
+      if (wrapTrangThai) {
+        if (laChinhMinh) wrapTrangThai.setAttribute("data-bb-tip", "Không thể tự khóa tài khoản đang đăng nhập của chính bạn");
+        else wrapTrangThai.removeAttribute("data-bb-tip");
+      }
       document.getElementById("edit_u_diaChi").value = d.diachi || "";
       document.getElementById("edit_u_ghiChuGiaoHang").value = d.ghichugiaohang || "";
+      const elPassMoi = document.getElementById("edit_u_matKhauMoi");
+      if (elPassMoi) elPassMoi.value = "";
+      const elAvatar = document.getElementById("edit_u_anhDaiDien");
+      if (elAvatar) elAvatar.value = d.anhdaidien || "";
+      const previewAvatar = document.getElementById("edit_u_imgPreview");
+      if (previewAvatar) previewAvatar.src = d.anhdaidien || "/images/trang-chu/thuc-don-01.jpg";
 
       window.openAdminModal("modalSuaNguoiDung");
     }

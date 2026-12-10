@@ -42,10 +42,10 @@ body, body.admin-body {
    1. SIDEBAR ADMIN (CHUẨN TONE SAGE #8E9F8E TÂY THANH CỦA BATHBOOM)
    ========================================================================== */
 .admin-sidebar {
-  width: 260px;
+  width: 256px;
   background-color: var(--admin-sidebar-bg) !important;
   color: #ffffff !important;
-  padding: 22px 16px;
+  padding: 20px 14px;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
@@ -218,13 +218,13 @@ body, body.admin-body {
   flex-direction: column;
   min-width: 0;
   background-color: var(--admin-bg) !important;
-  margin-left: 260px;
+  margin-left: 256px;
   transition: all 0.28s ease;
 }
 
 .admin-topbar {
   background: #ffffff !important;
-  padding: 13px 28px;
+  padding: 12px 22px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -335,9 +335,11 @@ body, body.admin-body {
 }
 
 .admin-container {
-  padding: 24px 28px;
+  padding: 20px 22px;
   flex: 1;
   min-width: 0;
+  width: 100%;
+  max-width: 100%;
 }
 
 /* ==========================================================================
@@ -1452,8 +1454,8 @@ textarea.form-control-custom {
   border-radius: 20px !important;
   box-shadow: 0 20px 60px rgba(35, 27, 26, 0.35) !important;
   width: 100% !important;
-  max-width: 820px !important;
-  max-height: 90vh !important;
+  max-width: 880px !important;
+  max-height: 92vh !important;
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
@@ -2015,5 +2017,513 @@ textarea.form-control-custom {
   }
 }
 
+/* ==========================================================================
+   17. BỐ CỤC MODAL SẢN PHẨM & THANH CÔNG CỤ AI TINH GỌN (COMPACT AI STUDIO)
+   ========================================================================== */
+.form-row-3col {
+  grid-column: 1 / -1 !important;
+  display: grid !important;
+  grid-template-columns: repeat(3, 1fr) !important;
+  gap: 12px 14px !important;
+}
+
+@media (max-width: 768px) {
+  .form-row-3col {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Hộp chọn Nổi bật & Bán chạy dạng Pill cân đối đúng chiều cao input (38px) */
+.bb-flag-pills-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  height: 38px !important;
+}
+
+.bb-flag-pill {
+  flex: 1 !important;
+  height: 38px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  padding: 0 10px !important;
+  border-radius: 10px !important;
+  border: 1.5px solid #DFD4C9 !important;
+  background: #FAF8F5 !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: #554845 !important;
+  cursor: pointer !important;
+  user-select: none !important;
+  transition: all 0.18s ease !important;
+  margin: 0 !important;
+}
+
+.bb-flag-pill:hover {
+  border-color: #C98F91 !important;
+  background: #FFFDFB !important;
+}
+
+.bb-flag-pill input[type="checkbox"] {
+  width: 14px !important;
+  height: 14px !important;
+  accent-color: #C98F91 !important;
+  cursor: pointer !important;
+  margin: 0 !important;
+}
+
+/* Khung Hình ảnh + AI Studio 1:1 tinh gọn */
+.bb-media-studio-box {
+  display: flex !important;
+  align-items: stretch !important;
+  gap: 12px !important;
+  background: #FAF7F3 !important;
+  border: 1.5px solid #E2D6CA !important;
+  border-radius: 13px !important;
+  padding: 9px 11px !important;
+}
+
+.bb-media-thumb-1x1 {
+  position: relative !important;
+  width: 68px !important;
+  height: 68px !important;
+  border-radius: 10px !important;
+  border: 1.5px solid #D5C7B8 !important;
+  background: #FFFFFF !important;
+  overflow: hidden !important;
+  flex-shrink: 0 !important;
+  cursor: zoom-in !important;
+  box-shadow: 0 2px 6px rgba(74, 62, 61, 0.08) !important;
+}
+
+.bb-media-thumb-1x1 img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  display: block !important;
+}
+
+.bb-media-thumb-zoom {
+  position: absolute !important;
+  right: 3px !important;
+  bottom: 3px !important;
+  width: 18px !important;
+  height: 18px !important;
+  border-radius: 5px !important;
+  background: rgba(43, 37, 35, 0.72) !important;
+  color: #FFF8F0 !important;
+  font-size: 9px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  pointer-events: none !important;
+}
+
+.bb-media-controls {
+  flex: 1 !important;
+  min-width: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+}
+
+.bb-media-line {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+.bb-compact-input {
+  flex: 1 !important;
+  min-width: 0 !important;
+  height: 31px !important;
+  padding: 0 10px !important;
+  border-radius: 8px !important;
+  border: 1px solid #D8CBC0 !important;
+  background: #FFFFFF !important;
+  font-size: 12px !important;
+  color: #3D3230 !important;
+  outline: none !important;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease !important;
+}
+
+.bb-compact-input:focus {
+  border-color: #C98F91 !important;
+  box-shadow: 0 0 0 2px rgba(201, 143, 145, 0.15) !important;
+}
+
+.bb-compact-input--ai {
+  background: #FFFDF9 !important;
+  border: 1px dashed #D8BE98 !important;
+}
+
+.bb-compact-input--ai:focus {
+  border-style: solid !important;
+  border-color: #D4AF37 !important;
+  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.16) !important;
+}
+
+.bb-compact-select {
+  width: 150px !important;
+  height: 31px !important;
+  padding: 0 8px !important;
+  border-radius: 8px !important;
+  border: 1px solid #D8CBC0 !important;
+  background: #FFFFFF !important;
+  font-size: 11.5px !important;
+  color: #4A3E3D !important;
+  outline: none !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+}
+
+.bb-btn-upload-sm {
+  height: 31px !important;
+  padding: 0 11px !important;
+  border-radius: 8px !important;
+  border: 1px solid #758775 !important;
+  background: #8E9F8E !important;
+  color: #FFFFFF !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  margin: 0 !important;
+  transition: all 0.18s ease !important;
+}
+
+.bb-btn-upload-sm:hover {
+  background: #7A8B7A !important;
+  transform: translateY(-1px) !important;
+}
+
+/* Nút AI Magic mảnh gọn, tinh tế chuẩn BathBloom */
+.bb-ai-magic-btn {
+  height: 31px !important;
+  padding: 0 12px !important;
+  border-radius: 8px !important;
+  border: 1px solid #D9B77E !important;
+  background: linear-gradient(135deg, #FFF9EE 0%, #F7E8D0 100%) !important;
+  color: #5C4324 !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  box-shadow: 0 1px 4px rgba(180, 140, 80, 0.12) !important;
+  transition: all 0.18s ease !important;
+}
+
+.bb-ai-magic-btn i {
+  color: #C9825B !important;
+  font-size: 11.5px !important;
+}
+
+.bb-ai-magic-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #4A3E3D 0%, #6B534E 100%) !important;
+  color: #FFF8F0 !important;
+  border-color: #4A3E3D !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 3px 9px rgba(74, 62, 61, 0.22) !important;
+}
+
+.bb-ai-magic-btn:hover:not(:disabled) i {
+  color: #F3D59B !important;
+}
+
+.bb-ai-magic-btn:disabled {
+  opacity: 0.6 !important;
+  cursor: wait !important;
+}
+
+/* Thanh tiêu đề Mô tả kết hợp AI Copywriter trên cùng 1 hàng gọn đẹp */
+.bb-desc-toolbar {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  margin-bottom: 5px !important;
+  flex-wrap: wrap !important;
+}
+
+.bb-desc-ai-group {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex: 1 !important;
+  max-width: 440px !important;
+  justify-content: flex-end !important;
+}
+
+/* Khoảng đệm cuối trang Admin để nút nổi Trợ lý AI không che dòng cuối của bảng */
+.admin-container {
+  padding-bottom: 82px !important;
+}
 
 
+
+
+
+
+
+/* ==========================================================================
+   HIỆU ỨNG LED CHẠY & QUÉT LASER HOLOGRAM KHI RENDER ẢNH AI 1:1
+   ========================================================================== */
+@keyframes bbAiLedFlow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes bbAiLaserScan {
+  0% { top: -18%; opacity: 0.25; }
+  15% { opacity: 1; }
+  50% { top: 94%; opacity: 1; }
+  85% { opacity: 1; }
+  100% { top: -18%; opacity: 0.25; }
+}
+
+@keyframes bbAiFlashReveal {
+  0% { filter: brightness(1.9) saturate(1.3); transform: scale(1.04); }
+  100% { filter: brightness(1) saturate(1); transform: scale(1); }
+}
+
+.bb-media-studio-box.is-ai-rendering {
+  position: relative;
+  border-color: transparent !important;
+  background:
+    linear-gradient(#FFFDFB, #FFF8F5) padding-box,
+    linear-gradient(120deg, #FF6B9D, #C084FC, #38BDF8, #F59E0B, #FF6B9D) border-box !important;
+  background-size: 100% 100%, 300% 300% !important;
+  animation: bbAiLedFlow 2.2s linear infinite !important;
+  box-shadow: 0 0 0 3px rgba(192, 132, 252, 0.22), 0 10px 28px rgba(236, 72, 153, 0.18) !important;
+}
+
+.bb-media-thumb-1x1.is-ai-rendering {
+  position: relative;
+  overflow: hidden !important;
+  border: 2px solid transparent !important;
+  background:
+    linear-gradient(#1E1624, #1E1624) padding-box,
+    linear-gradient(135deg, #FF6B9D, #A855F7, #38BDF8, #FBBF24, #FF6B9D) border-box !important;
+  background-size: 100% 100%, 280% 280% !important;
+  animation: bbAiLedFlow 1.8s linear infinite !important;
+  box-shadow: 0 0 18px rgba(168, 85, 247, 0.45) !important;
+}
+
+.bb-media-thumb-1x1.is-ai-rendering img {
+  filter: blur(2.5px) brightness(0.55) saturate(1.3);
+  transform: scale(1.06);
+  transition: all 0.35s ease;
+}
+
+.bb-ai-scan-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, rgba(168, 85, 247, 0.16), rgba(15, 23, 42, 0.42));
+}
+
+.bb-ai-scan-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 12px 12px;
+}
+
+.bb-ai-scan-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 18px;
+  background: linear-gradient(
+    180deg,
+    rgba(56, 189, 248, 0) 0%,
+    rgba(232, 121, 249, 0.85) 50%,
+    rgba(255, 255, 255, 0.98) 55%,
+    rgba(56, 189, 248, 0) 100%
+  );
+  box-shadow: 0 0 14px rgba(232, 121, 249, 0.9), 0 0 24px rgba(56, 189, 248, 0.7);
+  animation: bbAiLaserScan 1.65s ease-in-out infinite;
+}
+
+.bb-ai-scan-badge {
+  position: relative;
+  z-index: 2;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #EC4899, #8B5CF6);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  box-shadow: 0 0 14px rgba(236, 72, 153, 0.85);
+}
+
+.bb-media-thumb-1x1.is-ai-flash img {
+  animation: bbAiFlashReveal 0.85s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bb-ai-magic-btn.is-ai-led-loading {
+  background: linear-gradient(120deg, #EC4899, #8B5CF6, #0EA5E9, #F59E0B, #EC4899) !important;
+  background-size: 300% 300% !important;
+  color: #FFFFFF !important;
+  border-color: transparent !important;
+  animation: bbAiLedFlow 1.8s linear infinite !important;
+  box-shadow: 0 4px 16px rgba(139, 92, 246, 0.42) !important;
+}
+
+
+/* ==========================================================================
+   PHÂN TRANG THÔNG MINH REALTIME (20 DÒNG / TRANG CHO MỌI BẢNG ADMIN)
+   ========================================================================== */
+.bb-smart-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 16px;
+  background: #FCF9F6;
+  border-top: 1.5px solid #EAE0D5;
+  font-size: 12.5px;
+  color: #6B5B57;
+}
+.bb-sp-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.bb-sp-size {
+  border: 1px solid #DFD3C7;
+  background: #FFFFFF;
+  color: #4A3E3D;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.bb-sp-right {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.bb-sp-btn {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1.5px solid #DFD3C7;
+  background: #FFFFFF;
+  color: #4A3E3D;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.16s ease;
+}
+.bb-sp-btn:hover:not(:disabled) {
+  border-color: #C98F91;
+  color: #B85D60;
+  background: #FFF6F6;
+}
+.bb-sp-btn.is-active {
+  background: #C98F91;
+  border-color: #C98F91;
+  color: #FFFFFF;
+  box-shadow: 0 3px 8px rgba(201, 143, 145, 0.35);
+}
+.bb-sp-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.bb-sp-dots {
+  padding: 0 4px;
+  color: #9A8C84;
+  font-weight: 700;
+}
+
+
+/* ==========================================================================
+   TOOLTIP HOVER THÔNG MINH CHO CÁC NÚT / CÔNG TẮC BỊ KHÓA LOGIC NGHIỆP VỤ
+   ========================================================================== */
+[data-bb-tip] {
+  position: relative;
+}
+[data-bb-tip]::before,
+[data-bb-tip]::after {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  position: absolute;
+  left: 50%;
+  z-index: 9990;
+}
+[data-bb-tip]::after {
+  content: attr(data-bb-tip);
+  bottom: calc(100% + 9px);
+  transform: translate(-50%, 4px);
+  background: #2B2523;
+  color: #FFF8F0;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 6px 10px;
+  border-radius: 8px;
+  white-space: normal;
+  width: max-content;
+  max-width: 240px;
+  text-align: center;
+  box-shadow: 0 8px 20px rgba(43, 35, 33, 0.28);
+  border: 1px solid rgba(255, 248, 240, 0.14);
+}
+[data-bb-tip]::before {
+  content: "";
+  bottom: calc(100% + 3px);
+  transform: translate(-50%, 4px);
+  border: 6px solid transparent;
+  border-top-color: #2B2523;
+}
+[data-bb-tip]:hover::before,
+[data-bb-tip]:hover::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.bb-locked-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: not-allowed;
+}
+.btn-mini-locked {
+  opacity: 0.42 !important;
+  cursor: not-allowed !important;
+  filter: grayscale(0.5);
+  pointer-events: none;
+}
+.switch-locked {
+  opacity: 0.55;
+  pointer-events: none;
+}

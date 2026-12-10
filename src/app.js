@@ -13,8 +13,8 @@ const app = express();
 app.set("view engine", "pug");
 app.set("views", path.join(__dirname, "views"));
 
-app.use(express.urlencoded({ extended: true }));
-app.use(express.json());
+app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+app.use(express.json({ limit: "10mb" }));
 app.use(express.static(path.join(__dirname, "public"), { maxAge: "7d" }));
 
 
@@ -31,6 +31,11 @@ app.use("/thanh-toan", thanhToanRoute);
 
 // Phân hệ Quản trị Admin ChipChip
 app.use("/admin", adminRoute);
+
+// Tài liệu Swagger OpenAPI 3.0.3 & RESTful Auth API (/api-docs, /api/v1/auth)
+const { swaggerRouter, authApiRouter } = require("./routes/swagger.route");
+app.use("/api-docs", swaggerRouter);
+app.use("/api/v1/auth", authApiRouter);
 
 // Phân hệ RESTful API chuẩn quốc tế (/api/v1/admin và /api/admin)
 const adminApiRoute = require("./routes/admin/api.route");

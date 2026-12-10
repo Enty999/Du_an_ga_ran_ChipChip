@@ -103,19 +103,28 @@ block content
                   else
                     span(style="color: #8E9F8E; font-weight: 600;") Vô thời hạn
 
-                //- 7. Trạng thái: CÔNG TẮC 3D BẬT / TẮT (CHUẨN UIVERSE DRY-RABBIT-69 & RESTFUL PATCH)
+                //- 7. Trạng thái: CÔNG TẮC 3D BẬT / TẮT (Khóa nếu mã đã hết hạn / hết lượt + Tooltip)
                 td(style="text-align: center;")
-                  .switch-status-wrap
-                    label.switch.switch--sm(title="Gạt công tắc để Bật/Tắt hiệu lực mã khuyến mãi")
-                      input.cb(
-                        type="checkbox",
-                        checked=km.trangThai === 'hoat-dong',
-                        onchange=`toggleTrangThaiApi(this, '/admin/api/khuyen-mai/${km._id}/trang-thai', 'Áp dụng', 'Tạm dừng', 'hoat-dong', 'tam-dung')`
-                      )
-                      span.toggle
-                        span.left off
-                        span.right on
-                    span.switch-status-label(style="color: " + (km.trangThai === 'hoat-dong' ? '#2e7d32' : '#888888'))= km.trangThai === 'hoat-dong' ? 'Áp dụng' : (km.trangThai === 'tam-dung' ? 'Tạm dừng' : 'Hết hạn')
+                  if km.trangThai === 'het-han'
+                    .switch-status-wrap.bb-locked-wrap(data-bb-tip="Mã đã hết hạn hoặc hết lượt — bấm Sửa để gia hạn ngày hoặc tăng số lượng")
+                      label.switch.switch--sm.switch-locked
+                        input.cb(type="checkbox", checked=false, disabled)
+                        span.toggle
+                          span.left off
+                          span.right on
+                      span.switch-status-label(style="color: #C62828;") Hết hạn
+                  else
+                    .switch-status-wrap
+                      label.switch.switch--sm(title="Gạt công tắc để Bật/Tắt hiệu lực mã khuyến mãi")
+                        input.cb(
+                          type="checkbox",
+                          checked=km.trangThai === 'hoat-dong',
+                          onchange=`toggleTrangThaiApi(this, '/admin/api/khuyen-mai/${km._id}/trang-thai', 'Áp dụng', 'Tạm dừng', 'hoat-dong', 'tam-dung')`
+                        )
+                        span.toggle
+                          span.left off
+                          span.right on
+                      span.switch-status-label(style="color: " + (km.trangThai === 'hoat-dong' ? '#2e7d32' : '#888888'))= km.trangThai === 'hoat-dong' ? 'Áp dụng' : 'Tạm dừng'
 
                 //- 8. Thao tác CRUD (RESTful)
                 td(style="text-align: center;")
@@ -140,14 +149,19 @@ block content
                     )
                       i.fa-solid.fa-pen-to-square
 
-                    //- Nút Xóa (RESTful DELETE)
-                    form.form-xac-nhan-xoa.m-0(
-                      action=`/admin/api/khuyen-mai/${km._id}`,
-                      method="POST",
-                      data-ten-muc=km.maCode
-                    )
-                      button.btn-mini-action.btn-mini-delete(type="submit", title="Xóa mã khuyến mãi")
-                        i.fa-solid.fa-trash-can
+                    //- Nút Xóa (Khóa nếu mã đã có khách sử dụng để giữ lịch sử đối soát)
+                    if (km.daSuDung || 0) > 0
+                      span.bb-locked-wrap(data-bb-tip=`Mã đã được dùng cho ${km.daSuDung} đơn hàng — nên Tạm dừng thay vì xóa`)
+                        button.btn-mini-action.btn-mini-delete.btn-mini-locked(type="button", disabled)
+                          i.fa-solid.fa-trash-can
+                    else
+                      form.form-xac-nhan-xoa.m-0(
+                        action=`/admin/api/khuyen-mai/${km._id}`,
+                        method="POST",
+                        data-ten-muc=km.maCode
+                      )
+                        button.btn-mini-action.btn-mini-delete(type="submit", title="Xóa mã khuyến mãi")
+                          i.fa-solid.fa-trash-can
           else
             tr
               td(colspan="8", style="text-align: center; padding: 45px 20px; color: #888;")
@@ -170,7 +184,19 @@ block content
         button.modal-close-btn(type="button", onclick="closeAdminModal('modalThemKhuyenMai')", title="Đóng cửa sổ") &times;
 
       form(action="/admin/api/khuyen-mai", method="POST", onsubmit="event.preventDefault(); window.xuLiSubmitModalRestful(this, { method: 'POST', modalId: 'modalThemKhuyenMai' })")
-        .modal-body
+        .modal-body(style="padding: 16px 22px !important;")
+          //- Thanh công cụ AI Đề xuất chiến dịch Voucher mảnh gọn
+          .bb-media-line.mb-3.p-2(style="background: #FAF7F3; border: 1.5px solid #E2D6CA; border-radius: 11px;")
+            input.bb-compact-input.bb-compact-input--ai.ai-voucher-prompt(
+              type="text",
+              placeholder="✨ Nhập mục tiêu chiến dịch (VD: Kích cầu combo gà rán cuối tuần, ưu đãi khách mới)..."
+            )
+            button.bb-ai-magic-btn(
+              type="button",
+              onclick="window.goiYVoucherAi(this, 'modalThemKhuyenMai')"
+            )
+              i.fa-solid.fa-wand-magic-sparkles
+              span AI Đề xuất Voucher
           .form-grid-modal
             //- Mã Code
             .form-group-modal
@@ -202,7 +228,7 @@ block content
                 span.label-icon-badge.badge-blue
                   i.fa-solid.fa-percent
                 | Loại giảm giá
-              select.form-control-custom(name="loaiGiamGia")
+              select#add_km_loaiGiamGia.form-control-custom(name="loaiGiamGia", onchange="window.dongBoLoaiGiamGiaUI('add')")
                 option(value="phan-tram") Theo phần trăm (%)
                 option(value="tien-mat") Theo số tiền cố định (VNĐ)
 
@@ -211,17 +237,17 @@ block content
               label.form-label-with-icon
                 span.label-icon-badge.badge-yellow
                   i.fa-solid.fa-tag
-                | Giá trị giảm 
-                span(style="color: #D32F2F; font-weight: 700;") *
-              input.form-control-custom(type="number", name="giaTriGiam", placeholder="Ví dụ: 20 hoặc 30000", min="1", required)
+                span#add_km_lblGiaTri Mức giảm (%) (1–100%)
+                span(style="color: #D32F2F; font-weight: 700; margin-left: 3px;") *
+              input#add_km_giaTriGiam.form-control-custom(type="number", name="giaTriGiam", placeholder="Ví dụ: 20", min="1", max="100", required)
 
             //- Giảm tối đa
-            .form-group-modal
+            .form-group-modal#add_km_wrapGiamToiDa
               label.form-label-with-icon
                 span.label-icon-badge.badge-green
                   i.fa-solid.fa-money-bill-wave
                 | Giảm tối đa (VNĐ)
-              input.form-control-custom(type="number", name="giamToiDa", placeholder="0 nếu không giới hạn", value="0")
+              input#add_km_giamToiDa.form-control-custom(type="number", name="giamToiDa", placeholder="0 nếu không giới hạn", value="0", min="0")
 
             //- Đơn hàng tối thiểu
             .form-group-modal
@@ -326,7 +352,7 @@ block content
                 span.label-icon-badge.badge-blue
                   i.fa-solid.fa-percent
                 | Loại giảm giá
-              select#edit_km_loaiGiamGia.form-control-custom(name="loaiGiamGia")
+              select#edit_km_loaiGiamGia.form-control-custom(name="loaiGiamGia", onchange="window.dongBoLoaiGiamGiaUI('edit')")
                 option(value="phan-tram") Theo phần trăm (%)
                 option(value="tien-mat") Theo số tiền cố định (VNĐ)
 
@@ -335,17 +361,17 @@ block content
               label.form-label-with-icon
                 span.label-icon-badge.badge-yellow
                   i.fa-solid.fa-tag
-                | Giá trị giảm 
-                span(style="color: #D32F2F; font-weight: 700;") *
+                span#edit_km_lblGiaTri Mức giảm (%) (1–100%)
+                span(style="color: #D32F2F; font-weight: 700; margin-left: 3px;") *
               input#edit_km_giaTriGiam.form-control-custom(type="number", name="giaTriGiam", min="1", required)
 
             //- Giảm tối đa
-            .form-group-modal
+            .form-group-modal#edit_km_wrapGiamToiDa
               label.form-label-with-icon
                 span.label-icon-badge.badge-green
                   i.fa-solid.fa-money-bill-wave
                 | Giảm tối đa (VNĐ)
-              input#edit_km_giamToiDa.form-control-custom(type="number", name="giamToiDa")
+              input#edit_km_giamToiDa.form-control-custom(type="number", name="giamToiDa", min="0")
 
             //- Đơn hàng tối thiểu
             .form-group-modal
@@ -439,8 +465,41 @@ block content
       document.getElementById("edit_km_ngayBatDau").value = d.batdau || "";
       document.getElementById("edit_km_ngayKetThuc").value = d.ketthuc || "";
       document.getElementById("edit_km_moTa").value = d.mota || "";
+      window.dongBoLoaiGiamGiaUI("edit");
 
       window.openAdminModal("modalSuaKhuyenMai");
     }
+
+    window.dongBoLoaiGiamGiaUI = function (prefix) {
+      const sel = document.getElementById(prefix + "_km_loaiGiamGia");
+      const lbl = document.getElementById(prefix + "_km_lblGiaTri");
+      const inpGiaTri = document.getElementById(prefix + "_km_giaTriGiam");
+      const inpToiDa = document.getElementById(prefix + "_km_giamToiDa");
+      const wrapToiDa = document.getElementById(prefix + "_km_wrapGiamToiDa");
+      if (!sel) return;
+
+      const laTienMat = sel.value === "tien-mat";
+      if (lbl) lbl.textContent = laTienMat ? "Số tiền giảm (VNĐ)" : "Mức giảm (%) (1–100%)";
+      if (inpGiaTri) {
+        if (laTienMat) {
+          inpGiaTri.removeAttribute("max");
+          inpGiaTri.placeholder = "Ví dụ: 30000";
+        } else {
+          inpGiaTri.setAttribute("max", "100");
+          inpGiaTri.placeholder = "Ví dụ: 20";
+        }
+      }
+      if (inpToiDa && wrapToiDa) {
+        inpToiDa.readOnly = laTienMat;
+        inpToiDa.style.opacity = laTienMat ? "0.55" : "1";
+        inpToiDa.style.cursor = laTienMat ? "not-allowed" : "";
+        if (laTienMat) {
+          inpToiDa.value = 0;
+          wrapToiDa.setAttribute("data-bb-tip", "Chỉ áp dụng mức trần giảm tối đa khi giảm theo phần trăm (%)");
+        } else {
+          wrapToiDa.removeAttribute("data-bb-tip");
+        }
+      }
+    };
 
 

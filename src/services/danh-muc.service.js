@@ -3,22 +3,33 @@ const DanhMuc = require("../models/danh-muc.model");
 const SanPham = require("../models/san-pham.model");
 const { taoSlug } = require("../utils/dinh-dang.util");
 
+const escapeRegex = (str = "") => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 class DanhMucService {
   /**
-   * Lấy tất cả danh mục (có kèm số lượng sản phẩm mỗi danh mục)
+   * Lấy tất cả danh mục kèm số lượng món ăn (Tối ưu bằng 1 câu Aggregate duy nhất, chống N+1 query)
    */
   async layTatCa(dieuKien = {}, sapXep = { thuTu: 1, createdAt: -1 }) {
-    const danhSach = await DanhMuc.find(dieuKien).sort(sapXep).lean();
-    
-    // Đếm số lượng món trong từng danh mục
-    const ketQua = await Promise.all(
-      danhSach.map(async (dm) => {
-        const soLuongMon = await SanPham.countDocuments({ maDanhMuc: dm._id });
-        return { ...dm, soLuongMon };
-      })
+    const [danhSach, thongKeMon] = await Promise.all([
+      DanhMuc.find(dieuKien).sort(sapXep).lean(),
+      SanPham.aggregate([
+        {
+          $group: {
+            _id: "$maDanhMuc",
+            soLuongMon: { $sum: 1 },
+          },
+        },
+      ]),
+    ]);
+
+    const bangDem = new Map(
+      thongKeMon.map((item) => [item._id ? item._id.toString() : "", item.soLuongMon])
     );
 
-    return ketQua;
+    return danhSach.map((dm) => ({
+      ...dm,
+      soLuongMon: bangDem.get(dm._id.toString()) || 0,
+    }));
   }
 
   /**
@@ -36,26 +47,32 @@ class DanhMucService {
   }
 
   /**
-   * Thêm mới danh mục
+   * Thêm mới danh mục (Kiểm tra trùng tên & tự sinh slug chuẩn)
    */
   async taoMoi(duLieu) {
-    let { tenDanhMuc, slug, moTa, bieuTuong, hinhAnh, thuTu, trangThai } = duLieu;
-    
-    // Slug luôn tự động sinh từ tên danh mục
-    slug = taoSlug(tenDanhMuc);
+    let { tenDanhMuc, moTa, bieuTuong, hinhAnh, thuTu, trangThai } = duLieu;
+    const tenChuan = tenDanhMuc.trim();
 
-    // Đảm bảo slug không trùng
+    // Kiểm tra trùng tên danh mục (an toàn với mọi ký tự đặc biệt như +, (), ...)
+    const trungTen = await DanhMuc.findOne({
+      tenDanhMuc: { $regex: new RegExp(`^${escapeRegex(tenChuan)}$`, "i") },
+    });
+    if (trungTen) {
+      throw new Error(`Danh mục "${tenChuan}" đã tồn tại trong hệ thống!`);
+    }
+
+    let slug = taoSlug(tenChuan);
     const daTonTaiSlug = await DanhMuc.findOne({ slug });
     if (daTonTaiSlug) {
       slug = `${slug}-${Date.now().toString().slice(-4)}`;
     }
 
     return await DanhMuc.create({
-      tenDanhMuc: tenDanhMuc.trim(),
+      tenDanhMuc: tenChuan,
       slug,
       moTa: moTa ? moTa.trim() : "",
-      bieuTuong: bieuTuong || "restaurant_menu",
-      hinhAnh: hinhAnh || "",
+      bieuTuong: bieuTuong && bieuTuong.trim() ? bieuTuong.trim() : "restaurant_menu",
+      hinhAnh: hinhAnh ? hinhAnh.trim() : "",
       thuTu: Number(thuTu) || 0,
       trangThai: trangThai || "hien-thi",
     });
@@ -67,9 +84,17 @@ class DanhMucService {
   async capNhat(id, duLieu) {
     let { tenDanhMuc, slug, moTa, bieuTuong, hinhAnh, thuTu, trangThai } = duLieu;
 
-    // Slug tự động đồng bộ theo tên danh mục mới khi cập nhật tên
     if (tenDanhMuc && tenDanhMuc.trim() !== "") {
-      let slugMoi = taoSlug(tenDanhMuc);
+      const tenChuan = tenDanhMuc.trim();
+      const trungTen = await DanhMuc.findOne({
+        tenDanhMuc: { $regex: new RegExp(`^${escapeRegex(tenChuan)}$`, "i") },
+        _id: { $ne: id },
+      });
+      if (trungTen) {
+        throw new Error(`Tên danh mục "${tenChuan}" đã được sử dụng!`);
+      }
+
+      let slugMoi = taoSlug(tenChuan);
       const trungSlug = await DanhMuc.findOne({ slug: slugMoi, _id: { $ne: id } });
       if (trungSlug) {
         slugMoi = `${slugMoi}-${Date.now().toString().slice(-4)}`;
@@ -83,20 +108,19 @@ class DanhMucService {
         ...(tenDanhMuc && { tenDanhMuc: tenDanhMuc.trim() }),
         ...(slug && { slug }),
         ...(moTa !== undefined && { moTa: moTa.trim() }),
-        ...(bieuTuong && { bieuTuong }),
-        ...(hinhAnh !== undefined && { hinhAnh }),
-        ...(thuTu !== undefined && { thuTu: Number(thuTu) }),
+        ...(bieuTuong && { bieuTuong: bieuTuong.trim() }),
+        ...(hinhAnh !== undefined && { hinhAnh: hinhAnh.trim() }),
+        ...(thuTu !== undefined && thuTu !== "" && { thuTu: Number(thuTu) }),
         ...(trangThai && { trangThai }),
       },
-      { returnDocument: 'after', runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
   }
 
   /**
-   * Xóa danh mục
+   * Xóa danh mục (Bảo vệ ràng buộc khóa ngoại nếu đang có món ăn)
    */
   async xoa(id) {
-    // Kiểm tra xem có món ăn nào đang thuộc danh mục này không
     const soLuongMon = await SanPham.countDocuments({ maDanhMuc: id });
     if (soLuongMon > 0) {
       throw new Error(`Không thể xóa vì danh mục đang có ${soLuongMon} món ăn liên kết!`);
@@ -111,10 +135,9 @@ class DanhMucService {
     return await DanhMuc.findByIdAndUpdate(
       id,
       { trangThai: trangThaiMoi },
-      { returnDocument: 'after' }
+      { returnDocument: "after" }
     );
   }
 }
 
 module.exports = new DanhMucService();
-

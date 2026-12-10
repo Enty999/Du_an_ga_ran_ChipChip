@@ -21,6 +21,17 @@ html(lang="vi")
     block styles
 
   body.admin-body
+    //- Thanh tiến trình LED & Màn hiệu ứng chuyển trang mượt mà (Page Transition Loader)
+    .bb-page-loader-bar#bbPageLoaderBar
+    .bb-page-transition-overlay#bbPageTransitionOverlay
+      .bb-page-loader-card
+        .bb-page-loader-orb
+          .bb-page-loader-ring
+          i.fa-solid.fa-drumstick-bite
+        .bb-page-loader-text
+          span.bb-page-loader-title#bbPageLoaderTitle Đang tải dữ liệu trang...
+          span.bb-page-loader-sub Hệ thống Quản trị Gà Rán ChipChip
+
     //- Sidebar trái
     include ../partials/sidebar
 
@@ -33,12 +44,17 @@ html(lang="vi")
       main.admin-container
         block content
 
+    //- Widget Trợ lý AI Quản trị (Hiện diện trên mọi trang Admin)
+    include ../partials/tro-ly-ai
+
     //- Chart.js (Chuẩn BATHBOOM cho biểu đồ thống kê)
     script(src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js")
     //- SweetAlert2
     script(src="https://cdn.jsdelivr.net/npm/sweetalert2@11")
     //- Bootstrap 5 JS Bundle
     script(src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js")
+    //- Socket.IO Client (Chỉ nạp trong phân hệ Admin để nhận thông báo & biểu đồ Realtime)
+    script(src="/socket.io/socket.io.js")
     //- JS Admin
     script(src="/js/admin/admin.js")
 

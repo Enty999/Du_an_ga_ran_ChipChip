@@ -37,11 +37,26 @@ const soDoSanPham = new mongoose.Schema(
       default: 0,
       min: [0, "Giá khuyến mãi không hợp lệ"],
     },
-    // Khẩu phần hiển thị (Ví dụ: "2 miếng", "1 Đùi lớn", "4 Cánh", "Tiết kiệm 25k")
+    // Khẩu phần hiển thị tiêu chuẩn (Ví dụ: "2 miếng", "1 Đùi lớn", "Size L (500ml)", "Combo 2 người")
     khauPhan: {
       type: String,
       default: "1 phần",
       trim: true,
+    },
+    // Danh sách biến thể khẩu phần / kích cỡ linh hoạt theo danh mục (Admin tự cấu hình)
+    bienTheKhauPhan: {
+      type: [
+        {
+          ten: { type: String, required: true, trim: true },
+          gia: { type: Number, required: true, min: 0 },
+        },
+      ],
+      default: [],
+    },
+    // Tùy chọn đi kèm linh hoạt (VD: cấp độ cay cho món gà, mức đá/đường cho đồ uống, sốt chấm cho món ăn kèm)
+    tuyChonThem: {
+      type: [String],
+      default: [],
     },
     // Tên tiếng Anh phụ (Ví dụ: Seoul Yangnyeom Crisp, Snowy Cheddar Wings)
     tenTiengAnh: {

@@ -1,24 +1,13 @@
 // Middleware Validate Đơn Hàng ChipChip
 const mongoose = require("mongoose");
+const { traVeLoiValidate } = require("../utils/phan-hoi.util");
 
-const traVeLoiValidate = (req, res, loiList) => {
-  const isApi = req.originalUrl.includes("/api") || req.xhr || req.headers.accept?.includes("application/json");
-  if (isApi) {
-    return res.status(400).json({
-      success: false,
-      message: loiList[0],
-      errors: loiList,
-    });
-  }
-  const referer = req.get("Referer") || "/admin/don-hang";
-  const separator = referer.includes("?") ? "&" : "?";
-  return res.redirect(`${referer}${separator}loi=${encodeURIComponent(loiList[0])}`);
-};
+const DUONG_DAN_MAC_DINH = "/admin/don-hang";
 
 const idHopLe = (req, res, next) => {
   const { id } = req.params;
   if (!id || !mongoose.Types.ObjectId.isValid(id)) {
-    return traVeLoiValidate(req, res, ["ID đơn hàng không hợp lệ!"]);
+    return traVeLoiValidate(req, res, ["ID đơn hàng không hợp lệ!"], DUONG_DAN_MAC_DINH);
   }
   next();
 };
@@ -26,7 +15,7 @@ const idHopLe = (req, res, next) => {
 const capNhatTrangThai = (req, res, next) => {
   const { id } = req.params;
   if (!id || !mongoose.Types.ObjectId.isValid(id)) {
-    return traVeLoiValidate(req, res, ["ID đơn hàng không hợp lệ!"]);
+    return traVeLoiValidate(req, res, ["ID đơn hàng không hợp lệ!"], DUONG_DAN_MAC_DINH);
   }
 
   const { trangThaiDonHang, trangThaiThanhToan } = req.body;
@@ -47,11 +36,11 @@ const capNhatTrangThai = (req, res, next) => {
 
   const dsTrangThaiTT = ["chua-thanh-toan", "da-thanh-toan"];
   if (trangThaiThanhToan && !dsTrangThaiTT.includes(trangThaiThanhToan)) {
-    errors.push(`Trạng thái thanh toán không hợp lệ! Phải là 'chua-thanh-toan' hoặc 'da-thanh-toan'`);
+    errors.push("Trạng thái thanh toán không hợp lệ! Phải là 'chua-thanh-toan' hoặc 'da-thanh-toan'");
   }
 
   if (errors.length > 0) {
-    return traVeLoiValidate(req, res, errors);
+    return traVeLoiValidate(req, res, errors, DUONG_DAN_MAC_DINH);
   }
 
   next();
