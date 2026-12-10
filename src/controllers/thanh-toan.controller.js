@@ -3,6 +3,7 @@ const donHangService = require("../services/don-hang.service");
 const DonHang = require("../models/don-hang.model");
 const KhuyenMai = require("../models/khuyen-mai.model");
 const SanPham = require("../models/san-pham.model");
+const { THOI_GIAN_HUY_DON_MS } = require("../config/constants");
 
 class ThanhToanController {
   /**
@@ -12,9 +13,26 @@ class ThanhToanController {
   async renderTrangThanhToan(req, res) {
     try {
       const nguoiDung = res.locals.nguoiDung || null;
+      const homNay = new Date();
+      const tatCaKhuyenMai = await KhuyenMai.find({
+        trangThai: "hoat-dong",
+        $or: [
+          { ngayKetThuc: null },
+          { ngayKetThuc: { $exists: false } },
+          { ngayKetThuc: { $gte: homNay } },
+        ],
+      })
+        .sort({ createdAt: -1 })
+        .lean();
+
+      const danhSachKhuyenMai = tatCaKhuyenMai.filter(
+        (km) => !km.soLuong || (km.daSuDung || 0) < km.soLuong
+      );
+
       res.render("pages/thanh-toan/thanh-toan", {
         title: "Thanh toán đơn hàng",
         nguoiDung,
+        danhSachKhuyenMai,
       });
     } catch (error) {
       console.error("[LỖI RENDER THANH TOÁN]:", error);
@@ -53,42 +71,74 @@ class ThanhToanController {
       const danhSachMonChuanHoa = danhSachMon.map((item) => ({
         maSanPham: item.id,
         soLuong: Number(item.soLuong) || 1,
+        khauPhan: item.khauPhan ? String(item.khauPhan).trim() : "",
+        doCay: item.doCay ? String(item.doCay).trim() : "",
+        ghiChu: item.ghiChu ? String(item.ghiChu).trim() : "",
       }));
 
-            // Kiểm tra tính tiền giảm giá thật từ Database
+      // Kiểm tra tính tiền giảm giá thật từ Database (hỗ trợ chọn nhiều khuyến mãi qua checkbox)
       let tienGiamGia = 0;
       let maGiamGiaChuan = "";
-      if (maGiamGia && maGiamGia.trim()) {
-        const voucher = await KhuyenMai.findOne({
-          maCode: maGiamGia.trim().toUpperCase(),
-          trangThai: "hoat-dong",
-        });
-        if (voucher) {
-          // Tính tổng tiền các món từ giá thật trong DB
-          let tongTienMon = 0;
-          for (const item of danhSachMonChuanHoa) {
-            const sp = await SanPham.findById(item.maSanPham);
-            if (sp) {
-              const gia = (sp.giaKhuyenMai && sp.giaKhuyenMai > 0) ? sp.giaKhuyenMai : sp.giaGoc;
-              tongTienMon += gia * item.soLuong;
-            }
-          }
+      const danhSachMa = [
+        ...new Set(
+          String(maGiamGia || "")
+            .split(",")
+            .map((m) => m.trim().toUpperCase())
+            .filter(Boolean)
+        ),
+      ];
 
-          // Kiểm tra điều kiện đơn hàng tối thiểu
-          if (tongTienMon >= (voucher.donHangToiThieu || 0)) {
-            maGiamGiaChuan = voucher.maCode;
-            if (voucher.loaiGiamGia === "phan-tram") {
-              tienGiamGia = Math.round((tongTienMon * voucher.giaTriGiam) / 100);
-              if (voucher.giamToiDa > 0 && tienGiamGia > voucher.giamToiDa) {
-                tienGiamGia = voucher.giamToiDa;
-              }
-            } else {
-              tienGiamGia = voucher.giaTriGiam;
-            }
-            // Tăng số lượt đã sử dụng của mã
-            await KhuyenMai.findByIdAndUpdate(voucher._id, { $inc: { daSuDung: 1 } });
+      if (danhSachMa.length > 0) {
+        // Tính tổng tiền các món từ giá thật trong DB
+        let tongTienMon = 0;
+        for (const item of danhSachMonChuanHoa) {
+          const sp = await SanPham.findById(item.maSanPham);
+          if (sp) {
+            const gia = (sp.giaKhuyenMai && sp.giaKhuyenMai > 0) ? sp.giaKhuyenMai : sp.giaGoc;
+            tongTienMon += gia * item.soLuong;
           }
         }
+
+        const homNay = new Date();
+        const maHopLe = [];
+
+        for (const code of danhSachMa) {
+          const voucher = await KhuyenMai.findOne({
+            maCode: code,
+            trangThai: "hoat-dong",
+            $or: [
+              { ngayKetThuc: null },
+              { ngayKetThuc: { $exists: false } },
+              { ngayKetThuc: { $gte: homNay } },
+            ],
+          });
+
+          if (!voucher) continue;
+          if (voucher.soLuong && (voucher.daSuDung || 0) >= voucher.soLuong) continue;
+
+          if (tongTienMon >= (voucher.donHangToiThieu || 0)) {
+            let giamChoMa = 0;
+            if (voucher.loaiGiamGia === "phan-tram") {
+              giamChoMa = Math.round((tongTienMon * voucher.giaTriGiam) / 100);
+              if (voucher.giamToiDa > 0 && giamChoMa > voucher.giamToiDa) {
+                giamChoMa = voucher.giamToiDa;
+              }
+            } else {
+              giamChoMa = voucher.giaTriGiam;
+            }
+
+            tienGiamGia += giamChoMa;
+            maHopLe.push(voucher.maCode);
+            await KhuyenMai.findByIdAndUpdate(voucher._id, { $inc: { daSuDung: 1 } });
+            // Mỗi đơn chỉ áp dụng tối đa 1 mã khuyến mãi
+            break;
+          }
+        }
+
+        if (tienGiamGia > tongTienMon) {
+          tienGiamGia = tongTienMon;
+        }
+        maGiamGiaChuan = maHopLe.join(", ");
       }
 
       const donHangMoi = await donHangService.taoDonHang({
@@ -105,6 +155,12 @@ class ThanhToanController {
         maGiamGia: maGiamGiaChuan,
         tienGiamGia,
         phuongThucThanhToan: phuongThucThanhToan || "tien-mat",
+      });
+
+      // Set cookie cho phép hủy đơn trong thời gian quy định (30s để test)
+      res.cookie(`huy_don_${donHangMoi.maDonHang}`, Date.now().toString(), {
+        maxAge: THOI_GIAN_HUY_DON_MS,
+        httpOnly: false,
       });
 
       // Xác định đường dẫn chuyển hướng tiếp theo

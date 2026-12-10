@@ -75,6 +75,9 @@ const xuLiDangKy = async (req, res) => {
 const xuLiDangNhap = async (req, res) => {
   try {
     const { email, password } = req.body;
+    const rawRedirect = (req.body.redirect || req.query.redirect || "").trim();
+    const safeRedirect =
+      rawRedirect.startsWith("/") && !rawRedirect.startsWith("//") ? rawRedirect : "";
     const input = (email || "").trim().toLowerCase();
 
     // Tìm kiếm tài khoản linh hoạt: theo email, hoặc nếu nhập "admin" thì tìm tài khoản quản trị
@@ -95,6 +98,7 @@ const xuLiDangNhap = async (req, res) => {
       return res.render("pages/auth/dang-nhap", {
         title: "Đăng nhập",
         error: "Email hoặc mật khẩu không đúng",
+        redirect: safeRedirect,
       });
     }
 
@@ -103,6 +107,7 @@ const xuLiDangNhap = async (req, res) => {
       return res.render("pages/auth/dang-nhap", {
         title: "Đăng nhập",
         error: "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.",
+        redirect: safeRedirect,
       });
     }
 
@@ -112,6 +117,7 @@ const xuLiDangNhap = async (req, res) => {
       return res.render("pages/auth/dang-nhap", {
         title: "Đăng nhập",
         error: "Email hoặc mật khẩu không đúng",
+        redirect: safeRedirect,
       });
     }
 
@@ -128,7 +134,7 @@ const xuLiDangNhap = async (req, res) => {
 
     // Điều hướng: Ưu tiên redirect param -> Nếu là admin/nhân viên thì vào /admin -> Khách thì về trang chủ
     const redirectUrl =
-      req.query.redirect ||
+      safeRedirect ||
       (timNguoiDung.vaiTro === "admin" || timNguoiDung.vaiTro === "nhan-vien"
         ? "/admin"
         : "/?dangNhap=thanhcong");
@@ -200,7 +206,14 @@ const renderDangNhap = (req, res) => {
   const success = req.query.doiMatKhau === "thanhcong" 
     ? "Đặt lại mật khẩu thành công! Vui lòng đăng nhập với mật khẩu mới." 
     : null;
-  res.render("pages/auth/dang-nhap", { title: "Đăng nhập", success });
+  const rawRedirect = (req.query.redirect || "").trim();
+  const redirect =
+    rawRedirect.startsWith("/") && !rawRedirect.startsWith("//") ? rawRedirect : "";
+  const info =
+    redirect === "/thanh-toan"
+      ? "Vui lòng đăng nhập để tiếp tục thanh toán đơn hàng của bạn."
+      : null;
+  res.render("pages/auth/dang-nhap", { title: "Đăng nhập", success, info, redirect });
 };
 
 // [GET] /auth/dang-ky

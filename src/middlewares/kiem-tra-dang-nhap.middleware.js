@@ -45,11 +45,25 @@ const ganThongTinNguoiDung = async (req, res, next) => {
   }
 };
 
-// Middleware 2: Bắt buộc phải đăng nhập (dùng để bảo vệ trang cá nhân, giỏ hàng...)
+// Middleware 2: Bắt buộc phải đăng nhập (dùng để bảo vệ trang cá nhân, thanh toán...)
 const yeuCauDangNhap = (req, res, next) => {
-  // Nếu chưa có thông tin người dùng đăng nhập -> Chuyển hướng sang trang đăng nhập
+  // Nếu chưa có thông tin người dùng đăng nhập -> trả 401 cho API hoặc chuyển hướng sang đăng nhập
   if (!res.locals.nguoiDung) {
-    return res.redirect("/auth/dang-nhap");
+    const loginUrl = `/auth/dang-nhap?redirect=${encodeURIComponent(req.originalUrl || "/")}`;
+    const laApiJson =
+      req.xhr ||
+      req.is("application/json") ||
+      (req.headers.accept && req.headers.accept.includes("application/json"));
+
+    if (laApiJson) {
+      return res.status(401).json({
+        thanhCong: false,
+        yeuCauDangNhap: true,
+        thongBao: "Vui lòng đăng nhập để tiếp tục!",
+        redirectUrl: loginUrl,
+      });
+    }
+    return res.redirect(loginUrl);
   }
   next();
 };

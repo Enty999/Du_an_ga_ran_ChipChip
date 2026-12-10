@@ -6,7 +6,6 @@ const { ganThongTinNguoiDung } = require("./middlewares/kiem-tra-dang-nhap.middl
 const taiKhoanRoute = require("./routes/tai-khoan.route");
 const sanPhamRoute = require("./routes/san-pham.route");
 const thanhToanRoute = require("./routes/thanh-toan.route");
-const khuyenMaiRoute = require("./routes/khuyen-mai.route");
 const adminRoute = require("./routes/admin/index.route");
 
 const app = express();
@@ -16,7 +15,7 @@ app.set("views", path.join(__dirname, "views"));
 
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
-app.use(express.static(path.join(__dirname, "public")));
+app.use(express.static(path.join(__dirname, "public"), { maxAge: "7d" }));
 
 
 app.use(cookieParser());
@@ -29,7 +28,6 @@ app.use("/auth", xacThucRoute);
 app.use("/tai-khoan", taiKhoanRoute);
 app.use("/san-pham", sanPhamRoute);
 app.use("/thanh-toan", thanhToanRoute);
-app.use("/khuyen-mai", khuyenMaiRoute);
 
 // Phân hệ Quản trị Admin ChipChip
 app.use("/admin", adminRoute);

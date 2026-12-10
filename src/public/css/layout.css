@@ -3,11 +3,28 @@
    Dùng biến từ tokens.css, tiền tố BEM .site-header, .site-footer
    ========================================================================== */
 
+/* Hiệu ứng chuyển trang mượt mà (View Transitions + Fade-in) */
+@view-transition {
+  navigation: auto;
+}
+
+@keyframes chipchipFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 /* Main content đệm phía trên để không bị header cố định che */
 .main-content {
   padding-top: var(--header-height);
   flex: 1;
   width: 100%;
+  animation: chipchipFadeIn 0.2s ease-out;
 }
 
 /* --------------------------------------------------------------------------
@@ -57,6 +74,7 @@
 .site-header__brand-wrapper {
   display: flex;
   align-items: center;
+  width: 100%;
   gap: var(--space-lg);
 }
 
@@ -165,6 +183,7 @@
 .site-header__actions {
   display: flex;
   align-items: center;
+  margin-left: auto;
   gap: var(--space-md);
 }
 

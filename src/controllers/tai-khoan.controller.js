@@ -2,6 +2,7 @@
 const NguoiDung = require("../models/nguoi-dung.model");
 const donHangService = require("../services/don-hang.service");
 const { dinhDangTien, dinhDangNgay } = require("../utils/dinh-dang.util");
+const { THOI_GIAN_HUY_DON_MS } = require("../config/constants");
 const bcrypt = require("bcryptjs");
 
 /**
@@ -78,9 +79,28 @@ const trangDonHang = async (req, res) => {
       gioiHan: 50,
     });
 
+    const cookies = req.cookies || {};
+    const now = Date.now();
+    const donHangList = (ketQua.danhSach || []).map((don) => {
+      const daTroiQua = now - new Date(don.createdAt).getTime();
+      const conCookie = Boolean(cookies[`huy_don_${don.maDonHang}`]);
+      const coTheHuy =
+        don.trangThaiDonHang === "cho-xac-nhan" &&
+        conCookie &&
+        daTroiQua < THOI_GIAN_HUY_DON_MS;
+      const thoiGianConLaiGiay = coTheHuy
+        ? Math.max(1, Math.ceil((THOI_GIAN_HUY_DON_MS - daTroiQua) / 1000))
+        : 0;
+      return {
+        ...don,
+        coTheHuy,
+        thoiGianConLaiGiay,
+      };
+    });
+
     res.render("pages/tai-khoan/don-hang", {
       title: "Đơn hàng của tôi",
-      donHangList: ketQua.danhSach,
+      donHangList,
       dinhDangTien,
       dinhDangNgay,
     });
@@ -171,10 +191,53 @@ const doiMatKhau = async (req, res) => {
   }
 };
 
+/**
+ * [POST] /tai-khoan/don-hang/:id/huy -> Khách hàng tự hủy đơn trong thời gian cho phép
+ */
+const huyDonHang = async (req, res) => {
+  try {
+    const userId = res.locals.nguoiDung._id;
+    const { id } = req.params;
+    const lyDoHuy = (req.body.lyDoHuy || "").trim() || "Khách hàng tự hủy đơn";
+
+    const donHang = await donHangService.layTheoId(id);
+    if (!donHang || String(donHang.maNguoiDung?._id || donHang.maNguoiDung) !== String(userId)) {
+      return res.status(404).json({ thanhCong: false, thongBao: "Không tìm thấy đơn hàng!" });
+    }
+
+    if (donHang.trangThaiDonHang !== "cho-xac-nhan") {
+      return res.status(400).json({ thanhCong: false, thongBao: "Đơn hàng đã được xác nhận, không thể hủy!" });
+    }
+
+    const cookieKey = `huy_don_${donHang.maDonHang}`;
+    const conCookie = Boolean(req.cookies && req.cookies[cookieKey]);
+    const daTroiQua = Date.now() - new Date(donHang.createdAt).getTime();
+
+    if (!conCookie || daTroiQua > THOI_GIAN_HUY_DON_MS) {
+      return res.status(400).json({
+        thanhCong: false,
+        thongBao: "Đã quá thời gian cho phép hủy đơn!",
+      });
+    }
+
+    await donHangService.capNhatTrangThai(id, {
+      trangThaiDonHang: "da-huy",
+      lyDoHuy,
+    });
+
+    res.clearCookie(cookieKey);
+    return res.json({ thanhCong: true, thongBao: "Hủy đơn hàng thành công!" });
+  } catch (error) {
+    console.error("[LỖI HỦY ĐƠN]:", error);
+    return res.status(500).json({ thanhCong: false, thongBao: "Có lỗi xảy ra khi hủy đơn!" });
+  }
+};
+
 module.exports = {
   trangThongTin,
   xuLiCapNhat,
   trangDonHang,
+  huyDonHang,
   trangDoiMatKhau,
   doiMatKhau,
   // Alias tương thích

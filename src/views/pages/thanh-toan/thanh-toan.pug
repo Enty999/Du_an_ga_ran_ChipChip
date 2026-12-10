@@ -22,6 +22,45 @@ block styles
       border-color: #b02d21;
       background-color: #fff9f8;
     }
+    .promo-option {
+      border: 1.5px solid #ede5dc;
+      border-radius: 14px;
+      padding: 12px 14px;
+      background-color: #fff;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .promo-option:hover:not(.disabled) {
+      border-color: #b02d21;
+      background-color: #fffbfa;
+    }
+    .promo-option.active {
+      border-color: #b02d21;
+      background-color: #fff8f6;
+      box-shadow: 0 2px 8px rgba(176, 45, 33, 0.08);
+    }
+    .promo-option.disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      background-color: #faf8f5;
+    }
+    .promo-checkbox {
+      width: 20px;
+      height: 20px;
+      margin-top: 0;
+      border-radius: 6px !important;
+      border: 2px solid #d4c8bc;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .promo-checkbox:checked {
+      background-color: #b02d21;
+      border-color: #b02d21;
+    }
+    .promo-checkbox:focus {
+      border-color: #b02d21;
+      box-shadow: 0 0 0 0.2rem rgba(176, 45, 33, 0.15);
+    }
     .form-control:focus, .form-select:focus {
       border-color: #b02d21;
       box-shadow: 0 0 0 0.25rem rgba(176, 45, 33, 0.15);
@@ -140,20 +179,38 @@ block content
             #checkout-items-list.d-flex.flex-column.gap-3.mb-3.pe-1(style="max-height: 320px; overflow-y: auto;")
               //- JS sẽ nhét các món vào đây
 
-            //- Ô nhập mã giảm giá
+            //- Danh sách khuyến mãi đang có (Checkbox - tối đa 1 mã/đơn)
             .border-top.pt-3.mb-3
-              label.form-label.small.fw-bold
+              label.form-label.small.fw-bold.mb-1
                 i.fas.fa-ticket-alt.text-warning.me-1
-                | Mã giảm giá / Voucher
-              .input-group
-                input#input-coupon.form-control.rounded-start-pill(
-                  type="text",
-                  placeholder="Nhập mã ưu đãi...",
-                  style="text-transform: uppercase;"
-                )
-                button#btn-apply-coupon.btn.btn-warning.rounded-end-pill.fw-bold.px-3(type="button")
-                  | Áp dụng
-              small#coupon-msg.d-block.mt-1(style="display: none;")
+                | Khuyến mãi đang có
+              p.text-muted.mb-2(style="font-size: 0.78rem;")
+                i.fas.fa-info-circle.me-1
+                | Mỗi đơn hàng chỉ áp dụng tối đa 1 mã khuyến mãi.
+              if danhSachKhuyenMai && danhSachKhuyenMai.length > 0
+                .d-flex.flex-column.gap-2#promo-checkbox-list(style="max-height: 220px; overflow-y: auto;")
+                  each km in danhSachKhuyenMai
+                    - const giamText = km.loaiGiamGia === 'phan-tram' ? `Giảm ${km.giaTriGiam}%${km.giamToiDa > 0 ? ' (tối đa ' + km.giamToiDa.toLocaleString('vi-VN') + 'đ)' : ''}` : `Giảm ${km.giaTriGiam.toLocaleString('vi-VN')}đ`
+                    label.d-flex.align-items-center.gap-3.promo-option
+                      input.form-check-input.flex-shrink-0.promo-checkbox(
+                        type="checkbox",
+                        value=km.maCode,
+                        data-type=km.loaiGiamGia,
+                        data-value=km.giaTriGiam,
+                        data-max=km.giamToiDa || 0,
+                        data-min=km.donHangToiThieu || 0
+                      )
+                      .flex-grow-1.min-w-0
+                        .d-flex.align-items-center.justify-content-between.gap-2.mb-1
+                          span.fw-bold.small.text-dark.text-truncate= km.tieuDe
+                          span.badge.rounded-pill.flex-shrink-0(style="background-color: #fdf3f0; color: #b02d21; border: 1px solid #f5d5ce; font-size: 0.72rem;")= km.maCode
+                        .d-flex.align-items-center.flex-wrap.gap-2.small
+                          span.text-success.fw-semibold= giamText
+                          if km.donHangToiThieu > 0
+                            span.text-muted • Đơn từ #{km.donHangToiThieu.toLocaleString('vi-VN')}đ
+                small#coupon-msg.d-block.mt-2(style="display: none;")
+              else
+                p.small.text-muted.mb-0 Hiện chưa có chương trình khuyến mãi nào.
 
             //- Khung tính tiền
             .border-top.pt-3.d-flex.flex-column.gap-2.small
@@ -223,14 +280,21 @@ block scripts
 
         const row = document.createElement("div");
         row.className = "d-flex gap-3 align-items-center p-2 rounded-3 bg-light";
+        const doCayBadge = (item.doCay && item.doCay !== "Tiêu chuẩn")
+          ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1">${item.doCay}</span>`
+          : "";
         row.innerHTML = `
           <img src="${item.hinhAnh}" alt="${item.tenSanPham}" class="rounded-3 object-fit-cover flex-shrink-0" style="width: 54px; height: 54px;">
           <div class="flex-grow-1 min-w-0">
-            <h6 class="fw-bold text-dark mb-0 text-truncate small">${item.tenSanPham}</h6>
-            <div class="text-muted small">${item.khauPhan || 'Tiêu chuẩn'} | x${soLuong}</div>
-            ${item.ghiChu ? `<div class="text-muted fst-italic small text-truncate">Ghi chú: ${item.ghiChu}</div>` : ''}
+            <h6 class="fw-bold text-dark mb-1 text-truncate small">${item.tenSanPham}</h6>
+            <div class="text-muted small d-flex align-items-center flex-wrap gap-1">
+              <span>${item.khauPhan || 'Tiêu chuẩn'}</span>
+              ${doCayBadge}
+              <span>| x${soLuong}</span>
+            </div>
+            ${item.ghiChu ? `<div class="text-muted fst-italic small text-truncate mt-1"><i class="fas fa-pen me-1"></i>${item.ghiChu}</div>` : ''}
           </div>
-          <span class="fw-bold text-danger small">${thanhTien.toLocaleString("vi-VN")}đ</span>
+          <span class="fw-bold text-danger small flex-shrink-0">${thanhTien.toLocaleString("vi-VN")}đ</span>
         `;
         itemsList.appendChild(row);
       });
@@ -254,64 +318,87 @@ block scripts
         });
       });
 
-      // 👉 THÊM ĐOẠN NÀY VÀO ĐÂY: Xử lý Áp dụng mã giảm giá
+      // Xử lý chọn khuyến mãi bằng checkbox
       let tienGiamGiaHienTai = 0;
-      const btnApplyCoupon = document.getElementById("btn-apply-coupon");
-      const inputCoupon = document.getElementById("input-coupon");
+      const promoCheckboxes = document.querySelectorAll(".promo-checkbox");
       const couponMsg = document.getElementById("coupon-msg");
       const discountRow = document.getElementById("discount-row");
       const discountEl = document.getElementById("checkout-discount");
       const maGiamGiaHidden = document.getElementById("maGiamGiaHidden");
 
-      if (btnApplyCoupon) {
-        btnApplyCoupon.addEventListener("click", async () => {
-          const code = (inputCoupon.value || "").trim();
-          if (!code) {
-            alert("Vui lòng nhập mã giảm giá!");
-            return;
-          }
+      function capNhatKhuyenMai() {
+        let tongGiam = 0;
+        const maDaChon = [];
 
-          btnApplyCoupon.disabled = true;
-          btnApplyCoupon.innerHTML = `<span class="spinner-border spinner-border-sm"></span>`;
-
-          try {
-            const res = await fetch("/thanh-toan/ap-dung-ma", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                maCode: code,
-                tongTienMon: subtotal,
-              }),
-            });
-
-            const data = await res.json();
-            btnApplyCoupon.disabled = false;
-            btnApplyCoupon.innerHTML = "Áp dụng";
-
-            if (data.hopLe) {
-              tienGiamGiaHienTai = data.tienGiam;
-              maGiamGiaHidden.value = data.maCode;
-
-              // Hiển thị dòng giảm giá & cập nhật tổng tiền
-              discountRow.style.setProperty("display", "flex", "important");
-              discountEl.textContent = `-${tienGiamGiaHienTai.toLocaleString("vi-VN")}đ`;
-              
-              const totalMoi = Math.max(0, subtotal + 15000 - tienGiamGiaHienTai);
-              totalEl.textContent = totalMoi.toLocaleString("vi-VN") + "đ";
-
-              couponMsg.style.display = "block";
-              couponMsg.className = "small text-success mt-1";
-              couponMsg.innerHTML = `<i class="fas fa-check-circle me-1"></i>${data.thongBao}`;
-            } else {
-              couponMsg.style.display = "block";
-              couponMsg.className = "small text-danger mt-1";
-              couponMsg.innerHTML = `<i class="fas fa-exclamation-circle me-1"></i>${data.thongBao}`;
+        promoCheckboxes.forEach((cb) => {
+          const minOrder = Number(cb.dataset.min) || 0;
+          const optionLabel = cb.closest(".promo-option");
+          if (subtotal < minOrder) {
+            cb.checked = false;
+            cb.disabled = true;
+            if (optionLabel) {
+              optionLabel.classList.add("disabled");
+              optionLabel.classList.remove("active");
             }
-          } catch (err) {
-            console.error(err);
-            btnApplyCoupon.disabled = false;
-            btnApplyCoupon.innerHTML = "Áp dụng";
+          } else {
+            cb.disabled = false;
+            if (optionLabel) {
+              optionLabel.classList.remove("disabled");
+              optionLabel.classList.toggle("active", cb.checked);
+            }
           }
+
+          if (cb.checked) {
+            const type = cb.dataset.type;
+            const value = Number(cb.dataset.value) || 0;
+            const max = Number(cb.dataset.max) || 0;
+            let giam = 0;
+            if (type === "phan-tram") {
+              giam = Math.round((subtotal * value) / 100);
+              if (max > 0 && giam > max) giam = max;
+            } else {
+              giam = value;
+            }
+            tongGiam += giam;
+            maDaChon.push(cb.value);
+          }
+        });
+
+        tienGiamGiaHienTai = Math.min(tongGiam, subtotal);
+        maGiamGiaHidden.value = maDaChon.join(",");
+
+        if (tienGiamGiaHienTai > 0) {
+          discountRow.style.setProperty("display", "flex", "important");
+          discountEl.textContent = `-${tienGiamGiaHienTai.toLocaleString("vi-VN")}đ`;
+          if (couponMsg) {
+            couponMsg.style.display = "block";
+            couponMsg.className = "small text-success mt-2";
+            couponMsg.innerHTML = `<i class="fas fa-check-circle me-1"></i>Đang áp dụng mã <strong>${maDaChon[0]}</strong> (-${tienGiamGiaHienTai.toLocaleString("vi-VN")}đ)`;
+          }
+        } else {
+          discountRow.style.setProperty("display", "none", "important");
+          discountEl.textContent = "-0đ";
+          if (couponMsg) {
+            couponMsg.style.display = "none";
+            couponMsg.innerHTML = "";
+          }
+        }
+
+        const totalMoi = Math.max(0, subtotal + shippingFee - tienGiamGiaHienTai);
+        totalEl.textContent = totalMoi.toLocaleString("vi-VN") + "đ";
+      }
+
+      if (promoCheckboxes.length > 0) {
+        capNhatKhuyenMai();
+        promoCheckboxes.forEach((cb) => {
+          cb.addEventListener("change", () => {
+            if (cb.checked) {
+              promoCheckboxes.forEach((other) => {
+                if (other !== cb) other.checked = false;
+              });
+            }
+            capNhatKhuyenMai();
+          });
         });
       }
 
