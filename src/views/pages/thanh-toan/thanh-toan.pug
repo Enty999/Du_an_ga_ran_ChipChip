@@ -65,6 +65,23 @@ block styles
       border-color: #b02d21;
       box-shadow: 0 0 0 0.25rem rgba(176, 45, 33, 0.15);
     }
+    .address-book-option {
+      border: 1.5px solid #ede5dc;
+      border-radius: 14px;
+      padding: 12px 14px;
+      cursor: pointer;
+      background-color: #fff;
+      transition: all 0.2s ease;
+    }
+    .address-book-option:hover {
+      border-color: #b02d21;
+      background-color: #fffbfa;
+    }
+    .address-book-option.active {
+      border-color: #b02d21;
+      background-color: #fff8f6;
+      box-shadow: 0 2px 8px rgba(176, 45, 33, 0.08);
+    }
 
 block content
   .container.py-5
@@ -86,29 +103,85 @@ block content
         //- CỘT TRÁI: THÔNG TIN GIAO HÀNG & PHƯƠNG THỨC THANH TOÁN
         .col-12.col-lg-7
           //- 1. Thông tin người nhận
+          - const dsDiaChiLuu = Array.isArray(nguoiDung && nguoiDung.soDiaChi) ? nguoiDung.soDiaChi : []
+          - const diaChiMacDinh = dsDiaChiLuu.find((d) => d.macDinh) || dsDiaChiLuu[0] || null
           .checkout-box.shadow-sm.mb-4
-            h5.fw-bold.text-dark.mb-3
-              span.badge.bg-danger.rounded-circle.me-2 1
-              | Địa chỉ nhận hàng
-            
+            .d-flex.justify-content-between.align-items-center.flex-wrap.gap-2.mb-3
+              h5.fw-bold.text-dark.mb-0
+                span.badge.bg-danger.rounded-circle.me-2 1
+                | Địa chỉ nhận hàng
+              if nguoiDung
+                a.small.text-decoration-none.fw-semibold(href="/tai-khoan#so-dia-chi", style="color: #b02d21;")
+                  i.fas.fa-address-book.me-1
+                  | Quản lý Sổ địa chỉ
+
+            if dsDiaChiLuu.length > 0
+              input#ck-selected-addr-id(type="hidden", value=(diaChiMacDinh ? String(diaChiMacDinh._id) : ''))
+              .mb-3
+                label.form-label.small.fw-bold.text-secondary.mb-2
+                  i.fas.fa-bolt.text-warning.me-1
+                  | Chọn nhanh từ Sổ địa chỉ (#{dsDiaChiLuu.length}):
+                .dropdown.chip-addr-dropdown#ck-addr-dropdown
+                  button#ck-addr-btn.chip-addr-dropdown__btn(
+                    type="button",
+                    data-bs-toggle="dropdown",
+                    aria-expanded="false"
+                  )
+                    span.d-flex.align-items-center.gap-2.text-truncate
+                      i.fas.fa-map-marker-alt.text-danger
+                      span#ck-addr-label.text-truncate
+                        = diaChiMacDinh ? `${diaChiMacDinh.hoTen} • ${diaChiMacDinh.soDienThoai} — ${diaChiMacDinh.diaChiDayDu}` : 'Chọn địa chỉ giao hàng'
+                    i.fas.fa-chevron-down.chip-addr-caret
+                  ul.dropdown-menu.chip-addr-dropdown__menu(aria-labelledby="ck-addr-btn")
+                    each dc, idx in dsDiaChiLuu
+                      - const isDefaultSelected = diaChiMacDinh ? String(dc._id) === String(diaChiMacDinh._id) : idx === 0
+                      li
+                        button.chip-addr-dropdown__item.ck-addr-option(
+                          type="button",
+                          class=(isDefaultSelected ? 'active' : ''),
+                          data-id=String(dc._id),
+                          data-hoten=dc.hoTen,
+                          data-sdt=dc.soDienThoai,
+                          data-diachi=dc.diaChiDayDu
+                        )
+                          .min-w-0
+                            .d-flex.align-items-center.gap-2.flex-wrap
+                              strong= dc.hoTen
+                              span.small • #{dc.soDienThoai}
+                              if dc.macDinh
+                                span.badge.rounded-pill.bg-warning.text-dark.small Mặc định
+                            .text-muted.small.text-truncate= dc.diaChiDayDu
+                          i.fas.fa-check.chip-addr-check
+                    li
+                      hr.dropdown-divider.my-1
+                    li
+                      button.chip-addr-dropdown__item.ck-addr-option#ck-addr-new-opt(
+                        type="button",
+                        data-id="__new__"
+                      )
+                        span.fw-semibold.text-danger
+                          i.fas.fa-plus-circle.me-2
+                          | Giao tới địa chỉ mới (Tỉnh/Thành → Quận/Huyện → Phường/Xã)
+                        i.fas.fa-check.chip-addr-check
+
             .row.g-3
               .col-12.col-md-6
                 label.form-label.small.fw-bold Họ và tên người nhận *
-                input.form-control.rounded-pill(
+                input#checkout-hoTen.form-control.rounded-pill(
                   type="text",
                   name="hoTen",
                   required,
                   placeholder="Ví dụ: Nguyễn Văn A",
-                  value=nguoiDung ? nguoiDung.hoTen : ''
+                  value=(diaChiMacDinh ? diaChiMacDinh.hoTen : (nguoiDung ? nguoiDung.hoTen : ''))
                 )
               .col-12.col-md-6
                 label.form-label.small.fw-bold Số điện thoại nhận hàng *
-                input.form-control.rounded-pill(
+                input#checkout-soDienThoai.form-control.rounded-pill(
                   type="tel",
                   name="soDienThoai",
                   required,
                   placeholder="Ví dụ: 0912345678",
-                  value=nguoiDung ? (nguoiDung.SDT || nguoiDung.soDienThoai || '') : ''
+                  value=(diaChiMacDinh ? diaChiMacDinh.soDienThoai : (nguoiDung ? (nguoiDung.SDT || nguoiDung.soDienThoai || '') : ''))
                 )
               .col-12
                 label.form-label.small.fw-bold Email nhận thông báo đơn (không bắt buộc)
@@ -118,15 +191,43 @@ block content
                   placeholder="email@example.com",
                   value=nguoiDung ? nguoiDung.email : ''
                 )
-              .col-12
-                label.form-label.small.fw-bold Địa chỉ giao hàng chi tiết *
-                input.form-control.rounded-3(
-                  type="text",
-                  name="diaChi",
-                  required,
-                  placeholder="Số nhà, tên đường, Phường/Xã, Quận/Huyện...",
-                  value=nguoiDung ? (nguoiDung.diaChi || '') : ''
-                )
+
+              //- Trường ẩn tổng hợp địa chỉ đầy đủ gửi về server
+              input#checkout-full-diaChi(
+                type="hidden",
+                name="diaChi",
+                value=(diaChiMacDinh ? diaChiMacDinh.diaChiDayDu : (nguoiDung ? (nguoiDung.diaChi || '') : ''))
+              )
+
+              //- Cụm 3 ô chọn Hành chính VN + số nhà (hiện khi chưa có sổ địa chỉ hoặc chọn "Địa chỉ mới")
+              .col-12#checkout-new-address-fields(style=(dsDiaChiLuu.length > 0 ? "display: none;" : ""))
+                .chip-vn-box
+                  .row.g-2
+                    .col-12.col-md-4
+                      label.form-label.small.fw-semibold(for="ck-tinh") Tỉnh / Thành phố *
+                      select#ck-tinh.form-select
+                        option(value="") -- Chọn Tỉnh / Thành phố --
+                    .col-12.col-md-4
+                      label.form-label.small.fw-semibold(for="ck-quan") Quận / Huyện *
+                      select#ck-quan.form-select(disabled)
+                        option(value="") -- Chọn Quận / Huyện --
+                    .col-12.col-md-4
+                      label.form-label.small.fw-semibold(for="ck-phuong") Phường / Xã *
+                      select#ck-phuong.form-select(disabled)
+                        option(value="") -- Chọn Phường / Xã --
+                    .col-12.mt-2
+                      label.form-label.small.fw-semibold(for="ck-chitiet") Số nhà, tên đường *
+                      input#ck-chitiet.form-control(
+                        type="text",
+                        placeholder="Ví dụ: Số 123, đường Nguyễn Văn Linh..."
+                      )
+                    if nguoiDung
+                      .col-12.mt-2
+                        .form-check
+                          input#checkout-save-address.form-check-input.cart-checkbox(type="checkbox", checked)
+                          label.form-check-label.small.text-secondary(for="checkout-save-address")
+                            | Lưu địa chỉ này vào Sổ địa chỉ (Đặt làm mặc định)
+
               .col-12
                 label.form-label.small.fw-bold Ghi chú cho tài xế / nhà bếp
                 textarea.form-control.rounded-3(
@@ -242,9 +343,89 @@ block content
               | Cam kết hoàn tiền nếu gà không nóng giòn
 
 block scripts
+  script(src="/js/dia-chi-vn.js?v=20261215f")
   script.
     document.addEventListener("DOMContentLoaded", () => {
-      const cart = JSON.parse(localStorage.getItem("chipchip_cart")) || [];
+      // Khởi tạo chọn nhanh Sổ địa chỉ (dropdown) & 3 ô hành chính VN
+      const addrOptions = document.querySelectorAll(".ck-addr-option");
+      const selectedAddrInput = document.getElementById("ck-selected-addr-id");
+      const ckAddrLabel = document.getElementById("ck-addr-label");
+      const newAddrBox = document.getElementById("checkout-new-address-fields");
+      const hoTenInput = document.getElementById("checkout-hoTen");
+      const sdtInput = document.getElementById("checkout-soDienThoai");
+      const fullDiaChiInput = document.getElementById("checkout-full-diaChi");
+      const tinhEl = document.getElementById("ck-tinh");
+      const quanEl = document.getElementById("ck-quan");
+      const phuongEl = document.getElementById("ck-phuong");
+      const chiTietEl = document.getElementById("ck-chitiet");
+      const saveAddrCb = document.getElementById("checkout-save-address");
+
+      let diaChiVnState = {
+        tinhThanhCode: "",
+        tinhThanhTen: "",
+        quanHuyenCode: "",
+        quanHuyenTen: "",
+        phuongXaCode: "",
+        phuongXaTen: "",
+      };
+
+      function dungDiaChiMoi() {
+        return !selectedAddrInput || !selectedAddrInput.value || selectedAddrInput.value === "__new__";
+      }
+
+      function dongBoDiaChiDayDu() {
+        if (!dungDiaChiMoi()) return;
+        const parts = [
+          chiTietEl ? chiTietEl.value.trim() : "",
+          diaChiVnState.phuongXaTen,
+          diaChiVnState.quanHuyenTen,
+          diaChiVnState.tinhThanhTen,
+        ].filter(Boolean);
+        if (fullDiaChiInput) fullDiaChiInput.value = parts.join(", ");
+      }
+
+      if (window.ChipChipDiaChiVN && tinhEl && quanEl && phuongEl) {
+        window.ChipChipDiaChiVN.khoiTaoBoChonDiaChi({
+          provinceEl: tinhEl,
+          districtEl: quanEl,
+          wardEl: phuongEl,
+          onChange: (state) => {
+            diaChiVnState = state;
+            dongBoDiaChiDayDu();
+          },
+        });
+      }
+
+      if (chiTietEl) {
+        chiTietEl.addEventListener("input", dongBoDiaChiDayDu);
+      }
+
+      addrOptions.forEach((opt) => {
+        opt.addEventListener("click", () => {
+          addrOptions.forEach((o) => o.classList.remove("active"));
+          opt.classList.add("active");
+
+          const id = opt.dataset.id || "__new__";
+          if (selectedAddrInput) selectedAddrInput.value = id;
+
+          if (id === "__new__") {
+            if (ckAddrLabel) ckAddrLabel.textContent = "Giao tới địa chỉ mới (Tỉnh/Thành → Quận/Huyện → Phường/Xã)";
+            if (newAddrBox) newAddrBox.style.display = "block";
+            dongBoDiaChiDayDu();
+          } else {
+            const hoTen = opt.dataset.hoten || "";
+            const sdt = opt.dataset.sdt || "";
+            const diaChi = opt.dataset.diachi || "";
+            if (ckAddrLabel) ckAddrLabel.textContent = `${hoTen} • ${sdt} — ${diaChi}`;
+            if (newAddrBox) newAddrBox.style.display = "none";
+            if (hoTenInput && hoTen) hoTenInput.value = hoTen;
+            if (sdtInput && sdt) sdtInput.value = sdt;
+            if (fullDiaChiInput && diaChi) fullDiaChiInput.value = diaChi;
+          }
+        });
+      });
+      const fullCart = window.docGioHang ? window.docGioHang() : [];
+      const cart = fullCart.filter((item) => item.selected !== false);
       const itemsList = document.getElementById("checkout-items-list");
       const subtotalEl = document.getElementById("checkout-subtotal");
       const totalEl = document.getElementById("checkout-total");
@@ -406,6 +587,24 @@ block scripts
       checkoutForm.addEventListener("submit", async (e) => {
         e.preventDefault();
 
+        if (dungDiaChiMoi()) {
+          dongBoDiaChiDayDu();
+          if (
+            !diaChiVnState.tinhThanhTen ||
+            !diaChiVnState.quanHuyenTen ||
+            !diaChiVnState.phuongXaTen ||
+            !(chiTietEl && chiTietEl.value.trim())
+          ) {
+            Swal.fire({
+              icon: "warning",
+              title: "Thiếu thông tin địa chỉ",
+              text: "Vui lòng chọn đầy đủ Tỉnh/Thành, Quận/Huyện, Phường/Xã và nhập số nhà, tên đường.",
+              confirmButtonColor: "#b02d21",
+            });
+            return;
+          }
+        }
+
         btnSubmit.disabled = true;
         btnSubmit.innerHTML = `<span class="spinner-border spinner-border-sm me-2"></span>Đang xử lý đơn...`;
 
@@ -413,6 +612,23 @@ block scripts
         const dataObj = Object.fromEntries(formData.entries());
 
         try {
+          if (dungDiaChiMoi() && saveAddrCb && saveAddrCb.checked) {
+            fetch("/tai-khoan/so-dia-chi", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+              },
+              body: JSON.stringify({
+                hoTen: dataObj.hoTen,
+                soDienThoai: dataObj.soDienThoai,
+                ...diaChiVnState,
+                diaChiChiTiet: chiTietEl.value.trim(),
+                macDinh: true,
+              }),
+            }).catch(() => {});
+          }
+
           const res = await fetch("/thanh-toan", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -433,8 +649,11 @@ block scripts
             return;
           }
 
-          // Xóa giỏ hàng trên máy sau khi đặt thành công
-          localStorage.removeItem("chipchip_cart");
+          // Chỉ xóa các món đã được chọn thanh toán, giữ lại các món chưa chọn trong giỏ
+          const remainingCart = fullCart.filter((item) => item.selected === false);
+          if (window.luuGioHang) {
+            window.luuGioHang(remainingCart);
+          }
           if (window.capNhatBadgeGioHang) window.capNhatBadgeGioHang();
 
           // Chuyển hướng theo URL server trả về (Tiền mặt -> thanh-cong, VietQR -> vietqr)

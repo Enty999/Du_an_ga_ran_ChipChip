@@ -32,7 +32,12 @@
 .contact__directions .material-symbols-outlined { font-size: var(--text-body-lg-size); }
 @media (max-width: 1023px) { .contact__image, .contact__content { grid-column: span 12; } .contact__content { padding: var(--space-xl); } }
 @media (max-width: 767px) { .contact__branches { grid-template-columns: 1fr; } .contact__title { font-size: var(--text-headline-section-mobile-size); line-height: var(--text-headline-section-mobile-line); letter-spacing: var(--text-headline-section-mobile-tracking); } }
-@media (max-width: 639px) { .contact__branch-footer { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 639px) {
+  .contact__content { padding: var(--space-lg); gap: var(--space-lg); }
+  .contact__actions { flex-direction: column; align-items: stretch; }
+  .contact__hours, .contact__hotline { width: 100%; justify-content: center; white-space: nowrap; padding: var(--space-sm) var(--space-md); }
+  .contact__branch-footer { align-items: flex-start; flex-direction: column; }
+}
 
 /* Khung nội dung giống Stitch: max-w-7xl + px-6, từ 1024px trở lên là px-12 */
 @media (min-width: 1024px) { .contact__container { width: min(100% - 6rem, var(--container-max) - 6rem); } }

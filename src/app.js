@@ -7,6 +7,7 @@ const taiKhoanRoute = require("./routes/tai-khoan.route");
 const sanPhamRoute = require("./routes/san-pham.route");
 const thanhToanRoute = require("./routes/thanh-toan.route");
 const adminRoute = require("./routes/admin/index.route");
+const { THONG_TIN_CUA_HANG } = require("./config/constants");
 
 const app = express();
 
@@ -20,6 +21,10 @@ app.use(express.static(path.join(__dirname, "public"), { maxAge: "7d" }));
 
 app.use(cookieParser());
 app.use(ganThongTinNguoiDung);
+app.use((req, res, next) => {
+  res.locals.cuaHang = THONG_TIN_CUA_HANG;
+  next();
+});
 
 app.use("/thuc-don", sanPhamRoute);
 

@@ -1,4 +1,9 @@
 /* CSS chung cho toàn dự án */
+html,
+body {
+  overflow-x: clip;
+}
+
 body {
   font-family: var(--font-body);
   background-color: var(--color-surface-cream);
@@ -85,5 +90,361 @@ body {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25) !important;
+}
+
+/* Checkbox giỏ hàng đồng bộ tông đỏ thương hiệu ChipChip */
+.cart-checkbox.form-check-input {
+  width: 19px;
+  height: 19px;
+  border-radius: 6px;
+  border: 2px solid #d4c8bc;
+  background-color: #fff;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cart-checkbox.form-check-input:hover {
+  border-color: #b02d21;
+}
+
+.cart-checkbox.form-check-input:checked {
+  background-color: #b02d21;
+  border-color: #b02d21;
+}
+
+.cart-checkbox.form-check-input:focus {
+  border-color: #b02d21;
+  box-shadow: 0 0 0 0.2rem rgba(176, 45, 33, 0.15);
+}
+
+/* Ô mật khẩu có con mắt ẩn/hiện & nút đăng nhập Google */
+.password-toggle-group {
+  position: relative;
+}
+
+.password-toggle-group .form-control {
+  padding-right: 2.75rem;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  top: 50%;
+  right: 0.5rem;
+  transform: translateY(-50%);
+  width: 2rem;
+  height: 2rem;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #7a6f6c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 4;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.password-toggle-btn:hover {
+  color: #b02d21;
+  background-color: #fff5f3;
+}
+
+.password-toggle-btn:focus-visible {
+  outline: 2px solid rgba(176, 45, 33, 0.35);
+  outline-offset: 1px;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1.25rem 0;
+  color: #8a7264;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background-color: #efe8df;
+}
+
+.btn-google-auth {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.625rem 1rem;
+  border-radius: 0.75rem;
+  border: 1.5px solid #e2d9cf;
+  background-color: #ffffff;
+  color: #2c2523;
+  font-weight: 600;
+  font-size: 0.925rem;
+  text-decoration: none;
+  box-shadow: 0 2px 6px rgba(44, 37, 35, 0.04);
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+
+.btn-google-auth:hover {
+  border-color: #b02d21;
+  background-color: #fffbfa;
+  color: #2c2523;
+  box-shadow: 0 6px 16px rgba(176, 45, 33, 0.1);
+  transform: translateY(-1px);
+}
+
+/* Custom Dropdown chọn Sổ địa chỉ & bộ chọn Hành chính VN đồng bộ ChipChip */
+.chip-addr-dropdown__btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 1rem;
+  border-radius: 0.85rem;
+  border: 1.5px solid #e2d9cf;
+  background-color: #ffffff;
+  color: #2c2523;
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-align: left;
+  box-shadow: 0 2px 8px rgba(44, 37, 35, 0.04);
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.chip-addr-dropdown__btn:hover,
+.chip-addr-dropdown__btn[aria-expanded="true"] {
+  border-color: #b02d21;
+  background-color: #fffbfa;
+  box-shadow: 0 4px 14px rgba(176, 45, 33, 0.12);
+}
+
+.chip-addr-dropdown__btn .chip-addr-caret {
+  font-size: 0.75rem;
+  color: #7a6f6c;
+  transition: transform 0.2s ease;
+}
+
+.chip-addr-dropdown__btn[aria-expanded="true"] .chip-addr-caret {
+  transform: rotate(180deg);
+  color: #b02d21;
+}
+
+.chip-addr-dropdown__menu {
+  width: 100%;
+  padding: 0.4rem;
+  margin-top: 0.4rem !important;
+  border-radius: 1rem;
+  border: 1px solid #efe8df;
+  background-color: #ffffff;
+  box-shadow: 0 12px 28px rgba(44, 37, 35, 0.14);
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.chip-addr-dropdown__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  border: none;
+  border-radius: 0.65rem;
+  background: transparent;
+  color: #2c2523;
+  font-size: 0.88rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.chip-addr-dropdown__item:hover {
+  background-color: #fff5f3;
+  color: #b02d21;
+}
+
+.chip-addr-dropdown__item.active {
+  background-color: #b02d21;
+  color: #ffffff;
+}
+
+.chip-addr-dropdown__item.active .text-muted {
+  color: rgba(255, 255, 255, 0.82) !important;
+}
+
+.chip-addr-dropdown__item .chip-addr-check {
+  opacity: 0;
+  font-size: 0.8rem;
+  flex-shrink: 0;
+}
+
+.chip-addr-dropdown__item.active .chip-addr-check {
+  opacity: 1;
+}
+
+.chip-addr-preview {
+  padding: 0.9rem 1.1rem;
+  border-radius: 0.9rem;
+  border: 1.5px solid #f3d6d2;
+  background-color: #fff8f6;
+}
+
+.chip-vn-box {
+  padding: 1rem;
+  border-radius: 0.95rem;
+  border: 1px solid #efe8df;
+  background-color: #fffbfa;
+}
+
+.chip-vn-box .form-control,
+.chip-vn-box .form-select {
+  border-color: #e2d9cf;
+  border-radius: 0.65rem;
+  font-size: 0.9rem;
+}
+
+.chip-vn-box .form-control:focus,
+.chip-vn-box .form-select:focus {
+  border-color: #b02d21;
+  box-shadow: 0 0 0 0.2rem rgba(176, 45, 33, 0.15);
+}
+
+/* Custom searchable dropdown cho Tỉnh/Thành -> Quận/Huyện -> Phường/Xã */
+.chip-vn-select {
+  position: relative;
+  width: 100%;
+}
+
+.chip-vn-select__btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.52rem 0.85rem;
+  border-radius: 0.65rem;
+  border: 1px solid #e2d9cf;
+  background-color: #ffffff;
+  color: #2c2523;
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.chip-vn-select__btn:hover:not(:disabled),
+.chip-vn-select__btn[aria-expanded="true"] {
+  border-color: #b02d21;
+  background-color: #fffbfa;
+  box-shadow: 0 0 0 0.2rem rgba(176, 45, 33, 0.12);
+}
+
+.chip-vn-select__btn:disabled {
+  background-color: #f4efea;
+  color: #8a7264;
+  cursor: not-allowed;
+}
+
+.chip-vn-select__btn.is-placeholder {
+  color: #7a6f6c;
+}
+
+.chip-vn-select__caret {
+  font-size: 0.72rem;
+  color: #7a6f6c;
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.chip-vn-select__btn[aria-expanded="true"] .chip-vn-select__caret {
+  transform: rotate(180deg);
+  color: #b02d21;
+}
+
+.chip-vn-select__menu {
+  width: 100%;
+  min-width: 220px;
+  padding: 0.45rem;
+  margin-top: 0.35rem !important;
+  border-radius: 0.95rem;
+  border: 1px solid #efe8df;
+  background-color: #ffffff;
+  box-shadow: 0 14px 32px rgba(44, 37, 35, 0.16);
+}
+
+.chip-vn-select__search {
+  width: 100%;
+  padding: 0.4rem 0.75rem;
+  margin-bottom: 0.35rem;
+  border: 1px solid #e2d9cf;
+  border-radius: 0.55rem;
+  font-size: 0.84rem;
+  outline: none;
+  background-color: #fffbfa;
+}
+
+.chip-vn-select__search:focus {
+  border-color: #b02d21;
+  background-color: #ffffff;
+}
+
+.chip-vn-select__list {
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.chip-vn-select__list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.chip-vn-select__list::-webkit-scrollbar-thumb {
+  background-color: #dec1b1;
+  border-radius: 999px;
+}
+
+.chip-vn-select__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.48rem 0.75rem;
+  border: none;
+  border-radius: 0.55rem;
+  background: transparent;
+  color: #2c2523;
+  font-size: 0.87rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.chip-vn-select__option:hover {
+  background-color: #fff5f3;
+  color: #b02d21;
+}
+
+.chip-vn-select__option.active {
+  background-color: #b02d21;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.chip-vn-select__empty {
+  padding: 0.65rem;
+  text-align: center;
+  font-size: 0.82rem;
+  color: #8a7264;
 }
 

@@ -9,6 +9,9 @@ router.use(yeuCauDangNhap);
 // Định tuyến đường đi
 router.get("/", taiKhoanController.trangThongTin);
 router.post("/cap-nhat", taiKhoanController.xuLiCapNhat);
+router.post("/so-dia-chi", taiKhoanController.themDiaChi);
+router.post("/so-dia-chi/:diaChiId/mac-dinh", taiKhoanController.datDiaChiMacDinh);
+router.post("/so-dia-chi/:diaChiId/xoa", taiKhoanController.xoaDiaChi);
 router.get("/don-hang", taiKhoanController.trangDonHang);
 router.post("/don-hang/:id/huy", taiKhoanController.huyDonHang);
 router.get("/doi-mat-khau", taiKhoanController.trangDoiMatKhau);

@@ -15,7 +15,6 @@ block content
             h5.mb-0.fw-bold.text-dark
               i.fas.fa-user-plus.me-2.text-chipchip
               | Đăng ký thành viên mới
-            span.badge.bg-chipchip.px-3.py-2.rounded-pill ChipChip VIP
 
           .card-body.p-4
             form(method="POST", action="/auth/dang-ky")
@@ -46,20 +45,47 @@ block content
                   label.form-label.fw-semibold(for="pass")
                     i.fas.fa-lock.me-1.text-chipchip
                     | Mật khẩu
-                  input#pass.form-control(type="password", name="password", placeholder="Tối thiểu 6 ký tự", required)
+                  .password-toggle-group
+                    input#pass.form-control(type="password", name="password", placeholder="Tối thiểu 6 ký tự", required)
+                    button.password-toggle-btn(
+                      type="button",
+                      data-target="pass",
+                      aria-label="Hiện mật khẩu",
+                      aria-pressed="false"
+                    )
+                      i.fas.fa-eye
 
                 //- Xác nhận mật khẩu
                 .col-md-6
                   label.form-label.fw-semibold(for="confirmPass")
                     i.fas.fa-check-double.me-1.text-chipchip
                     | Xác nhận mật khẩu
-                  input#confirmPass.form-control(type="password", name="confirmPassword", placeholder="Nhập lại mật khẩu", required)
+                  .password-toggle-group
+                    input#confirmPass.form-control(type="password", name="confirmPassword", placeholder="Nhập lại mật khẩu", required)
+                    button.password-toggle-btn(
+                      type="button",
+                      data-target="confirmPass",
+                      aria-label="Hiện mật khẩu xác nhận",
+                      aria-pressed="false"
+                    )
+                      i.fas.fa-eye
 
                 //- Nút Đăng ký
                 .col-12.mt-4
                   button.btn.btn-chipchip.w-100.py-2.fw-bold.rounded-3(type="submit")
                     i.fas.fa-user-plus.me-2
                     | Tạo tài khoản ngay
+
+            .auth-divider
+              span hoặc
+
+            a.btn-google-auth(href="/auth/google")
+              svg(width="18", height="18", viewBox="0 0 24 24", aria-hidden="true")
+                path(fill="#EA4335", d="M12 5.04c1.94 0 3.68.67 5.05 1.98l3.77-3.77C18.54 1.19 15.5 0 12 0 7.31 0 3.25 2.69 1.28 6.62l4.4 3.41C6.72 7.01 9.15 5.04 12 5.04z")
+                path(fill="#4285F4", d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.87 3c2.26-2.09 3.55-5.17 3.55-8.82z")
+                path(fill="#FBBC05", d="M5.68 14.97A7.18 7.18 0 0 1 5.3 12c0-1.03.18-2.02.38-2.97L1.28 5.62A11.96 11.96 0 0 0 0 12c0 1.94.46 3.77 1.28 5.38l4.4-2.41z")
+                path(fill="#34A853", d="M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.87-3c-1.07.72-2.45 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96l-4.4 3.41C2.85 21.31 7.1 24 12 24z")
+              span Tiếp tục bằng Google
 
             .text-center.mt-4
               p.text-muted.mb-0

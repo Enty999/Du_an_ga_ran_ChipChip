@@ -104,12 +104,27 @@ class SanPhamService {
     const trangHienTai = Math.max(1, Math.min(Number(trang), tongSoTrang));
     const boQua = (trangHienTai - 1) * gioiHan;
 
-    const danhSach = await SanPham.find(dieuKien)
-      .populate("maDanhMuc", "tenDanhMuc slug trangThai")
-      .sort(sapXep)
-      .skip(boQua)
-      .limit(gioiHan)
-      .lean();
+    let danhSach;
+    if (sapXep === "gia-tang" || sapXep === "gia-giam") {
+      const tatCa = await SanPham.find(dieuKien)
+        .populate("maDanhMuc", "tenDanhMuc slug trangThai")
+        .sort({ _id: 1 })
+        .lean();
+      const heSo = sapXep === "gia-tang" ? 1 : -1;
+      tatCa.sort((a, b) => {
+        const giaA = a.giaKhuyenMai > 0 ? a.giaKhuyenMai : a.giaGoc;
+        const giaB = b.giaKhuyenMai > 0 ? b.giaKhuyenMai : b.giaGoc;
+        return (giaA - giaB) * heSo;
+      });
+      danhSach = tatCa.slice(boQua, boQua + gioiHan);
+    } else {
+      danhSach = await SanPham.find(dieuKien)
+        .populate("maDanhMuc", "tenDanhMuc slug trangThai")
+        .sort(sapXep)
+        .skip(boQua)
+        .limit(gioiHan)
+        .lean();
+    }
 
     return {
       danhSach,

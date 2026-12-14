@@ -13,6 +13,7 @@ const MaOTP = require("../models/OTP.model");
 const dichVuEmail = require("../services/email.service");
 
 const bcrypt = require("bcryptjs");
+const crypto = require("crypto");
 
 // Hàm trợ giúp: Tạo mã xác thực JWT từ ID người dùng với thời hạn sống là 1 ngày (1d)
 const taoMaXacThuc = (id) => {
@@ -227,6 +228,147 @@ const xuLiDangXuat = (req, res) => {
   res.redirect("/"); // Chuyển hướng về trang chủ
 };
 
+const layGoogleRedirectUri = (req) =>
+  process.env.GOOGLE_CALLBACK_URL || `${req.protocol}://${req.get("host")}/auth/google/callback`;
+
+// [GET] /auth/google: Chuyển hướng sang màn hình đăng nhập Google OAuth 2.0
+const dangNhapGoogle = (req, res) => {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const rawRedirect = (req.query.redirect || "").trim();
+  const safeRedirect =
+    rawRedirect.startsWith("/") && !rawRedirect.startsWith("//") ? rawRedirect : "";
+
+  if (!clientId || !clientSecret) {
+    return res.render("pages/auth/dang-nhap", {
+      title: "Đăng nhập",
+      error: "Đăng nhập Google chưa được cấu hình (vui lòng thêm GOOGLE_CLIENT_ID và GOOGLE_CLIENT_SECRET vào file .env).",
+      redirect: safeRedirect,
+    });
+  }
+
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: layGoogleRedirectUri(req),
+    response_type: "code",
+    scope: "openid email profile",
+    access_type: "online",
+    prompt: "select_account",
+    state: safeRedirect,
+  });
+
+  return res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+};
+
+// [GET] /auth/google/callback: Nhận mã từ Google, tạo/liên kết user & cấp cookie JWT
+const xuLiCallbackGoogle = async (req, res) => {
+  const { code, error: oauthError, state } = req.query;
+  const rawState = typeof state === "string" ? state.trim() : "";
+  const safeRedirect =
+    rawState.startsWith("/") && !rawState.startsWith("//") ? rawState : "";
+
+  if (oauthError || !code) {
+    return res.render("pages/auth/dang-nhap", {
+      title: "Đăng nhập",
+      error: "Đăng nhập Google đã bị hủy hoặc không thành công.",
+      redirect: safeRedirect,
+    });
+  }
+
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  if (!clientId || !clientSecret) {
+    return res.render("pages/auth/dang-nhap", {
+      title: "Đăng nhập",
+      error: "Thiếu cấu hình GOOGLE_CLIENT_ID hoặc GOOGLE_CLIENT_SECRET trong .env.",
+      redirect: safeRedirect,
+    });
+  }
+
+  try {
+    const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        code: String(code),
+        client_id: clientId,
+        client_secret: clientSecret,
+        redirect_uri: layGoogleRedirectUri(req),
+        grant_type: "authorization_code",
+      }),
+    });
+
+    const tokenData = await tokenRes.json();
+    if (!tokenRes.ok || !tokenData.access_token) {
+      throw new Error(tokenData.error_description || "Không thể lấy access token từ Google.");
+    }
+
+    const userInfoRes = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
+      headers: { Authorization: `Bearer ${tokenData.access_token}` },
+    });
+    const profile = await userInfoRes.json();
+
+    if (!userInfoRes.ok || !profile.email) {
+      throw new Error("Không lấy được email từ tài khoản Google.");
+    }
+
+    const emailClean = String(profile.email).trim().toLowerCase();
+    let nguoiDung = await NguoiDung.findOne({ email: emailClean });
+
+    if (nguoiDung) {
+      if (nguoiDung.trangThai === "khoa") {
+        return res.render("pages/auth/dang-nhap", {
+          title: "Đăng nhập",
+          error: "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.",
+          redirect: safeRedirect,
+        });
+      }
+      let canLuu = false;
+      if (!nguoiDung.googleId && profile.id) {
+        nguoiDung.googleId = String(profile.id);
+        canLuu = true;
+      }
+      if (!nguoiDung.anhDaiDien && profile.picture) {
+        nguoiDung.anhDaiDien = String(profile.picture);
+        canLuu = true;
+      }
+      if (canLuu) await nguoiDung.save();
+    } else {
+      nguoiDung = await NguoiDung.create({
+        hoTen: String(profile.name || emailClean.split("@")[0]).trim(),
+        email: emailClean,
+        password: crypto.randomBytes(24).toString("hex"),
+        googleId: profile.id ? String(profile.id) : null,
+        anhDaiDien: profile.picture ? String(profile.picture) : "",
+        vaiTro: "khach-hang",
+      });
+    }
+
+    const maXacThuc = taoMaXacThuc(nguoiDung._id);
+    res.cookie("maXacThuc", maXacThuc, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 24 * 60 * 60 * 1000,
+    });
+
+    const redirectUrl =
+      safeRedirect ||
+      (nguoiDung.vaiTro === "admin" || nguoiDung.vaiTro === "nhan-vien"
+        ? "/admin"
+        : "/?dangNhap=thanhcong");
+
+    return res.redirect(redirectUrl);
+  } catch (error) {
+    console.error("[LỖI ĐĂNG NHẬP GOOGLE]:", error);
+    return res.render("pages/auth/dang-nhap", {
+      title: "Đăng nhập",
+      error: "Không thể đăng nhập bằng Google: " + error.message,
+      redirect: safeRedirect,
+    });
+  }
+};
+
 // [GET] /auth/quen-mat-khau: Hiển thị form nhập email
 const renderQuenMatKhau = (req, res) => {
   res.render("pages/auth/quen-mat-khau", { title: "Quên mật khẩu" });
@@ -370,4 +512,6 @@ module.exports = {
   xuLiQuenMatKhau,
   xuLiDatLaiMatKhau,
   xuLiDangXuat,
+  dangNhapGoogle,
+  xuLiCallbackGoogle,
 };

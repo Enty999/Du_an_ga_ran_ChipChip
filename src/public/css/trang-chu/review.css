@@ -9,8 +9,8 @@
   margin: 0 auto;
 }
 
-.review__heading { margin-bottom: var(--space-xl); }
-.review__eyebrow { display: flex; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-xs); }
+.review__heading { margin-bottom: var(--space-xl); text-align: center; display: flex; flex-direction: column; align-items: center; }
+.review__eyebrow { display: flex; align-items: center; justify-content: center; gap: var(--space-sm); margin-bottom: var(--space-xs); }
 .review__number { color: var(--color-amber-crisp); font-size: var(--text-chapter-number-size); line-height: var(--text-chapter-number-line); letter-spacing: var(--text-chapter-number-tracking); font-weight: var(--text-chapter-number-weight); }
 .review__stamp { display: grid; width: 1.75rem; height: 1.75rem; place-items: center; border-radius: var(--radius-full); background: var(--color-secondary-fixed); color: var(--color-secondary); font-size: var(--text-caption-stamp-size); font-weight: var(--text-label-tag-weight); }
 .review__label { color: var(--color-text-muted); font-size: var(--text-caption-stamp-size); line-height: var(--text-caption-stamp-line); letter-spacing: var(--text-caption-stamp-tracking); font-weight: var(--text-label-tag-weight); }

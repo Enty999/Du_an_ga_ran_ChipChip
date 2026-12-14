@@ -39,19 +39,19 @@ block content
               i.fas.fa-receipt.me-2
               | Đơn hàng của tôi
 
-        //- Cột phải: Form cập nhật thông tin nhận đồ ăn
+        //- Cột phải: Sổ địa chỉ giao hàng (chọn bằng dropdown + 3 ô Tỉnh/Thành -> Quận/Huyện -> Phường/Xã)
         .col-12.col-lg-8
-          .card.border-0.shadow-sm.rounded-4.p-4.p-md-5
-            .d-flex.justify-content-between.align-items-center.mb-4.pb-3.border-bottom
+          .card.border-0.shadow-sm.rounded-4.p-4.p-md-5#so-dia-chi
+            .d-flex.justify-content-between.align-items-center.flex-wrap.gap-2.mb-4.pb-3.border-bottom
               div
-                h4.fw-bold.text-dark.mb-1 Thông tin nhận hàng
-                p.text-muted.small.mb-0 Cập nhật thông tin để shipper giao gà rán nóng hổi đến đúng nơi!
-              span.material-symbols-outlined.fs-1.text-warning local_shipping
+                h4.fw-bold.text-dark.mb-1 Sổ địa chỉ giao hàng
+                p.text-muted.small.mb-0 Chọn địa chỉ mặc định hoặc thêm địa chỉ mới để thanh toán nhanh.
+              span.material-symbols-outlined.fs-1.text-danger location_on
 
             //- Thông báo thành công nếu có
             if message
               .alert.alert-success.rounded-3.py-2.small= message
-          
+
             //- Thông báo lỗi nếu có
             if errors && errors.length > 0
               .alert.alert-danger.rounded-3.py-2.small
@@ -61,65 +61,180 @@ block content
                       i.fas.fa-exclamation-circle.me-1
                       = error
 
-            form(action="/tai-khoan/cap-nhat", method="POST")
-              .row.g-3
-                //- Họ và tên
-                .col-12.col-md-6
-                  label.form-label.fw-semibold(for="hoTen") Họ và tên người nhận
-                  input#hoTen.form-control(
-                    type="text"
-                    name="hoTen"
-                    value=nguoiDung.hoTen
-                    required
+            - const dsDiaChi = Array.isArray(nguoiDung && nguoiDung.soDiaChi) ? nguoiDung.soDiaChi : []
+            - const diaChiMacDinh = dsDiaChi.find((d) => d.macDinh) || dsDiaChi[0] || null
+
+            if dsDiaChi.length > 0
+              .mb-3
+                label.form-label.small.fw-bold.text-secondary.mb-2
+                  i.fas.fa-map-marked-alt.text-danger.me-1
+                  | Địa chỉ đã lưu (#{dsDiaChi.length}):
+                .dropdown.chip-addr-dropdown#acc-addr-dropdown
+                  button#acc-addr-btn.chip-addr-dropdown__btn(
+                    type="button",
+                    data-bs-toggle="dropdown",
+                    aria-expanded="false"
                   )
+                    span.d-flex.align-items-center.gap-2.text-truncate
+                      i.fas.fa-map-marker-alt.text-danger
+                      span#acc-addr-label.text-truncate
+                        = diaChiMacDinh ? `${diaChiMacDinh.hoTen} • ${diaChiMacDinh.soDienThoai} — ${diaChiMacDinh.diaChiDayDu}` : 'Chọn địa chỉ'
+                    i.fas.fa-chevron-down.chip-addr-caret
+                  ul.dropdown-menu.chip-addr-dropdown__menu(aria-labelledby="acc-addr-btn")
+                    each dc, idx in dsDiaChi
+                      - const isActive = diaChiMacDinh ? String(dc._id) === String(diaChiMacDinh._id) : idx === 0
+                      li
+                        button.chip-addr-dropdown__item.acc-addr-option(
+                          type="button",
+                          class=(isActive ? 'active' : ''),
+                          data-id=String(dc._id),
+                          data-hoten=dc.hoTen,
+                          data-sdt=dc.soDienThoai,
+                          data-diachi=dc.diaChiDayDu,
+                          data-macdinh=(dc.macDinh ? 'true' : 'false')
+                        )
+                          .min-w-0
+                            .d-flex.align-items-center.gap-2.flex-wrap
+                              strong= dc.hoTen
+                              span.small • #{dc.soDienThoai}
+                              if dc.macDinh
+                                span.badge.rounded-pill.bg-warning.text-dark.small Mặc định
+                            .text-muted.small.text-truncate= dc.diaChiDayDu
+                          i.fas.fa-check.chip-addr-check
+                    li
+                      hr.dropdown-divider.my-1
+                    li
+                      button.chip-addr-dropdown__item.acc-addr-option#acc-addr-add-opt(
+                        type="button",
+                        data-id="__new__"
+                      )
+                        span.fw-semibold.text-danger
+                          i.fas.fa-plus-circle.me-2
+                          | Thêm địa chỉ mới
+                        i.fas.fa-check.chip-addr-check
 
-                //- Số điện thoại (rất quan trọng khi ship hàng)
-                .col-12.col-md-6
-                  label.form-label.fw-semibold(for="SDT") Số điện thoại nhận hàng
-                  input#SDT.form-control(
-                    type="tel"
-                    name="SDT"
-                    placeholder="Ví dụ: 0912345678"
-                    value=nguoiDung.SDT || ''
-                    required
-                  )
+              //- Thẻ xem nhanh địa chỉ đang chọn & nút Đặt mặc định / Xóa
+              if diaChiMacDinh
+                #acc-selected-preview.chip-addr-preview.mb-4
+                  .d-flex.justify-content-between.align-items-start.flex-wrap.gap-3
+                    .flex-grow-1
+                      .d-flex.align-items-center.flex-wrap.gap-2.mb-1
+                        strong#acc-prev-name.text-dark= diaChiMacDinh.hoTen
+                        span#acc-prev-phone.text-muted.small • #{diaChiMacDinh.soDienThoai}
+                        span#acc-prev-badge.badge.rounded-pill.text-white(
+                          style=`background-color: #b02d21; ${diaChiMacDinh.macDinh ? '' : 'display: none;'}`
+                        ) Mặc định
+                      p#acc-prev-address.text-secondary.small.mb-0= diaChiMacDinh.diaChiDayDu
+                    .d-flex.align-items-center.gap-2
+                      form#acc-form-default.m-0(
+                        action=`/tai-khoan/so-dia-chi/${diaChiMacDinh._id}/mac-dinh`,
+                        method="POST",
+                        style=(diaChiMacDinh.macDinh ? "display: none;" : "")
+                      )
+                        button.btn.btn-outline-secondary.btn-sm.rounded-pill(type="submit") Đặt mặc định
+                      form#acc-form-delete.m-0(action=`/tai-khoan/so-dia-chi/${diaChiMacDinh._id}/xoa`, method="POST")
+                        button.btn.btn-outline-danger.btn-sm.rounded-pill(type="submit", title="Xóa địa chỉ này")
+                          i.fas.fa-trash-alt.me-1
+                          | Xóa
 
-                //- Email (Không cho sửa vì là tài khoản định danh)
-                .col-12
-                  label.form-label.fw-semibold(for="email") Email tài khoản
-                  input#email.form-control.bg-light(
-                    type="email"
-                    value=nguoiDung.email
-                    disabled
-                  )
-                  small.text-muted Email dùng để nhận hóa đơn và thông báo đặt món.
+            //- Form thêm địa chỉ mới (hiện sẵn nếu chưa có địa chỉ, hoặc khi chọn "Thêm địa chỉ mới")
+            #acc-new-address-wrap(style=(dsDiaChi.length > 0 ? "display: none;" : ""))
+              .chip-vn-box
+                h6.fw-bold.text-dark.mb-3
+                  i.fas.fa-plus-circle.me-2.text-danger
+                  | Thêm địa chỉ giao hàng mới
+                form(action="/tai-khoan/so-dia-chi", method="POST")
+                  input#acc-tinh-name(type="hidden", name="tinhThanhTen")
+                  input#acc-quan-name(type="hidden", name="quanHuyenTen")
+                  input#acc-phuong-name(type="hidden", name="phuongXaTen")
+                  .row.g-3
+                    .col-12.col-md-6
+                      label.form-label.small.fw-semibold(for="acc-hoTen") Họ và tên người nhận *
+                      input#acc-hoTen.form-control(type="text", name="hoTen", value=nguoiDung.hoTen, required)
+                    .col-12.col-md-6
+                      label.form-label.small.fw-semibold(for="acc-sdt") Số điện thoại *
+                      input#acc-sdt.form-control(type="tel", name="soDienThoai", value=nguoiDung.SDT || '', placeholder="Ví dụ: 0912345678", required)
+                    .col-12.col-md-4
+                      label.form-label.small.fw-semibold(for="acc-tinh") Tỉnh / Thành phố *
+                      select#acc-tinh.form-select(name="tinhThanhCode", required)
+                        option(value="") -- Chọn Tỉnh / Thành phố --
+                    .col-12.col-md-4
+                      label.form-label.small.fw-semibold(for="acc-quan") Quận / Huyện *
+                      select#acc-quan.form-select(name="quanHuyenCode", required, disabled)
+                        option(value="") -- Chọn Quận / Huyện --
+                    .col-12.col-md-4
+                      label.form-label.small.fw-semibold(for="acc-phuong") Phường / Xã *
+                      select#acc-phuong.form-select(name="phuongXaCode", required, disabled)
+                        option(value="") -- Chọn Phường / Xã --
+                    .col-12
+                      label.form-label.small.fw-semibold(for="acc-chitiet") Số nhà, tên đường *
+                      input#acc-chitiet.form-control(type="text", name="diaChiChiTiet", placeholder="Ví dụ: Số 123, đường Nguyễn Văn Linh", required)
+                    .col-12
+                      .form-check
+                        input#acc-macdinh.form-check-input.cart-checkbox(type="checkbox", name="macDinh", checked=(dsDiaChi.length === 0))
+                        label.form-check-label.small.text-secondary(for="acc-macdinh") Đặt làm địa chỉ mặc định khi thanh toán
+                    .col-12.text-end
+                      button.btn.px-4.py-2.fw-bold.text-white.rounded-pill(type="submit", style="background-color: #b02d21; border: none;")
+                        i.fas.fa-map-marker-alt.me-2
+                        | Lưu vào Sổ địa chỉ
 
-                //- Địa chỉ giao hàng chi tiết
-                .col-12
-                  label.form-label.fw-semibold(for="diaChi") Địa chỉ giao hàng
-                  input#diaChi.form-control(
-                    type="text"
-                    name="diaChi"
-                    placeholder="Ví dụ: Số 123, đường Nguyễn Văn Linh, Quận 7, TP.HCM"
-                    value=nguoiDung.diaChi || ''
-                    required
-                  )
+block scripts
+  script(src="/js/dia-chi-vn.js?v=20261215f")
+  script.
+    document.addEventListener("DOMContentLoaded", () => {
+      if (window.ChipChipDiaChiVN) {
+        window.ChipChipDiaChiVN.khoiTaoBoChonDiaChi({
+          provinceEl: document.getElementById("acc-tinh"),
+          districtEl: document.getElementById("acc-quan"),
+          wardEl: document.getElementById("acc-phuong"),
+          provinceNameEl: document.getElementById("acc-tinh-name"),
+          districtNameEl: document.getElementById("acc-quan-name"),
+          wardNameEl: document.getElementById("acc-phuong-name"),
+        });
+      }
 
-                //- Ghi chú giao hàng
-                .col-12
-                  label.form-label.fw-semibold(for="ghiChuGiaoHang") Ghi chú cho Shipper
-                  textarea#ghiChuGiaoHang.form-control(
-                    name="ghiChuGiaoHang"
-                    rows="3"
-                    placeholder="Ví dụ: Bấm chuông cửa, giao tận phòng, hoặc để ở quầy lễ tân..."
-                  )= nguoiDung.ghiChuGiaoHang || ''
+      const options = document.querySelectorAll(".acc-addr-option");
+      const labelEl = document.getElementById("acc-addr-label");
+      const previewEl = document.getElementById("acc-selected-preview");
+      const newWrapEl = document.getElementById("acc-new-address-wrap");
+      const prevName = document.getElementById("acc-prev-name");
+      const prevPhone = document.getElementById("acc-prev-phone");
+      const prevAddr = document.getElementById("acc-prev-address");
+      const prevBadge = document.getElementById("acc-prev-badge");
+      const formDefault = document.getElementById("acc-form-default");
+      const formDelete = document.getElementById("acc-form-delete");
 
-              //- Nút lưu thông tin
-              .col-12.mt-4.text-end
-                button.btn.px-4.py-2.fw-bold.text-white.rounded-3(
-                  type="submit"
-                  style="background-color: #ea580c; border: none;"
-                )
-                  i.fas.fa-save.me-2
-                  | Lưu thông tin giao hàng
+      options.forEach((opt) => {
+        opt.addEventListener("click", () => {
+          options.forEach((o) => o.classList.remove("active"));
+          opt.classList.add("active");
+
+          const id = opt.dataset.id;
+          if (id === "__new__") {
+            if (labelEl) labelEl.textContent = "Thêm địa chỉ mới";
+            if (previewEl) previewEl.style.display = "none";
+            if (newWrapEl) newWrapEl.style.display = "block";
+            return;
+          }
+
+          const hoTen = opt.dataset.hoten || "";
+          const sdt = opt.dataset.sdt || "";
+          const diaChi = opt.dataset.diachi || "";
+          const macDinh = opt.dataset.macdinh === "true";
+
+          if (labelEl) labelEl.textContent = `${hoTen} • ${sdt} — ${diaChi}`;
+          if (prevName) prevName.textContent = hoTen;
+          if (prevPhone) prevPhone.textContent = `• ${sdt}`;
+          if (prevAddr) prevAddr.textContent = diaChi;
+          if (prevBadge) prevBadge.style.display = macDinh ? "inline-block" : "none";
+          if (formDefault) {
+            formDefault.action = `/tai-khoan/so-dia-chi/${id}/mac-dinh`;
+            formDefault.style.display = macDinh ? "none" : "block";
+          }
+          if (formDelete) formDelete.action = `/tai-khoan/so-dia-chi/${id}/xoa`;
+          if (previewEl) previewEl.style.display = "block";
+          if (newWrapEl) newWrapEl.style.display = "none";
+        });
+      });
+    });
 
