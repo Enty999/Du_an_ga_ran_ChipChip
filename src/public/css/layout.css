@@ -327,7 +327,7 @@
   display: flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.25rem 0.5rem 0.25rem 0.25rem;
+  padding: 0.25rem;
   border: none;
   border-radius: var(--radius-full);
   background-color: var(--color-surface-container);
@@ -381,10 +381,11 @@
   font-size: 22px;
 }
 
+/* Mobile chỉ hiện avatar cho gọn, từ tablet/laptop (>= 768px) mới hiện tên */
 .site-header__user-name {
-  display: inline-block;
-  max-width: 3.75rem;
-  font-size: 12px;
+  display: none;
+  max-width: 9rem;
+  font-size: var(--text-body-md-size);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -400,7 +401,7 @@
   transform: rotate(180deg);
 }
 
-@media (min-width: 640px) {
+@media (min-width: 768px) {
   .site-header__user-btn {
     gap: var(--space-xs);
     padding: var(--space-xs) var(--space-sm) var(--space-xs) var(--space-xs);
@@ -411,11 +412,7 @@
     height: 2rem;
   }
 
-  .site-header__user-name {
-    max-width: 9rem;
-    font-size: var(--text-body-md-size);
-  }
-
+  .site-header__user-name,
   .site-header__user-caret {
     display: inline-block;
   }

@@ -6,14 +6,38 @@ block styles
       border: 1px solid #f0eae1;
       border-radius: 20px;
       background: #fff;
-      padding: 28px;
+      padding: 16px;
+      overflow: hidden;
+    }
+    @media (min-width: 576px) {
+      .checkout-box {
+        padding: 28px;
+      }
+    }
+    .checkout-breadcrumb {
+      flex-wrap: nowrap;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .checkout-breadcrumb .breadcrumb-item.active {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    @media (max-width: 575.98px) {
+      .checkout-breadcrumb {
+        font-size: 0.78rem;
+      }
     }
     .payment-option {
       border: 2px solid #ede5dc;
       border-radius: 14px;
-      padding: 16px;
+      padding: 14px;
       cursor: pointer;
       transition: all 0.2s ease;
+      min-width: 0;
+      width: 100%;
+      overflow: hidden;
     }
     .payment-option:hover {
       border-color: #b02d21;
@@ -25,10 +49,14 @@ block styles
     .promo-option {
       border: 1.5px solid #ede5dc;
       border-radius: 14px;
-      padding: 12px 14px;
+      padding: 10px 12px;
       background-color: #fff;
       cursor: pointer;
       transition: all 0.2s ease;
+      min-width: 0;
+      width: 100%;
+      flex-shrink: 0;
+      overflow: hidden;
     }
     .promo-option:hover:not(.disabled) {
       border-color: #b02d21;
@@ -86,15 +114,15 @@ block styles
 block content
   .container.py-5
     //- Breadcrumb
-    nav.mb-4(aria-label="breadcrumb")
-      ol.breadcrumb.small
+    nav.mb-3.mb-md-4(aria-label="breadcrumb")
+      ol.breadcrumb.small.checkout-breadcrumb.mb-0
         li.breadcrumb-item
           a.text-decoration-none.text-secondary(href="/") Trang chủ
         li.breadcrumb-item
           a.text-decoration-none.text-secondary(href="/thuc-don") Thực đơn
         li.breadcrumb-item.active.fw-semibold.text-dark(aria-current="page") Thanh toán đơn hàng
 
-    h2.fw-bold.text-dark.mb-4
+    h2.fw-bold.text-dark.fs-4.fs-md-3.mb-4
       i.fas.fa-shield-alt.text-danger.me-2
       | Thông Tin Thanh Toán & Giao Hàng
 
@@ -244,29 +272,29 @@ block content
 
             .d-flex.flex-column.gap-3
               //- Lựa chọn 1: Tiền mặt COD
-              label.payment-option.active.d-flex.align-items-start.gap-3
-                input.form-check-input.mt-1(
+              label.payment-option.active.d-flex.align-items-start.gap-2.gap-sm-3
+                input.form-check-input.mt-1.flex-shrink-0(
                   type="radio",
                   name="phuongThucThanhToan",
                   value="tien-mat",
                   checked
                 )
-                .flex-grow-1
-                  .d-flex.align-items-center.gap-2
-                    i.fas.fa-money-bill-wave.text-success.fs-5
+                .flex-grow-1.min-w-0
+                  .d-flex.align-items-center.flex-wrap.gap-2
+                    i.fas.fa-money-bill-wave.text-success.fs-5.flex-shrink-0
                     strong.text-dark Thanh toán tiền mặt khi nhận hàng (COD)
                   p.text-muted.small.mb-0.mt-1 Trả tiền trực tiếp cho tài xế khi nhận được gà rán nóng giòn.
 
               //- Lựa chọn 2: Quét mã VietQR (PayOS)
-              label.payment-option.d-flex.align-items-start.gap-3
-                input.form-check-input.mt-1(
+              label.payment-option.d-flex.align-items-start.gap-2.gap-sm-3
+                input.form-check-input.mt-1.flex-shrink-0(
                   type="radio",
                   name="phuongThucThanhToan",
                   value="payos"
                 )
-                .flex-grow-1
-                  .d-flex.align-items-center.gap-2
-                    i.fas.fa-qrcode.text-primary.fs-5
+                .flex-grow-1.min-w-0
+                  .d-flex.align-items-center.flex-wrap.gap-2
+                    i.fas.fa-qrcode.text-primary.fs-5.flex-shrink-0
                     strong.text-dark Chuyển khoản VietQR tự động (PayOS)
                     span.badge.bg-danger-subtle.text-danger.small.border Tiện lợi & Nhanh chóng
                   p.text-muted.small.mb-0.mt-1 Quét mã QR bằng mọi App Ngân hàng (VCB, MB, Techcombank, MoMo...). Đơn xác nhận tức thì.
@@ -277,7 +305,7 @@ block content
             h5.fw-bold.text-dark.mb-3 Đơn hàng của bạn
 
             //- Danh sách món ăn được vẽ động bởi JavaScript
-            #checkout-items-list.d-flex.flex-column.gap-3.mb-3.pe-1(style="max-height: 320px; overflow-y: auto;")
+            #checkout-items-list.d-flex.flex-column.gap-2.gap-sm-3.mb-3.overflow-x-hidden(style="max-height: 360px; overflow-y: auto;")
               //- JS sẽ nhét các món vào đây
 
             //- Danh sách khuyến mãi đang có (Checkbox - tối đa 1 mã/đơn)
@@ -289,11 +317,11 @@ block content
                 i.fas.fa-info-circle.me-1
                 | Mỗi đơn hàng chỉ áp dụng tối đa 1 mã khuyến mãi.
               if danhSachKhuyenMai && danhSachKhuyenMai.length > 0
-                .d-flex.flex-column.gap-2#promo-checkbox-list(style="max-height: 220px; overflow-y: auto;")
+                .d-flex.flex-column.gap-2.overflow-x-hidden#promo-checkbox-list
                   each km in danhSachKhuyenMai
                     - const giamText = km.loaiGiamGia === 'phan-tram' ? `Giảm ${km.giaTriGiam}%${km.giamToiDa > 0 ? ' (tối đa ' + km.giamToiDa.toLocaleString('vi-VN') + 'đ)' : ''}` : `Giảm ${km.giaTriGiam.toLocaleString('vi-VN')}đ`
-                    label.d-flex.align-items-center.gap-3.promo-option
-                      input.form-check-input.flex-shrink-0.promo-checkbox(
+                    label.d-flex.align-items-start.gap-2.gap-sm-3.promo-option
+                      input.form-check-input.flex-shrink-0.promo-checkbox.mt-1(
                         type="checkbox",
                         value=km.maCode,
                         data-type=km.loaiGiamGia,
@@ -302,9 +330,9 @@ block content
                         data-min=km.donHangToiThieu || 0
                       )
                       .flex-grow-1.min-w-0
-                        .d-flex.align-items-center.justify-content-between.gap-2.mb-1
-                          span.fw-bold.small.text-dark.text-truncate= km.tieuDe
-                          span.badge.rounded-pill.flex-shrink-0(style="background-color: #fdf3f0; color: #b02d21; border: 1px solid #f5d5ce; font-size: 0.72rem;")= km.maCode
+                        .d-flex.align-items-center.justify-content-between.flex-wrap.gap-1.mb-1
+                          span.fw-bold.small.text-dark= km.tieuDe
+                          span.badge.rounded-pill.flex-shrink-0(style="background-color: #fdf3f0; color: #b02d21; border: 1px solid #f5d5ce; font-size: 0.7rem;")= km.maCode
                         .d-flex.align-items-center.flex-wrap.gap-2.small
                           span.text-success.fw-semibold= giamText
                           if km.donHangToiThieu > 0
@@ -475,13 +503,13 @@ block scripts
         const safeGhiChu = item.ghiChu ? escapeHtmlCk(item.ghiChu) : "";
 
         const row = document.createElement("div");
-        row.className = "d-flex gap-3 align-items-center p-2 rounded-3 bg-light";
+        row.className = "d-flex gap-2 gap-sm-3 align-items-center p-2 rounded-3 bg-light flex-shrink-0 w-100 overflow-hidden";
         const doCayBadge = safeCay
           ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1">${safeCay}</span>`
           : "";
         row.innerHTML = `
-          <img src="${safeAnh}" alt="${safeTen}" class="rounded-3 object-fit-cover flex-shrink-0" style="width: 54px; height: 54px;">
-          <div class="flex-grow-1 min-w-0">
+          <img src="${safeAnh}" alt="${safeTen}" class="rounded-3 object-fit-cover flex-shrink-0" style="width: 48px; height: 48px;">
+          <div class="flex-grow-1 min-w-0 overflow-hidden" style="flex: 1 1 0%; min-width: 0;">
             <h6 class="fw-bold text-dark mb-1 text-truncate small">${safeTen}</h6>
             <div class="text-muted small d-flex align-items-center flex-wrap gap-1">
               <span>${safeKp}</span>

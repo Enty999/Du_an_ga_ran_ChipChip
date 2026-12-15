@@ -128,14 +128,15 @@ block content
 
         //- Box Cam Kết Giao Nóng (lấy từ cấu hình chung Express)
         if cuaHang
-          .card.border-0.rounded-4.p-3(style="background-color: #fff8f6; border-left: 4px solid #b02d21 !important;")
-            .d-flex.align-items-center.flex-wrap.gap-3
-              .p-3.rounded-circle.bg-white.shadow-sm.text-danger.fs-4.flex-shrink-0
+          .card.border-0.rounded-4.p-2.p-sm-3(style="background-color: #fff8f6; border-left: 4px solid #b02d21 !important;")
+            .d-flex.align-items-center.gap-2.gap-sm-3
+              .rounded-circle.bg-white.shadow-sm.text-danger.d-flex.align-items-center.justify-content-center.flex-shrink-0(style="width: 38px; height: 38px; font-size: 0.95rem;")
                 i.fas.fa-shipping-fast
-              .flex-grow-1(style="min-width: 180px;")
-                h6.fw-bold.mb-1.text-dark= cuaHang.tieuDeGiaoHang
-                p.small.text-secondary.mb-0= cuaHang.moTaGiaoHang
-              span.badge.bg-danger.bg-opacity-10.text-danger.p-2.rounded-3.small.ms-auto= cuaHang.nhanGiaoHang
+              .flex-grow-1.min-w-0
+                .d-flex.align-items-center.justify-content-between.flex-wrap.gap-1.mb-1
+                  h6.fw-bold.mb-0.text-dark(style="font-size: 0.9rem;")= cuaHang.tieuDeGiaoHang
+                  span.badge.bg-danger.bg-opacity-10.text-danger.rounded-3.flex-shrink-0(style="font-size: 10.5px; padding: 3px 8px;")= cuaHang.nhanGiaoHang
+                p.text-secondary.mb-0(style="font-size: 0.78rem; line-height: 1.35;")= cuaHang.moTaGiaoHang
 
       //- Cột phải: Thông tin món ăn & Bộ chọn options
       .col-12.col-lg-6

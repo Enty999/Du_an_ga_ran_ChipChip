@@ -270,12 +270,12 @@ block content
           ul.pagination.gap-1.align-items-center
             //- Nút Lùi lại trang trước
             li.page-item(class=(phanTrang.trangHienTai === 1 ? 'disabled' : ''))
-              a.page-link.rounded-pill.px-3(
+              a.page-link.rounded-pill.d-inline-flex.align-items-center.justify-content-center.gap-1.text-nowrap(
                 href=`/thuc-don?page=${phanTrang.trangHienTai - 1}${filterQuery}`,
-                style="color: #b02d21; border-color: #f0eae1;"
+                style="height: 38px; padding: 0 12px; font-size: 13.5px; color: #b02d21; border-color: #f0eae1;"
               )
-                i.fas.fa-chevron-left.me-1
-                | Trước
+                i.fas.fa-chevron-left
+                span Trước
 
             //- Vòng lặp in các số trang: 1, 2, 3...
             - for (let p = 1; p <= phanTrang.tongSoTrang; p++)
@@ -287,12 +287,12 @@ block content
 
             //- Nút Sang trang sau
             li.page-item(class=(phanTrang.trangHienTai === phanTrang.tongSoTrang ? 'disabled' : ''))
-              a.page-link.rounded-pill.px-3(
+              a.page-link.rounded-pill.d-inline-flex.align-items-center.justify-content-center.gap-1.text-nowrap(
                 href=`/thuc-don?page=${phanTrang.trangHienTai + 1}${filterQuery}`,
-                style="color: #b02d21; border-color: #f0eae1;"
+                style="height: 38px; padding: 0 12px; font-size: 13.5px; color: #b02d21; border-color: #f0eae1;"
               )
-                | Sau
-                i.fas.fa-chevron-right.ms-1
+                span Sau
+                i.fas.fa-chevron-right
 
 block scripts
   script.
@@ -397,10 +397,10 @@ block scripts
         const queryParams = `&danhMuc=${currentCategory}${keyword ? '&q=' + encodeURIComponent(keyword) : ''}${sortParam}`;
         let html = `
           <nav class="d-flex justify-content-center mt-5" aria-label="Phân trang thực đơn">
-            <ul class="pagination gap-1 align-items-center">
+            <ul class="pagination gap-1 align-items-center flex-wrap justify-content-center">
               <li class="page-item ${phanTrang.trangHienTai === 1 ? 'disabled' : ''}">
-                <a class="page-link rounded-pill px-3" href="/thuc-don?page=${phanTrang.trangHienTai - 1}${queryParams}" style="color: #b02d21; border-color: #f0eae1;">
-                  <i class="fas fa-chevron-left me-1"></i>Trước
+                <a class="page-link rounded-pill d-inline-flex align-items-center justify-content-center gap-1 text-nowrap" href="/thuc-don?page=${phanTrang.trangHienTai - 1}${queryParams}" style="height: 38px; padding: 0 12px; font-size: 13.5px; color: #b02d21; border-color: #f0eae1;">
+                  <i class="fas fa-chevron-left"></i><span>Trước</span>
                 </a>
               </li>
         `;
@@ -419,8 +419,8 @@ block scripts
 
         html += `
               <li class="page-item ${phanTrang.trangHienTai === phanTrang.tongSoTrang ? 'disabled' : ''}">
-                <a class="page-link rounded-pill px-3" href="/thuc-don?page=${phanTrang.trangHienTai + 1}${queryParams}" style="color: #b02d21; border-color: #f0eae1;">
-                  Sau<i class="fas fa-chevron-right ms-1"></i>
+                <a class="page-link rounded-pill d-inline-flex align-items-center justify-content-center gap-1 text-nowrap" href="/thuc-don?page=${phanTrang.trangHienTai + 1}${queryParams}" style="height: 38px; padding: 0 12px; font-size: 13.5px; color: #b02d21; border-color: #f0eae1;">
+                  <span>Sau</span><i class="fas fa-chevron-right"></i>
                 </a>
               </li>
             </ul>

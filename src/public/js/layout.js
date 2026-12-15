@@ -613,27 +613,32 @@ function hienThiGioHangDrawer() {
     const safeGhiChu = item.ghiChu ? escapeHtmlCart(item.ghiChu) : "";
 
     const itemEl = document.createElement("div");
-    itemEl.className = `cart-item p-3 rounded-4 bg-light d-flex gap-2 align-items-center position-relative shadow-sm${isSelected ? "" : " opacity-75"}`;
+    itemEl.className = `cart-item p-2 p-sm-3 rounded-4 bg-light d-flex gap-2 align-items-center shadow-sm${isSelected ? "" : " opacity-75"}`;
     itemEl.innerHTML = `
       <input
         type="checkbox"
-        class="form-check-input cart-checkbox cart-item-select flex-shrink-0 m-0 me-1"
+        class="form-check-input cart-checkbox cart-item-select flex-shrink-0 m-0"
         data-index="${index}"
         ${isSelected ? "checked" : ""}
         aria-label="Chọn ${safeTen} để thanh toán"
       >
-      <img src="${safeAnh}" alt="${safeTen}" class="rounded-3 object-fit-cover flex-shrink-0" style="width: 64px; height: 64px;">
-      <div class="flex-grow-1 min-w-0 pe-3">
-        <h6 class="fw-bold text-dark mb-1 text-truncate">${safeTen}</h6>
+      <img src="${safeAnh}" alt="${safeTen}" class="rounded-3 object-fit-cover flex-shrink-0 cart-item__img">
+      <div class="cart-item__body">
+        <div class="cart-item__head mb-1">
+          <h6 class="fw-bold text-dark mb-0 cart-item__title">${safeTen}</h6>
+          <button class="btn btn-link text-muted p-0 flex-shrink-0 btn-cart-delete" type="button" data-index="${index}" title="Xóa món" style="text-decoration: none; line-height: 1;">
+            <i class="fas fa-times text-secondary"></i>
+          </button>
+        </div>
         <div class="d-flex flex-wrap gap-1 mb-1">
           <span class="badge bg-white text-secondary border small">${safeKp}</span>
           ${safeCay ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle small">${safeCay}</span>` : ""}
         </div>
         ${safeGhiChu ? `<p class="text-muted small fst-italic mb-1 text-truncate" title="${safeGhiChu}"><i class="fas fa-pen me-1"></i>${safeGhiChu}</p>` : ""}
-        <div class="d-flex justify-content-between align-items-center mt-2 gap-2">
-          <span class="fw-bold text-danger">${thanhTien.toLocaleString("vi-VN")}đ</span>
-          <div class="d-flex align-items-center border rounded-pill bg-white px-2 py-1 shadow-sm">
-            <button class="btn btn-sm p-0 border-0 text-secondary btn-cart-minus" type="button" data-index="${index}" style="width: 22px; height: 22px;">
+        <div class="d-flex justify-content-between align-items-center mt-2 gap-1">
+          <span class="fw-bold text-danger cart-item__price">${thanhTien.toLocaleString("vi-VN")}đ</span>
+          <div class="d-flex align-items-center border rounded-pill bg-white px-2 py-1 shadow-sm flex-shrink-0">
+            <button class="btn btn-sm p-0 border-0 text-secondary btn-cart-minus" type="button" data-index="${index}" style="width: 20px; height: 20px;">
               <i class="fas fa-minus small"></i>
             </button>
             <input
@@ -643,18 +648,15 @@ function hienThiGioHangDrawer() {
               class="form-control form-control-sm border-0 text-center fw-semibold p-0 cart-qty-input"
               data-index="${index}"
               value="${soLuong}"
-              style="width: 34px; box-shadow: none;"
+              style="width: 28px; box-shadow: none;"
               aria-label="Số lượng ${safeTen}"
             >
-            <button class="btn btn-sm p-0 border-0 text-secondary btn-cart-plus" type="button" data-index="${index}" style="width: 22px; height: 22px;">
+            <button class="btn btn-sm p-0 border-0 text-secondary btn-cart-plus" type="button" data-index="${index}" style="width: 20px; height: 20px;">
               <i class="fas fa-plus small"></i>
             </button>
           </div>
         </div>
       </div>
-      <button class="btn btn-link text-muted p-0 position-absolute top-0 end-0 m-2 btn-cart-delete" type="button" data-index="${index}" title="Xóa món" style="text-decoration: none;">
-        <i class="fas fa-times text-secondary"></i>
-      </button>
     `;
     itemsList.appendChild(itemEl);
   });
