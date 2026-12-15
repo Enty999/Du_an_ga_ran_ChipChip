@@ -46,6 +46,50 @@ block styles
       background-color: #700f09;
       color: #fff;
     }
+    #qty-input::-webkit-outer-spin-button,
+    #qty-input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    #qty-input {
+      -moz-appearance: textfield;
+    }
+    .product-detail-img-wrap {
+      aspect-ratio: 4 / 3;
+      max-height: 320px;
+    }
+    .product-detail-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+    }
+    @media (min-width: 992px) {
+      .product-detail-img-wrap {
+        aspect-ratio: auto;
+        min-height: 420px;
+        max-height: 480px;
+      }
+      .product-detail-img {
+        min-height: 420px;
+        max-height: 480px;
+      }
+    }
+    @media (max-width: 575.98px) {
+      .product-detail-cart-bar {
+        flex-direction: column;
+        align-items: stretch !important;
+      }
+      .product-detail-qty {
+        width: 100% !important;
+        max-width: 150px;
+        margin: 0 auto;
+      }
+      .product-detail-add-btn {
+        font-size: 1rem !important;
+        padding: 0.75rem 1.25rem !important;
+      }
+    }
 
 block content
   .container.py-4
@@ -57,55 +101,50 @@ block content
         li.breadcrumb-item
           a.text-decoration-none.text-secondary(href="/#thuc-don") Thực đơn
         li.breadcrumb-item.active.fw-semibold.text-dark(aria-current="page")= sanPham.tenSanPham
-      span.badge.rounded-pill.px-3.py-2(style="background-color: #fdf3f0; color: #b02d21; font-weight: 600;")
-        i.fas.fa-fire.me-1
-        | Món Đậm Vị Signature Crisp
+      if sanPham.tenTiengAnh
+        span.badge.rounded-pill.px-3.py-2(style="background-color: #fdf3f0; color: #b02d21; font-weight: 600;")
+          i.fas.fa-fire.me-1
+          = sanPham.tenTiengAnh
 
     //- ================= PHẦN 1: CHI TIẾT SẢN PHẨM & TÙY CHỌN =================
     .row.g-4.g-lg-5
       //- Cột trái: Media & Box cam kết
       .col-12.col-lg-6
-        .position-relative.rounded-4.overflow-hidden.shadow-sm.mb-4(style="background-color: #fcf9f7;")
-          img#main-product-img.w-100.object-fit-cover(
+        .product-detail-img-wrap.position-relative.rounded-4.overflow-hidden.shadow-sm.mb-4(style="background-color: #fcf9f7;")
+          img#main-product-img.product-detail-img(
             src=sanPham.hinhAnh
             alt=sanPham.tenSanPham
-            style="min-height: 420px; max-height: 480px;"
           )
-          //- Badges trên ảnh
-          .position-absolute.top-0.start-0.p-3.d-flex.flex-column.gap-2
-            span.badge.product-detail-badge.text-white.px-3.py-2.rounded-pill.small
-              i.fas.fa-award.me-1
-              | BÁN CHẠY NHẤT #1
-            span.badge.bg-dark.text-white.px-3.py-2.rounded-pill.small.bg-opacity-75
-              i.fas.fa-clock.me-1
-              | GỌI NHIỀU 3 GIỜ
+          //- Badges trên ảnh (chỉ hiển thị từ dữ liệu thật MongoDB)
+          if sanPham.banChay || sanPham.huyHieu
+            .position-absolute.top-0.start-0.p-3.d-flex.flex-column.gap-2
+              if sanPham.banChay
+                span.badge.product-detail-badge.text-white.px-3.py-2.rounded-pill.small
+                  i.fas.fa-award.me-1
+                  | Bán chạy nhất
+              if sanPham.huyHieu
+                span.badge.bg-dark.text-white.px-3.py-2.rounded-pill.small.bg-opacity-75
+                  = sanPham.huyHieu
 
-          .position-absolute.bottom-0.start-0.end-0.p-3.d-flex.justify-content-between.align-items-center
-            span.badge.bg-dark.bg-opacity-75.text-white.px-3.py-2.rounded-pill.small
-              i.fas.fa-check-circle.text-success.me-1
-              | 100% Gà tươi VietGAP
-            span.badge.bg-white.text-dark.px-3.py-2.rounded-pill.small.shadow-sm
-              | Nước sốt chuẩn vị Hàn
-
-        //- Box Cam Kết Giao Nóng 30 Phút
-        .card.border-0.rounded-4.p-3(style="background-color: #fff8f6; border-left: 4px solid #b02d21 !important;")
-          .d-flex.align-items-center.gap-3
-            .p-3.rounded-circle.bg-white.shadow-sm.text-danger.fs-3
-              i.fas.fa-shipping-fast
-            .flex-grow-1
-              h6.fw-bold.mb-1.text-dark Giao nóng Tới Tay 30 Phút
-              p.small.text-secondary.mb-0 Hộp chuyên dụng 2 lớp giúp giữ độ giòn không hấp hơi nước.
-            span.badge.bg-danger.bg-opacity-10.text-danger.p-2.rounded-3.small ĐỔI MỚI NẾU NGUỘI
+        //- Box Cam Kết Giao Nóng (lấy từ cấu hình chung Express)
+        if cuaHang
+          .card.border-0.rounded-4.p-3(style="background-color: #fff8f6; border-left: 4px solid #b02d21 !important;")
+            .d-flex.align-items-center.flex-wrap.gap-3
+              .p-3.rounded-circle.bg-white.shadow-sm.text-danger.fs-4.flex-shrink-0
+                i.fas.fa-shipping-fast
+              .flex-grow-1(style="min-width: 180px;")
+                h6.fw-bold.mb-1.text-dark= cuaHang.tieuDeGiaoHang
+                p.small.text-secondary.mb-0= cuaHang.moTaGiaoHang
+              span.badge.bg-danger.bg-opacity-10.text-danger.p-2.rounded-3.small.ms-auto= cuaHang.nhanGiaoHang
 
       //- Cột phải: Thông tin món ăn & Bộ chọn options
       .col-12.col-lg-6
         .d-flex.justify-content-between.align-items-center.mb-2
           span.badge.bg-light.text-secondary.border.px-2.py-1.small
-            | SỐ 01 / THỰC ĐƠN GÀ RÁN - CHỦ LỰC
+            = sanPham.maDanhMuc ? sanPham.maDanhMuc.tenDanhMuc : 'Thực đơn'
           .small.text-muted
-            i.fas.fa-star.text-warning.me-1
-            strong.text-dark 4.9
-            |  (520+ đánh giá)
+            i.fas.fa-shopping-bag.text-warning.me-1
+            | Đã bán #{sanPham.daBan || 0} phần
 
         h1.fw-bold.text-dark.mb-1= sanPham.tenSanPham
         p.text-secondary.small.mb-3= sanPham.moTa
@@ -122,7 +161,7 @@ block content
               = sanPham.giaGoc.toLocaleString('vi-VN') + 'đ'
             span.badge.bg-danger.rounded-pill Tiết kiệm #{phanTramGiam}%
 
-        //- 1. Chọn khẩu phần / kích cỡ (Đồng bộ 100% cấu hình từ Admin, giữ fallback cho món gà cũ)
+        //- Chọn khẩu phần / kích cỡ (chỉ hiện khi Admin có cài đặt)
         - const danhMucSlug = sanPham.maDanhMuc ? (sanPham.maDanhMuc.slug || '') : ''
         - const laMonGa = danhMucSlug.includes('ga')
         - const laDoUong = danhMucSlug.includes('uong') || danhMucSlug.includes('tra') || danhMucSlug.includes('nuoc')
@@ -132,7 +171,7 @@ block content
         if bienTheAdmin.length > 0
           .mb-4
             .d-flex.justify-content-between.align-items-center.mb-2
-              span.fw-bold.small= laDoUong ? '1. Chọn kích cỡ ly:' : '1. Chọn khẩu phần:'
+              span.fw-bold.small= laDoUong ? 'Chọn kích cỡ ly:' : 'Chọn khẩu phần:'
               span.text-muted.small#selected-portion-text= bienTheAdmin[0].ten
             .row.g-2#portion-group
               each bt, idx in bienTheAdmin
@@ -141,66 +180,16 @@ block content
                   .portion-card.text-center.p-2.rounded-3(class=idx === 0 ? 'active' : '', data-price=bt.gia, data-name=bt.ten)
                     .fw-bold.small= bt.ten
                     .small.text-muted= Number(bt.gia || 0).toLocaleString('vi-VN') + 'đ'
-        else if laMonGa
-          .mb-4
-            .d-flex.justify-content-between.align-items-center.mb-2
-              span.fw-bold.small 1. Chọn khẩu phần:
-              span.text-muted.small#selected-portion-text= sanPham.khauPhan ? `Tiêu chuẩn (${sanPham.khauPhan})` : 'Tiêu chuẩn (2 miếng)'
-            .row.g-2#portion-group
-              .col-4
-                .portion-card.active.text-center.p-2.rounded-3(
-                  data-price=giaBanCoBan,
-                  data-original-price=sanPham.giaGoc,
-                  data-name=(sanPham.khauPhan || 'Tiêu chuẩn (2 miếng)')
-                )
-                  .fw-bold.small= sanPham.khauPhan || '2 Miếng'
-                  .small.text-muted= giaBanCoBan.toLocaleString('vi-VN') + 'đ'
-              .col-4
-                .portion-card.text-center.p-2.rounded-3(
-                  data-price=Math.round(giaBanCoBan * 2),
-                  data-original-price=Math.round(sanPham.giaGoc * 2),
-                  data-name="Phần lớn (4 miếng)"
-                )
-                  .fw-bold.small 4 Miếng
-                  .small.text-muted= Math.round(giaBanCoBan * 2).toLocaleString('vi-VN') + 'đ'
-              .col-4
-                .portion-card.text-center.p-2.rounded-3(
-                  data-price=Math.round(giaBanCoBan * 2.5),
-                  data-original-price=Math.round(sanPham.giaGoc * 2.5),
-                  data-name="Nửa con"
-                )
-                  .fw-bold.small Nửa con
-                  .small.text-muted= Math.round(giaBanCoBan * 2.5).toLocaleString('vi-VN') + 'đ'
 
-        //- 2. Tùy chọn đi kèm linh hoạt theo danh mục (Cấp độ cay / Mức đá đường / Sốt chấm)
+        //- Tùy chọn đi kèm (chỉ hiện khi Admin có cài đặt)
         if tuyChonAdmin.length > 0
           .mb-4
-            span.fw-bold.small.d-block.mb-2= laDoUong ? '2. Chọn mức đá / đường & tùy chọn:' : (laMonGa ? '2. Cấp độ cay sốt:' : '2. Tùy chọn đi kèm:')
+            span.fw-bold.small.d-block.mb-2= laDoUong ? 'Chọn mức đá / đường & tùy chọn:' : (laMonGa ? 'Cấp độ cay sốt:' : 'Tùy chọn đi kèm:')
             .row.g-2#spicy-group
               each tc, idx in tuyChonAdmin
                 .col-6
                   .spicy-card.p-2.rounded-3(class=idx === 0 ? 'active' : '', data-spicy=tc)
                     .fw-semibold.small= tc
-        else if laMonGa
-          .mb-4
-            span.fw-bold.small.d-block.mb-2 2. Cấp độ cay sốt:
-            .row.g-2#spicy-group
-              .col-6
-                .spicy-card.p-2.rounded-3(data-spicy="Không cay")
-                  .fw-semibold.small Không cay
-                  .text-muted(style="font-size: 11px;") Trẻ em & người không ăn cay
-              .col-6
-                .spicy-card.active.p-2.rounded-3(data-spicy="Cay ngọt vừa")
-                  .fw-semibold.small Cay ngọt dịu nhẹ
-                  .text-muted(style="font-size: 11px;") Chuẩn vị Hàn Quốc
-              .col-6
-                .spicy-card.p-2.rounded-3(data-spicy="Cay nồng")
-                  .fw-semibold.small Cay nồng bùng nổ
-                  .text-muted(style="font-size: 11px;") Vị tương ớt đỏ
-              .col-6
-                .spicy-card.p-2.rounded-3(data-spicy="Siêu cay")
-                  .fw-semibold.small Cay xé lưỡi cấp 3
-                  .text-muted(style="font-size: 11px;") Thách thức mê cay
 
         //- 3. Ô Ghi chú cho nhà bếp (Thay thế hoàn toàn cho checkbox món ăn kèm)
         .mb-4
@@ -215,30 +204,37 @@ block content
         //- Nút đặt hàng & Tăng giảm số lượng (Đồng bộ tồn kho & trạng thái bán từ Admin)
         - const hetHang = sanPham.trangThai !== 'dang-ban' || (sanPham.soLuongTon || 0) <= 0
         .p-3.bg-light.rounded-4.mb-3
-          .d-flex.align-items-center.gap-3
-            .input-group(style="width: 120px;")
+          .d-flex.align-items-center.gap-3.product-detail-cart-bar
+            .input-group.product-detail-qty(style="width: 120px;")
               button.btn.btn-outline-secondary.btn-sm#btn-minus(type="button", disabled=hetHang) -
-              input.form-control.form-control-sm.text-center.fw-bold#qty-input(type="text", value="1", readonly)
+              input.form-control.form-control-sm.text-center.fw-bold#qty-input(
+                type="text",
+                value="1",
+                inputmode="numeric",
+                pattern="[0-9]*",
+                autocomplete="off",
+                disabled=hetHang
+              )
               button.btn.btn-outline-secondary.btn-sm#btn-plus(type="button", disabled=hetHang) +
             if hetHang
-              button.btn.btn-secondary.btn-lg.fw-bold.rounded-pill.flex-grow-1(type="button", disabled, style="cursor: not-allowed;")
+              button.btn.btn-secondary.btn-lg.fw-bold.rounded-pill.flex-grow-1.product-detail-add-btn(type="button", disabled, style="cursor: not-allowed;")
                 i.fas.fa-ban.me-2
                 span Tạm hết hàng / Ngừng phục vụ
             else
-              button.btn.btn-chipchip-red.btn-lg.fw-bold.rounded-pill.flex-grow-1#btn-add-to-cart(type="button")
+              button.btn.btn-chipchip-red.btn-lg.fw-bold.rounded-pill.flex-grow-1.product-detail-add-btn#btn-add-to-cart(type="button")
                 i.fas.fa-shopping-bag.me-2
                 span#btn-cart-text  
                   | Thêm vào giỏ hàng - #{ (sanPham.giaKhuyenMai || sanPham.giaGoc).toLocaleString('vi-VN') }đ
 
-        p.text-muted.text-center(style="font-size: 11px;")
-          i.fas.fa-shield-alt.me-1
-          | Đổi mới nếu không hài lòng • Giao hỏa tốc 30 phút • Đóng gói hộp giữ nhiệt
+        if cuaHang && cuaHang.camKetChatLuong
+          p.text-muted.text-center(style="font-size: 11px;")
+            i.fas.fa-shield-alt.me-1
+            = cuaHang.camKetChatLuong
 
-    //- ================= PHẦN 2: GỢI Ý MÓN ĂN KÈM GIẢI NGẤY =================
+    //- ================= GỢI Ý MÓN ĂN KÈM GIẢI NGẤY =================
     .mt-5.pt-4.border-top
-      .d-flex.justify-content-between.align-items-end.mb-4
+      .d-flex.justify-content-between.align-items-end.flex-wrap.gap-2.mb-4
         div
-          span.badge.bg-light.text-secondary.border.px-2.py-1.small.mb-2 03 / CHÍNH SÁCH &amp; GỢI Ý
           h3.fw-bold.text-dark.mb-0 Gợi Ý Món Ăn Kèm Giải Ngấy
         a.text-decoration-none.fw-semibold.small(href="/#thuc-don", style="color: #b02d21;")
           | Xem toàn bộ thực đơn 
@@ -259,9 +255,9 @@ block content
                     = item.huyHieu || 'MÓN ĂN KÈM'
                 .card-body.p-3.d-flex.flex-column.justify-content-between
                   div
-                    .d-flex.justify-content-between.align-items-baseline.mb-1
+                    .d-flex.justify-content-between.align-items-baseline.gap-2.mb-1
                       h6.fw-bold.text-dark.mb-0= item.tenSanPham
-                      span.fw-bold.text-danger= (item.giaKhuyenMai || item.giaGoc).toLocaleString('vi-VN') + 'đ'
+                      span.fw-bold.text-danger.flex-shrink-0= (item.giaKhuyenMai || item.giaGoc).toLocaleString('vi-VN') + 'đ'
                     p.text-muted.small.text-truncate= item.moTa
                   a.btn.btn-outline-dark.btn-sm.w-100.rounded-pill.mt-2.fw-semibold(href=`/san-pham/${item.slug}`)
                     | + Xem chi tiết món
@@ -311,11 +307,32 @@ block scripts
         });
       });
 
-      // Tăng giảm số lượng
+      const maxQty = Math.max(1, Number(#{sanPham.soLuongTon || 999}));
+      let daCanhBaoTonKho = false;
+
+      function hienCanhBaoTonKho(thongBao) {
+        if (window.Swal) {
+          Swal.fire({
+            icon: "warning",
+            title: "Vượt quá số lượng tồn kho",
+            text: thongBao || `Hiện tại quán chỉ còn tối đa ${maxQty} phần cho món này.`,
+            confirmButtonText: "Đã hiểu",
+            confirmButtonColor: "#b02d21",
+          });
+        } else {
+          alert(thongBao || `Hiện tại quán chỉ còn tối đa ${maxQty} phần cho món này.`);
+        }
+      }
+
+      // Tăng giảm số lượng và cho phép nhập số trực tiếp
       document.getElementById("btn-plus").addEventListener("click", () => {
-        quantity++;
-        qtyInput.value = quantity;
-        updateTotalPrice();
+        if (quantity < maxQty) {
+          quantity++;
+          qtyInput.value = quantity;
+          updateTotalPrice();
+        } else {
+          hienCanhBaoTonKho(`Món này chỉ còn ${maxQty} phần trong kho.`);
+        }
       });
       document.getElementById("btn-minus").addEventListener("click", () => {
         if (quantity > 1) {
@@ -324,9 +341,57 @@ block scripts
           updateTotalPrice();
         }
       });
+      if (qtyInput) {
+        qtyInput.addEventListener("keydown", (e) => {
+          if (e.ctrlKey || e.metaKey || e.altKey) return;
+          const allowedKeys = ["Backspace", "Delete", "Tab", "Escape", "Enter", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"];
+          if (allowedKeys.includes(e.key)) return;
+          if (!/^[0-9]$/.test(e.key)) {
+            e.preventDefault();
+          }
+        });
+        qtyInput.addEventListener("input", () => {
+          const digitsOnly = qtyInput.value.replace(/\D+/g, "");
+          if (qtyInput.value !== digitsOnly) {
+            qtyInput.value = digitsOnly;
+          }
+          if (digitsOnly === "") {
+            daCanhBaoTonKho = false;
+            return;
+          }
+          let parsed = parseInt(digitsOnly, 10);
+          if (Number.isNaN(parsed) || parsed < 1) {
+            parsed = 1;
+            qtyInput.value = "1";
+          } else if (parsed > maxQty) {
+            if (!daCanhBaoTonKho) {
+              daCanhBaoTonKho = true;
+              hienCanhBaoTonKho(`Số lượng bạn nhập (${parsed}) vượt quá tồn kho (${maxQty} phần).`);
+            }
+            parsed = maxQty;
+            qtyInput.value = String(parsed);
+          } else {
+            daCanhBaoTonKho = false;
+          }
+          quantity = parsed;
+          updateTotalPrice();
+        });
+        const chuanHoaSoLuong = () => {
+          const digitsOnly = qtyInput.value.replace(/\D+/g, "");
+          let parsed = parseInt(digitsOnly, 10);
+          if (Number.isNaN(parsed) || parsed < 1) parsed = 1;
+          if (parsed > maxQty) parsed = maxQty;
+          daCanhBaoTonKho = false;
+          quantity = parsed;
+          qtyInput.value = String(quantity);
+          updateTotalPrice();
+        };
+        qtyInput.addEventListener("change", chuanHoaSoLuong);
+        qtyInput.addEventListener("blur", chuanHoaSoLuong);
+      }
             // 1. Hàm đọc số lượng món từ localStorage để hiện lên Header
       function capNhatBadgeHeader() {
-        const cart = JSON.parse(localStorage.getItem("chipchip_cart")) || [];
+        const cart = window.docGioHang ? window.docGioHang() : [];
         const tongSoLuong = cart.reduce((tong, item) => tong + item.soLuong, 0);
         const badge = document.getElementById("cart-badge");
         if (badge) badge.textContent = tongSoLuong;
@@ -337,6 +402,30 @@ block scripts
       const btnAddCart = document.getElementById("btn-add-to-cart");
       if (btnAddCart) {
         btnAddCart.addEventListener("click", () => {
+          const soLuongMuonThem = qtyInput ? (parseInt(qtyInput.value.replace(/\D+/g, ""), 10) || quantity) : quantity;
+
+          // Lấy giỏ hàng hiện tại theo tài khoản/khách
+          let cart = window.docGioHang ? window.docGioHang() : [];
+          const tongDaCoTrongGio = cart
+            .filter(item => item.id === "#{sanPham._id}")
+            .reduce((tong, item) => tong + (Number(item.soLuong) || 0), 0);
+
+          if (soLuongMuonThem > maxQty) {
+            hienCanhBaoTonKho(`Số lượng bạn chọn (${soLuongMuonThem}) vượt quá tồn kho (${maxQty} phần).`);
+            quantity = maxQty;
+            if (qtyInput) qtyInput.value = String(maxQty);
+            updateTotalPrice();
+            return;
+          }
+
+          if (tongDaCoTrongGio + soLuongMuonThem > maxQty) {
+            const conLai = Math.max(0, maxQty - tongDaCoTrongGio);
+            hienCanhBaoTonKho(
+              `Trong giỏ đã có ${tongDaCoTrongGio} phần món này. Bạn chỉ có thể thêm tối đa ${conLai} phần nữa (tồn kho: ${maxQty}).`
+            );
+            return;
+          }
+
           // Lấy khẩu phần, độ cay và ghi chú đang chọn
           const activePortion = document.querySelector(".portion-card.active");
           const activeSpicy = document.querySelector(".spicy-card.active");
@@ -352,11 +441,10 @@ block scripts
             khauPhan: activePortion ? activePortion.dataset.name : "Tiêu chuẩn",
             doCay: activeSpicy ? activeSpicy.dataset.spicy : "Tiêu chuẩn",
             ghiChu: noteInput ? noteInput.value.trim() : "",
-            soLuong: quantity,
+            soLuong: soLuongMuonThem,
+            soLuongTon: maxQty,
+            selected: true,
           };
-
-          // Lấy giỏ hàng hiện tại trong máy ra (nếu chưa có thì là mảng rỗng [])
-          let cart = JSON.parse(localStorage.getItem("chipchip_cart")) || [];
 
           // Kiểm tra xem món này đã có trong giỏ chưa (cùng ID, cùng khẩu phần, cùng độ cay, cùng ghi chú)
           const viTriTrung = cart.findIndex(item => 
@@ -367,13 +455,15 @@ block scripts
           );
 
           if (viTriTrung > -1) {
-            cart[viTriTrung].soLuong += quantity; // Có rồi thì cộng thêm số lượng
+            cart[viTriTrung].soLuong += soLuongMuonThem; // Có rồi thì cộng thêm số lượng
+            cart[viTriTrung].soLuongTon = maxQty;
+            cart[viTriTrung].selected = true;
           } else {
             cart.push(monMoi); // Chưa có thì thêm món mới vào mảng
           }
 
-          // Cất giỏ hàng vào lại localStorage
-          localStorage.setItem("chipchip_cart", JSON.stringify(cart));
+          // Cất giỏ hàng vào lại localStorage theo tài khoản/khách
+          if (window.luuGioHang) window.luuGioHang(cart);
 
           // Cập nhật lại số trên Header
           capNhatBadgeHeader();

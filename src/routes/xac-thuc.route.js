@@ -21,6 +21,10 @@ router.post("/xac-nhan-otp", authController.xuLiXacNhanOTP);
 // Đăng xuất
 router.post("/dang-xuat", authController.xuLiDangXuat);
 
+// Đăng nhập bằng Google OAuth 2.0
+router.get("/google", authController.dangNhapGoogle);
+router.get("/google/callback", authController.xuLiCallbackGoogle);
+
 // Quên mật khẩu
 router.get("/quen-mat-khau", authController.renderQuenMatKhau);
 router.post("/quen-mat-khau", authController.xuLiQuenMatKhau);

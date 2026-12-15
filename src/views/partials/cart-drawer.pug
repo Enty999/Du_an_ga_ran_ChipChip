@@ -20,6 +20,11 @@
 
     //- Khi giỏ hàng có món: render danh sách
     #cart-items-view.flex-grow-1.overflow-y-auto.pe-1
+      #cart-select-all-bar.d-flex.align-items-center.justify-content-between.px-3.pb-2.mb-2.border-bottom
+        label.d-flex.align-items-center.gap-2.mb-0(for="cart-select-all", style="cursor: pointer;")
+          input#cart-select-all.form-check-input.cart-checkbox.m-0(type="checkbox", checked)
+          span.small.fw-semibold.text-dark Chọn tất cả
+        span.small.text-muted#cart-selected-count 0 món đã chọn
       #cart-items-list.d-flex.flex-column.gap-3
 
   //- Footer giỏ hàng: Tạm tính & Nút Đặt hàng

@@ -1,37 +1,20 @@
-//- Section 01: Thực Đơn Đặc Sắc (ID #thuc-don)
+//- Section 01: Best Seller (ID #thuc-don)
 section.menu#thuc-don(aria-labelledby="menu-section-title")
   .menu__container
-    //- Đầu đề mục kiểu tạp chí (Chapter Header Block)
-    .menu__header
+    //- Đầu đề mục kiểu tạp chí (Chapter Header Block - căn giữa)
+    .menu__header.menu__header--center
       .menu__heading-block
         .menu__chapter
           span.menu__chapter-number 01
-          .menu__chapter-stamp(aria-hidden="true") 菜
-          span.menu__chapter-label GỌI THEO TÊN MÓN
-        h2.menu__title#menu-section-title Thực đơn đặc sắc
+          .menu__chapter-stamp(aria-hidden="true")
+            span.material-symbols-outlined(style="font-size: 16px;") local_fire_department
+          span.menu__chapter-label MÓN BÁN CHẠY NHẤT
+        h2.menu__title#menu-section-title
+          span.material-symbols-outlined.menu__title-fire(aria-hidden="true") local_fire_department
+          span Best Seller
 
-      //- Thanh phụ: Dòng chữ nhỏ mô tả và 5 nút lọc nằm thẳng hàng nhau
-      .menu__bar
-        p.menu__intro
-          | Được chế biến thủ công với các loại sốt ngào chảo nóng ngay khi nhận đơn.
-
-        //- Bộ lọc phân loại món ăn (Category Filter Tabs)
-        .menu__filters(role="tablist", aria-label="Phân loại thực đơn")
-          button.menu__filter-btn.menu__filter-btn--active(type="button", role="tab", aria-selected="true", data-category="tat-ca")
-            | Tất cả món
-          if danhMucList && danhMucList.length > 0
-            each dm in danhMucList
-              button.menu__filter-btn(type="button", role="tab", aria-selected="false", data-category=dm.slug)
-                = dm.tenDanhMuc
-          else
-            button.menu__filter-btn(type="button", role="tab", aria-selected="false")
-              | Gà sốt đậm vị
-            button.menu__filter-btn(type="button", role="tab", aria-selected="false")
-              | Gà truyền thống giòn da
-            button.menu__filter-btn(type="button", role="tab", aria-selected="false")
-              | Burger &amp; Món phụ
-            button.menu__filter-btn(type="button", role="tab", aria-selected="false")
-              | Đồ uống mát lạnh
+      p.menu__intro
+        | Top 6 món có lượt đặt cao nhất, được chế biến nóng giòn ngay khi nhận đơn.
 
     //- Lưới thẻ món ăn đặc trưng (Food Menu Grid)
     .menu__grid
@@ -68,7 +51,8 @@ section.menu#thuc-don(aria-labelledby="menu-section-title")
                 data-slug=mon.slug,
                 data-image=mon.hinhAnh,
                 data-price=(mon.giaKhuyenMai > 0 ? mon.giaKhuyenMai : mon.giaGoc),
-                data-portion=(mon.khauPhan || 'Tiêu chuẩn')
+                data-portion=(mon.khauPhan || 'Tiêu chuẩn'),
+                data-stock=mon.soLuongTon
               )
                 span.material-symbols-outlined add
                 span Thêm vào đơn
@@ -214,3 +198,8 @@ section.menu#thuc-don(aria-labelledby="menu-section-title")
             button.menu__btn-add(type="button")
               span.material-symbols-outlined add
               span Thêm vào đơn
+
+    .menu__more-wrap
+      a.menu__btn-more(href="/thuc-don")
+        span Xem toàn bộ thực đơn
+        span.material-symbols-outlined arrow_forward

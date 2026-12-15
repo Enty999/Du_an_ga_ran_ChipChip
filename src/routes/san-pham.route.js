@@ -11,6 +11,15 @@ router.get("/", async (req, res) => {
     const limit = 6; // Mỗi trang hiển thị đúng 6 món
     const danhMucSlug = req.query.danhMuc || "all";
     const tuKhoa = (req.query.q || "").trim();
+    const sapXepKey = req.query.sapXep || "mac-dinh";
+
+    const bangSapXep = {
+      "mac-dinh": { _id: 1 },
+      "ban-chay": { daBan: -1, createdAt: -1 },
+      "gia-tang": "gia-tang",
+      "gia-giam": "gia-giam",
+    };
+    const sapXep = bangSapXep[sapXepKey] || bangSapXep["mac-dinh"];
 
     // 1. Lấy danh sách các danh mục ĐANG HIỂN THỊ (Đồng bộ 100% với công tắc Ẩn/Hiện trong Admin)
     const danhMucs = await DanhMuc.find({ trangThai: "hien-thi" }).sort({ thuTu: 1 }).lean();
@@ -30,13 +39,14 @@ router.get("/", async (req, res) => {
       tuKhoa,
       trang: page,
       gioiHan: limit,
-      sapXep: { _id: 1 },
+      sapXep,
     });
 
     if (req.query.ajax === "1") {
       return res.json({
         success: true,
         sanPhams: ketQua.danhSach,
+        sapXepHienTai: sapXepKey,
         phanTrang: {
           trangHienTai: ketQua.trangHienTai,
           tongSoTrang: ketQua.tongSoTrang,
@@ -51,6 +61,7 @@ router.get("/", async (req, res) => {
       danhMucs,
       danhMucHienTai: danhMucSlug,
       tuKhoaHienTai: tuKhoa,
+      sapXepHienTai: sapXepKey,
       phanTrang: {
         trangHienTai: ketQua.trangHienTai,
         tongSoTrang: ketQua.tongSoTrang,
@@ -59,6 +70,29 @@ router.get("/", async (req, res) => {
     });
   } catch (error) {
     res.status(500).send("Lỗi server: " + error.message);
+  }
+});
+
+// [GET] /san-pham/api/ton-kho?ids=id1,id2 -> Lấy tồn kho mới nhất cho giỏ hàng
+router.get("/api/ton-kho", async (req, res) => {
+  try {
+    const rawIds = String(req.query.ids || "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter((id) => /^[a-fA-F0-9]{24}$/.test(id));
+    if (rawIds.length === 0) {
+      return res.json({ thanhCong: true, tonKho: {} });
+    }
+    const dsSanPham = await SanPham.find({ _id: { $in: rawIds } })
+      .select("_id soLuongTon trangThai")
+      .lean();
+    const tonKho = {};
+    dsSanPham.forEach((sp) => {
+      tonKho[String(sp._id)] = sp.trangThai === "dang-ban" ? Number(sp.soLuongTon) || 0 : 0;
+    });
+    return res.json({ thanhCong: true, tonKho });
+  } catch (error) {
+    return res.status(500).json({ thanhCong: false, thongBao: error.message });
   }
 });
 

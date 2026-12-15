@@ -17,7 +17,29 @@ document.addEventListener("DOMContentLoaded", () => {
   initActiveNav();
   initMenuFilters();
   initCart();
+  initPasswordToggles();
 });
+
+function initPasswordToggles() {
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest(".password-toggle-btn");
+    if (!btn) return;
+    const targetId = btn.dataset.target;
+    const input = targetId ? document.getElementById(targetId) : btn.parentElement?.querySelector("input");
+    if (!input) return;
+
+    const isHidden = input.type === "password";
+    input.type = isHidden ? "text" : "password";
+    btn.setAttribute("aria-label", isHidden ? "Ẩn mật khẩu" : "Hiện mật khẩu");
+    btn.setAttribute("aria-pressed", String(isHidden));
+
+    const icon = btn.querySelector("i");
+    if (icon) {
+      icon.classList.toggle("fa-eye", !isHidden);
+      icon.classList.toggle("fa-eye-slash", isHidden);
+    }
+  });
+}
 
 /**
  * Khởi tạo logic mở/đóng Mobile Drawer (dưới 1280px)
@@ -284,16 +306,93 @@ function initMenuFilters() {
 // QUẢN LÝ GIỎ HÀNG TOÀN CỤC (CART DRAWER)
 // ==========================================
 
+const CART_GUEST_KEY = "chipchip_cart_guest";
+
+function layUserIdHienTai() {
+  return (document.body && document.body.dataset && document.body.dataset.userId)
+    ? document.body.dataset.userId.trim()
+    : "";
+}
+
+function layCartStorageKey() {
+  const userId = layUserIdHienTai();
+  return userId ? `chipchip_cart_${userId}` : CART_GUEST_KEY;
+}
+
+function docGioHang(key = layCartStorageKey()) {
+  try {
+    const raw = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+function luuGioHang(cart, key = layCartStorageKey()) {
+  if (Array.isArray(cart) && cart.length > 0) {
+    localStorage.setItem(key, JSON.stringify(cart));
+  } else {
+    localStorage.removeItem(key);
+  }
+}
+
+function dongBoGioHangTheoTaiKhoan() {
+  // Dọn key cũ dùng chung giữa mọi tài khoản để tránh rò rỉ giỏ hàng
+  if (localStorage.getItem("chipchip_cart") !== null) {
+    localStorage.removeItem("chipchip_cart");
+  }
+
+  const userId = layUserIdHienTai();
+  if (!userId) return;
+
+  const guestCart = docGioHang(CART_GUEST_KEY);
+  if (guestCart.length === 0) return;
+
+  const userKey = `chipchip_cart_${userId}`;
+  const userCart = docGioHang(userKey);
+
+  guestCart.forEach((guestItem) => {
+    const idx = userCart.findIndex(
+      (u) =>
+        u.id === guestItem.id &&
+        (u.khauPhan || "Tiêu chuẩn") === (guestItem.khauPhan || "Tiêu chuẩn") &&
+        (u.doCay || "Tiêu chuẩn") === (guestItem.doCay || "Tiêu chuẩn") &&
+        (u.ghiChu || "") === (guestItem.ghiChu || "")
+    );
+    const guestQty = Math.max(1, Number(guestItem.soLuong) || 1);
+    if (idx > -1) {
+      const tonKho = userCart[idx].soLuongTon ?? guestItem.soLuongTon ?? null;
+      let mergedQty = (Number(userCart[idx].soLuong) || 0) + guestQty;
+      if (tonKho !== null && !Number.isNaN(Number(tonKho))) {
+        mergedQty = Math.min(mergedQty, Math.max(1, Number(tonKho)));
+        userCart[idx].soLuongTon = Number(tonKho);
+      }
+      userCart[idx].soLuong = mergedQty;
+    } else {
+      userCart.push({ ...guestItem, soLuong: guestQty });
+    }
+  });
+
+  luuGioHang(userCart, userKey);
+  localStorage.removeItem(CART_GUEST_KEY);
+}
+
+window.layCartStorageKey = layCartStorageKey;
+window.docGioHang = docGioHang;
+window.luuGioHang = luuGioHang;
+
 /**
  * Khởi tạo sự kiện Giỏ hàng & Cập nhật Badge khi tải trang
  */
 function initCart() {
+  dongBoGioHangTheoTaiKhoan();
   capNhatBadgeGioHang();
 
   const btnOpenCart = document.getElementById("btn-open-cart");
   if (btnOpenCart) {
     btnOpenCart.addEventListener("click", () => {
       hienThiGioHangDrawer();
+      dongBoTonKhoGioHang();
       const cartEl = document.getElementById("cartOffcanvas");
       if (cartEl && window.bootstrap) {
         const bsOffcanvas = bootstrap.Offcanvas.getOrCreateInstance(cartEl);
@@ -301,6 +400,34 @@ function initCart() {
       }
     });
   }
+
+  const selectAllCb = document.getElementById("cart-select-all");
+  if (selectAllCb) {
+    selectAllCb.addEventListener("change", () => {
+      const cart = docGioHang();
+      cart.forEach((item) => {
+        item.selected = selectAllCb.checked;
+      });
+      luuGioHang(cart);
+      hienThiGioHangDrawer();
+    });
+  }
+
+  const btnCheckout = document.getElementById("btn-checkout");
+  if (btnCheckout) {
+    btnCheckout.addEventListener("click", (e) => {
+      const cart = docGioHang();
+      const selectedItems = cart.filter((item) => item.selected !== false);
+      if (selectedItems.length === 0) {
+        e.preventDefault();
+        hienCanhBaoGioHang(
+          "Chưa chọn món nào",
+          "Vui lòng tích chọn ít nhất 1 món trong giỏ hàng để tiến hành thanh toán."
+        );
+      }
+    });
+  }
+
   document.addEventListener("click", (e) => {
     const btn = e.target.closest(".btn-quick-add, .menu__btn-add");
     if (!btn) return;
@@ -314,10 +441,62 @@ function initCart() {
       khauPhan: btn.dataset.portion || "Tiêu chuẩn",
       doCay: "Tiêu chuẩn",
       ghiChu: "",
-      soLuong: 1
+      soLuong: 1,
+      soLuongTon: btn.dataset.stock !== undefined && btn.dataset.stock !== "" ? Number(btn.dataset.stock) : null,
+      selected: true,
     };
     themNhanhVaoGioHang(mon);
   });
+}
+
+function hienCanhBaoGioHang(tieuDe, noiDung) {
+  if (window.Swal) {
+    Swal.fire({
+      icon: "warning",
+      title: tieuDe,
+      text: noiDung,
+      confirmButtonText: "Đã hiểu",
+      confirmButtonColor: "#b02d21",
+    });
+  } else {
+    alert(`${tieuDe}: ${noiDung}`);
+  }
+}
+
+async function dongBoTonKhoGioHang() {
+  try {
+    const cart = docGioHang();
+    const ids = [...new Set(cart.map((item) => item.id).filter(Boolean))];
+    if (ids.length === 0) return;
+
+    const res = await fetch(`/san-pham/api/ton-kho?ids=${encodeURIComponent(ids.join(","))}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data.thanhCong || !data.tonKho) return;
+
+    let changed = false;
+    cart.forEach((item) => {
+      if (item.id && Object.prototype.hasOwnProperty.call(data.tonKho, item.id)) {
+        const stock = Number(data.tonKho[item.id]);
+        if (item.soLuongTon !== stock) {
+          item.soLuongTon = stock;
+          changed = true;
+        }
+      }
+    });
+    if (changed) {
+      luuGioHang(cart);
+    }
+  } catch (err) {
+    console.error("Lỗi đồng bộ tồn kho giỏ hàng:", err);
+  }
+}
+
+function tinhTongSoLuongSanPham(cart, productId, excludeIndex = -1) {
+  return cart.reduce((sum, item, idx) => {
+    if (idx === excludeIndex || item.id !== productId) return sum;
+    return sum + (Number(item.soLuong) || 0);
+  }, 0);
 }
 
 /**
@@ -325,7 +504,7 @@ function initCart() {
  */
 function capNhatBadgeGioHang() {
   try {
-    const cart = JSON.parse(localStorage.getItem("chipchip_cart")) || [];
+    const cart = docGioHang();
     const tongSoLuong = cart.reduce((tong, item) => tong + (Number(item.soLuong) || 0), 0);
     const badge = document.getElementById("cart-badge");
     if (badge) {
@@ -341,13 +520,15 @@ window.capNhatBadgeGioHang = capNhatBadgeGioHang;
  * Render dữ liệu giỏ hàng vào Offcanvas Drawer
  */
 function hienThiGioHangDrawer() {
-  const cart = JSON.parse(localStorage.getItem("chipchip_cart")) || [];
+  const cart = docGioHang();
   const emptyView = document.getElementById("cart-empty-view");
   const itemsView = document.getElementById("cart-items-view");
   const itemsList = document.getElementById("cart-items-list");
   const footerView = document.getElementById("cart-footer-view");
   const drawerCount = document.getElementById("drawer-cart-count");
   const totalPriceEl = document.getElementById("cart-total-price");
+  const selectAllCb = document.getElementById("cart-select-all");
+  const selectedCountEl = document.getElementById("cart-selected-count");
 
   if (!itemsList) return;
 
@@ -369,18 +550,34 @@ function hienThiGioHangDrawer() {
   if (footerView) footerView.style.display = "block";
 
   let tongTien = 0;
+  let soMonDaChon = 0;
+  let tatCaDaChon = true;
   itemsList.innerHTML = "";
 
   cart.forEach((item, index) => {
     const gia = Number(item.gia) || 0;
     const soLuong = Number(item.soLuong) || 1;
     const thanhTien = gia * soLuong;
-    tongTien += thanhTien;
+    const isSelected = item.selected !== false;
+
+    if (isSelected) {
+      tongTien += thanhTien;
+      soMonDaChon += soLuong;
+    } else {
+      tatCaDaChon = false;
+    }
 
     const itemEl = document.createElement("div");
-    itemEl.className = "cart-item p-3 rounded-4 bg-light d-flex gap-3 align-items-center position-relative shadow-sm";
+    itemEl.className = `cart-item p-3 rounded-4 bg-light d-flex gap-2 align-items-center position-relative shadow-sm${isSelected ? "" : " opacity-75"}`;
     itemEl.innerHTML = `
-      <img src="${item.hinhAnh}" alt="${item.tenSanPham}" class="rounded-3 object-fit-cover flex-shrink-0" style="width: 68px; height: 68px;">
+      <input
+        type="checkbox"
+        class="form-check-input cart-checkbox cart-item-select flex-shrink-0 m-0 me-1"
+        data-index="${index}"
+        ${isSelected ? "checked" : ""}
+        aria-label="Chọn ${item.tenSanPham} để thanh toán"
+      >
+      <img src="${item.hinhAnh}" alt="${item.tenSanPham}" class="rounded-3 object-fit-cover flex-shrink-0" style="width: 64px; height: 64px;">
       <div class="flex-grow-1 min-w-0 pe-3">
         <h6 class="fw-bold text-dark mb-1 text-truncate">${item.tenSanPham}</h6>
         <div class="d-flex flex-wrap gap-1 mb-1">
@@ -388,67 +585,165 @@ function hienThiGioHangDrawer() {
           ${item.doCay && item.doCay !== 'Tiêu chuẩn' ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle small">${item.doCay}</span>` : ''}
         </div>
         ${item.ghiChu ? `<p class="text-muted small fst-italic mb-1 text-truncate" title="${item.ghiChu}"><i class="fas fa-pen me-1"></i>${item.ghiChu}</p>` : ''}
-        <div class="d-flex justify-content-between align-items-center mt-2">
+        <div class="d-flex justify-content-between align-items-center mt-2 gap-2">
           <span class="fw-bold text-danger">${thanhTien.toLocaleString('vi-VN')}đ</span>
           <div class="d-flex align-items-center border rounded-pill bg-white px-2 py-1 shadow-sm">
-            <button class="btn btn-sm p-0 border-0 text-secondary btn-cart-minus" data-index="${index}" style="width: 22px; height: 22px;">
+            <button class="btn btn-sm p-0 border-0 text-secondary btn-cart-minus" type="button" data-index="${index}" style="width: 22px; height: 22px;">
               <i class="fas fa-minus small"></i>
             </button>
-            <span class="px-2 fw-semibold small">${soLuong}</span>
-            <button class="btn btn-sm p-0 border-0 text-secondary btn-cart-plus" data-index="${index}" style="width: 22px; height: 22px;">
+            <input
+              type="text"
+              inputmode="numeric"
+              pattern="[0-9]*"
+              class="form-control form-control-sm border-0 text-center fw-semibold p-0 cart-qty-input"
+              data-index="${index}"
+              value="${soLuong}"
+              style="width: 34px; box-shadow: none;"
+              aria-label="Số lượng ${item.tenSanPham}"
+            >
+            <button class="btn btn-sm p-0 border-0 text-secondary btn-cart-plus" type="button" data-index="${index}" style="width: 22px; height: 22px;">
               <i class="fas fa-plus small"></i>
             </button>
           </div>
         </div>
       </div>
-      <button class="btn btn-link text-muted p-0 position-absolute top-0 end-0 m-2 btn-cart-delete" data-index="${index}" title="Xóa món" style="text-decoration: none;">
+      <button class="btn btn-link text-muted p-0 position-absolute top-0 end-0 m-2 btn-cart-delete" type="button" data-index="${index}" title="Xóa món" style="text-decoration: none;">
         <i class="fas fa-times text-secondary"></i>
       </button>
     `;
     itemsList.appendChild(itemEl);
   });
 
+  if (selectAllCb) selectAllCb.checked = tatCaDaChon;
+  if (selectedCountEl) selectedCountEl.textContent = `${soMonDaChon} món đã chọn`;
   if (totalPriceEl) totalPriceEl.textContent = tongTien.toLocaleString('vi-VN') + 'đ';
 
   ganSuKienCartItems();
 }
 
 function ganSuKienCartItems() {
-  document.querySelectorAll(".btn-cart-plus").forEach(btn => {
-    btn.addEventListener("click", (e) => {
-      capNhatSoLuongCart(e.currentTarget.dataset.index, 1);
+  document.querySelectorAll(".cart-item-select").forEach((cb) => {
+    cb.addEventListener("change", (e) => {
+      const idx = Number(e.currentTarget.dataset.index);
+      const cart = docGioHang();
+      if (!cart[idx]) return;
+      cart[idx].selected = e.currentTarget.checked;
+      luuGioHang(cart);
+      hienThiGioHangDrawer();
     });
   });
 
-  document.querySelectorAll(".btn-cart-minus").forEach(btn => {
+  document.querySelectorAll(".btn-cart-plus").forEach((btn) => {
     btn.addEventListener("click", (e) => {
-      capNhatSoLuongCart(e.currentTarget.dataset.index, -1);
+      capNhatSoLuongCart(Number(e.currentTarget.dataset.index), 1);
     });
   });
 
-  document.querySelectorAll(".btn-cart-delete").forEach(btn => {
+  document.querySelectorAll(".btn-cart-minus").forEach((btn) => {
     btn.addEventListener("click", (e) => {
-      xoaMonCart(e.currentTarget.dataset.index);
+      capNhatSoLuongCart(Number(e.currentTarget.dataset.index), -1);
+    });
+  });
+
+  document.querySelectorAll(".cart-qty-input").forEach((input) => {
+    input.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const allowed = ["Backspace", "Delete", "Tab", "Escape", "Enter", "ArrowLeft", "ArrowRight", "Home", "End"];
+      if (allowed.includes(e.key)) {
+        if (e.key === "Enter") e.currentTarget.blur();
+        return;
+      }
+      if (!/^[0-9]$/.test(e.key)) e.preventDefault();
+    });
+
+    input.addEventListener("input", (e) => {
+      const digitsOnly = e.currentTarget.value.replace(/\D+/g, "");
+      if (e.currentTarget.value !== digitsOnly) {
+        e.currentTarget.value = digitsOnly;
+      }
+    });
+
+    const xuLyNhapSoLuong = (e) => {
+      const idx = Number(e.currentTarget.dataset.index);
+      const digitsOnly = e.currentTarget.value.replace(/\D+/g, "");
+      let parsed = parseInt(digitsOnly, 10);
+      if (Number.isNaN(parsed) || parsed < 1) parsed = 1;
+      datSoLuongCart(idx, parsed);
+    };
+
+    input.addEventListener("change", xuLyNhapSoLuong);
+    input.addEventListener("blur", xuLyNhapSoLuong);
+  });
+
+  document.querySelectorAll(".btn-cart-delete").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      xoaMonCart(Number(e.currentTarget.dataset.index));
     });
   });
 }
 
-function capNhatSoLuongCart(index, delta) {
-  let cart = JSON.parse(localStorage.getItem("chipchip_cart")) || [];
-  if (!cart[index]) return;
-  cart[index].soLuong += delta;
-  if (cart[index].soLuong <= 0) {
-    cart.splice(index, 1);
+function datSoLuongCart(index, newQty) {
+  let cart = docGioHang();
+  const item = cart[index];
+  if (!item) return;
+
+  const tonKho = item.soLuongTon !== undefined && item.soLuongTon !== null ? Number(item.soLuongTon) : null;
+  if (tonKho !== null && !Number.isNaN(tonKho)) {
+    const daCoKhacBienThe = tinhTongSoLuongSanPham(cart, item.id, index);
+    const toiDaChoDong = Math.max(0, tonKho - daCoKhacBienThe);
+    if (newQty > toiDaChoDong) {
+      hienCanhBaoGioHang(
+        "Vượt quá số lượng tồn kho",
+        `Món "${item.tenSanPham}" chỉ còn tối đa ${tonKho} phần trong kho.`
+      );
+      newQty = Math.max(1, toiDaChoDong);
+    }
   }
-  localStorage.setItem("chipchip_cart", JSON.stringify(cart));
+
+  item.soLuong = Math.max(1, newQty);
+  luuGioHang(cart);
+  capNhatBadgeGioHang();
+  hienThiGioHangDrawer();
+}
+
+function capNhatSoLuongCart(index, delta) {
+  let cart = docGioHang();
+  const item = cart[index];
+  if (!item) return;
+
+  const nextQty = (Number(item.soLuong) || 1) + delta;
+  if (nextQty <= 0) {
+    cart.splice(index, 1);
+    luuGioHang(cart);
+    capNhatBadgeGioHang();
+    hienThiGioHangDrawer();
+    return;
+  }
+
+  if (delta > 0) {
+    const tonKho = item.soLuongTon !== undefined && item.soLuongTon !== null ? Number(item.soLuongTon) : null;
+    if (tonKho !== null && !Number.isNaN(tonKho)) {
+      const tongSanPham = tinhTongSoLuongSanPham(cart, item.id);
+      if (tongSanPham + delta > tonKho) {
+        hienCanhBaoGioHang(
+          "Vượt quá số lượng tồn kho",
+          `Món "${item.tenSanPham}" chỉ còn tối đa ${tonKho} phần trong kho.`
+        );
+        return;
+      }
+    }
+  }
+
+  item.soLuong = nextQty;
+  luuGioHang(cart);
   capNhatBadgeGioHang();
   hienThiGioHangDrawer();
 }
 
 function xoaMonCart(index) {
-  let cart = JSON.parse(localStorage.getItem("chipchip_cart")) || [];
+  let cart = docGioHang();
   cart.splice(index, 1);
-  localStorage.setItem("chipchip_cart", JSON.stringify(cart));
+  luuGioHang(cart);
   capNhatBadgeGioHang();
   hienThiGioHangDrawer();
 }
@@ -456,8 +751,21 @@ function xoaMonCart(index) {
  * Thêm nhanh món vào giỏ hàng và tự động mở Drawer
  */
 function themNhanhVaoGioHang(mon) {
-  let cart = JSON.parse(localStorage.getItem("chipchip_cart")) || [];
-  
+  let cart = docGioHang();
+  const themSoLuong = Number(mon.soLuong) || 1;
+  const tonKho = mon.soLuongTon !== undefined && mon.soLuongTon !== null ? Number(mon.soLuongTon) : null;
+
+  if (tonKho !== null && !Number.isNaN(tonKho)) {
+    const tongHienTai = tinhTongSoLuongSanPham(cart, mon.id);
+    if (tongHienTai + themSoLuong > tonKho) {
+      hienCanhBaoGioHang(
+        "Vượt quá số lượng tồn kho",
+        `Món "${mon.tenSanPham}" chỉ còn tối đa ${tonKho} phần trong kho.`
+      );
+      return;
+    }
+  }
+
   const viTriTrung = cart.findIndex(item => 
     item.id === mon.id && 
     item.khauPhan === mon.khauPhan && 
@@ -465,7 +773,9 @@ function themNhanhVaoGioHang(mon) {
   );
 
   if (viTriTrung > -1) {
-    cart[viTriTrung].soLuong += (Number(mon.soLuong) || 1);
+    cart[viTriTrung].soLuong += themSoLuong;
+    if (tonKho !== null && !Number.isNaN(tonKho)) cart[viTriTrung].soLuongTon = tonKho;
+    cart[viTriTrung].selected = true;
   } else {
     cart.push({
       id: mon.id,
@@ -476,10 +786,12 @@ function themNhanhVaoGioHang(mon) {
       khauPhan: mon.khauPhan || "Tiêu chuẩn",
       doCay: mon.doCay || "Tiêu chuẩn",
       ghiChu: mon.ghiChu || "",
-      soLuong: Number(mon.soLuong) || 1
+      soLuong: themSoLuong,
+      soLuongTon: tonKho,
+      selected: true,
     });
   }
-  localStorage.setItem("chipchip_cart", JSON.stringify(cart));
+  luuGioHang(cart);
   capNhatBadgeGioHang();
 
   // Hiện Toast thông báo nảy lên ở góc màn hình (không tự mở Drawer)

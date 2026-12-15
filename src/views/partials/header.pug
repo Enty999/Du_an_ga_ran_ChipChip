@@ -10,6 +10,7 @@
 - const nguoiDungHienTai = locals.nguoiDung
 - const tenHienThi = nguoiDungHienTai ? ((nguoiDungHienTai.hoTen || '').trim() || 'Bạn') : ''
 - const chuCaiDau = tenHienThi ? tenHienThi.charAt(0).toUpperCase() : ''
+- const anhDaiDien = nguoiDungHienTai && nguoiDungHienTai.anhDaiDien ? nguoiDungHienTai.anhDaiDien.trim() : ''
 
 header.site-header
   .site-header__container
@@ -29,14 +30,10 @@ header.site-header
 
       .site-header__actions
         //- Nút Giỏ Hàng với Badge số lượng
-        a.site-header__btn-order#btn-open-cart(href="javascript:void(0)", style="position: relative;")
+        a.site-header__btn-order.site-header__btn-cart#btn-open-cart(href="javascript:void(0)", style="position: relative;", aria-label="Mở giỏ hàng")
           span.material-symbols-outlined shopping_cart
-          span Giỏ hàng
+          span.site-header__cart-label Giỏ hàng
           span.badge.rounded-pill.bg-warning.text-dark.ms-1#cart-badge 0
-
-        a.site-header__badge-vip(href="#")
-          span.material-symbols-outlined workspace_premium
-          span ChipChip VIP
 
       if nguoiDungHienTai
         //- Đã đăng nhập: nút tên người dùng, bấm vào xổ ra bảng menu tài khoản
@@ -47,13 +44,31 @@ header.site-header
             aria-expanded="false",
             aria-controls="site-header-user-menu"
           )
-            span.site-header__user-avatar(aria-hidden="true")= chuCaiDau
+            span.site-header__user-avatar(aria-hidden="true")
+              if anhDaiDien
+                img.site-header__user-avatar-img(
+                  src=anhDaiDien,
+                  alt=tenHienThi,
+                  onerror="this.style.display='none'; if (this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';"
+                )
+                span.material-symbols-outlined.site-header__user-avatar-fallback(style="display: none;") person
+              else
+                span.material-symbols-outlined.site-header__user-avatar-fallback person
             span.site-header__user-name= tenHienThi
             span.material-symbols-outlined.site-header__user-caret(aria-hidden="true") expand_more
 
           .site-header__user-menu#site-header-user-menu(hidden)
             .site-header__user-info
-              span.site-header__user-avatar.site-header__user-avatar--lg(aria-hidden="true")= chuCaiDau
+              span.site-header__user-avatar.site-header__user-avatar--lg(aria-hidden="true")
+                if anhDaiDien
+                  img.site-header__user-avatar-img(
+                    src=anhDaiDien,
+                    alt=tenHienThi,
+                    onerror="this.style.display='none'; if (this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';"
+                  )
+                  span.material-symbols-outlined.site-header__user-avatar-fallback(style="display: none;") person
+                else
+                  span.material-symbols-outlined.site-header__user-avatar-fallback person
               //- Phần này sẽ là nơi tài khoản hiển thị thông tin khi user đăng nhập thành công BE sẽ thực hiện truyền dữ liệu ở đây
               //- TODO (BE) Hiện tại chưa có thông tin nên sẽ hiện tên người dùng
               .site-header__user-info-text
@@ -111,14 +126,20 @@ header.site-header
       a.site-header__btn-order.site-header__btn-order--full(href="/#thuc-don")
         span.material-symbols-outlined shopping_bag
         span Đặt món ngay
-      a.site-header__badge-vip.site-header__badge-vip--full(href="#")
-        span.material-symbols-outlined workspace_premium
-        span ChipChip VIP
       if nguoiDungHienTai
         //- Đã đăng nhập: thông tin người dùng + các mục tài khoản trong drawer
         .site-header__drawer-user
           .site-header__user-info
-            span.site-header__user-avatar.site-header__user-avatar--lg(aria-hidden="true")= chuCaiDau
+            span.site-header__user-avatar.site-header__user-avatar--lg(aria-hidden="true")
+              if anhDaiDien
+                img.site-header__user-avatar-img(
+                  src=anhDaiDien,
+                  alt=tenHienThi,
+                  onerror="this.style.display='none'; if (this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';"
+                )
+                span.material-symbols-outlined.site-header__user-avatar-fallback(style="display: none;") person
+              else
+                span.material-symbols-outlined.site-header__user-avatar-fallback person
             .site-header__user-info-text
               span.site-header__user-info-name= tenHienThi
               if nguoiDungHienTai.email

@@ -57,11 +57,18 @@
   max-width: var(--container-max);
   margin: 0 auto;
   height: 100%;
-  padding: 0 var(--space-lg); /* px-6 của Stitch */
+  padding: 0 var(--space-md); /* 16px trên mobile để header thoáng */
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--gutter);
+  gap: var(--space-sm);
+}
+
+@media (min-width: 640px) {
+  .site-header__container {
+    padding: 0 var(--space-lg); /* px-6 của Stitch */
+    gap: var(--gutter);
+  }
 }
 
 @media (min-width: 1024px) {
@@ -75,7 +82,14 @@
   display: flex;
   align-items: center;
   width: 100%;
-  gap: var(--space-lg);
+  min-width: 0;
+  gap: var(--space-sm);
+}
+
+@media (min-width: 640px) {
+  .site-header__brand-wrapper {
+    gap: var(--space-lg);
+  }
 }
 
 .site-header__logo {
@@ -184,7 +198,14 @@
   display: flex;
   align-items: center;
   margin-left: auto;
-  gap: var(--space-md);
+  gap: var(--space-sm);
+  flex-shrink: 0;
+}
+
+@media (min-width: 640px) {
+  .site-header__actions {
+    gap: var(--space-md);
+  }
 }
 
 .site-header__btn-order {
@@ -219,6 +240,26 @@
 @media (min-width: 640px) {
   .site-header__btn-order {
     display: inline-flex;
+  }
+}
+
+/* Nút Giỏ hàng luôn hiển thị trên mobile dạng gọn (icon + badge) */
+.site-header__btn-cart {
+  display: inline-flex;
+  padding: 0.4rem 0.65rem;
+}
+
+.site-header__cart-label {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .site-header__btn-cart {
+    padding: var(--space-sm) var(--space-lg);
+  }
+
+  .site-header__cart-label {
+    display: inline;
   }
 }
 
@@ -285,8 +326,8 @@
 .site-header__user-btn {
   display: flex;
   align-items: center;
-  gap: var(--space-xs);
-  padding: var(--space-xs);
+  gap: 0.35rem;
+  padding: 0.25rem 0.5rem 0.25rem 0.25rem;
   border: none;
   border-radius: var(--radius-full);
   background-color: var(--color-surface-container);
@@ -304,8 +345,8 @@
 }
 
 .site-header__user-avatar {
-  width: 2rem;
-  height: 2rem;
+  width: 1.85rem;
+  height: 1.85rem;
   flex-shrink: 0;
   border-radius: var(--radius-full);
   background-color: var(--color-primary);
@@ -313,8 +354,21 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
   font-size: var(--text-body-md-size);
   font-weight: 700;
+}
+
+.site-header__user-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.site-header__user-avatar-fallback {
+  font-size: 18px;
+  line-height: 1;
 }
 
 .site-header__user-avatar--lg {
@@ -323,20 +377,21 @@
   font-size: var(--text-title-card-size);
 }
 
-/* Tên chỉ hiện ở 1024–1279px (lúc menu desktop còn ẩn), các khoảng khác chỉ hiện avatar cho khỏi chật */
-.site-header__user-name,
-.site-header__user-caret {
-  display: none;
+.site-header__user-avatar--lg .site-header__user-avatar-fallback {
+  font-size: 22px;
 }
 
 .site-header__user-name {
-  max-width: 9rem;
+  display: inline-block;
+  max-width: 3.75rem;
+  font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .site-header__user-caret {
+  display: none;
   font-size: 18px;
   transition: transform 0.2s ease;
 }
@@ -345,22 +400,24 @@
   transform: rotate(180deg);
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 640px) {
   .site-header__user-btn {
-    padding-right: var(--space-sm);
+    gap: var(--space-xs);
+    padding: var(--space-xs) var(--space-sm) var(--space-xs) var(--space-xs);
   }
 
-  .site-header__user-name,
+  .site-header__user-avatar {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .site-header__user-name {
+    max-width: 9rem;
+    font-size: var(--text-body-md-size);
+  }
+
   .site-header__user-caret {
     display: inline-block;
-  }
-}
-
-/* Từ 1280px menu desktop hiện đủ 5 link, khung header tối đa 1280px nên không đủ chỗ cho tên:
-   chỉ giữ avatar + mũi tên, tên vẫn nằm trong bảng menu */
-@media (min-width: 1280px) {
-  .site-header__user-name {
-    display: none;
   }
 }
 

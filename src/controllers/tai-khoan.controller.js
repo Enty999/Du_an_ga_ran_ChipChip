@@ -39,14 +39,18 @@ const xuLiCapNhat = async (req, res) => {
       });
     }
 
+    const duLieuCapNhat = {
+      hoTen: hoTen.trim(),
+      SDT: SDT ? SDT.trim() : "",
+      ghiChuGiaoHang: ghiChuGiaoHang ? ghiChuGiaoHang.trim() : "",
+    };
+    if (diaChi !== undefined) {
+      duLieuCapNhat.diaChi = diaChi ? diaChi.trim() : "";
+    }
+
     const nguoiDungCapNhat = await NguoiDung.findByIdAndUpdate(
       userId,
-      {
-        hoTen: hoTen.trim(),
-        SDT: SDT ? SDT.trim() : "",
-        diaChi: diaChi ? diaChi.trim() : "",
-        ghiChuGiaoHang: ghiChuGiaoHang ? ghiChuGiaoHang.trim() : "",
-      },
+      duLieuCapNhat,
       { returnDocument: "after" }
     ).select("-password");
 
@@ -233,6 +237,169 @@ const huyDonHang = async (req, res) => {
   }
 };
 
+const laYeuCauJson = (req) =>
+  req.xhr ||
+  req.is("application/json") ||
+  (req.headers.accept && req.headers.accept.includes("application/json"));
+
+/**
+ * [POST] /tai-khoan/so-dia-chi -> Thêm địa chỉ mới vào sổ địa chỉ
+ */
+const themDiaChi = async (req, res) => {
+  try {
+    const userId = res.locals.nguoiDung._id;
+    const {
+      hoTen = "",
+      soDienThoai = "",
+      tinhThanhCode = "",
+      tinhThanhTen = "",
+      quanHuyenCode = "",
+      quanHuyenTen = "",
+      phuongXaCode = "",
+      phuongXaTen = "",
+      diaChiChiTiet = "",
+      macDinh,
+    } = req.body;
+
+    const tenSach = String(hoTen).trim();
+    const sdtSach = String(soDienThoai).trim();
+    const chiTietSach = String(diaChiChiTiet).trim();
+    const tinhTenSach = String(tinhThanhTen).trim();
+    const quanTenSach = String(quanHuyenTen).trim();
+    const phuongTenSach = String(phuongXaTen).trim();
+
+    if (!tenSach || !sdtSach || !tinhTenSach || !quanTenSach || !phuongTenSach || !chiTietSach) {
+      const msg = "Vui lòng điền đầy đủ họ tên, số điện thoại, Tỉnh/Thành, Quận/Huyện, Phường/Xã và số nhà.";
+      if (laYeuCauJson(req)) return res.status(400).json({ thanhCong: false, thongBao: msg });
+      return res.redirect(`/tai-khoan?message=${encodeURIComponent(msg)}`);
+    }
+
+    const nguoiDung = await NguoiDung.findById(userId).select("-password");
+    if (!nguoiDung) return res.redirect("/auth/dang-nhap");
+
+    if (!Array.isArray(nguoiDung.soDiaChi)) nguoiDung.soDiaChi = [];
+
+    const laMacDinh =
+      macDinh === true || macDinh === "true" || macDinh === "on" || nguoiDung.soDiaChi.length === 0;
+
+    if (laMacDinh) {
+      nguoiDung.soDiaChi.forEach((item) => {
+        item.macDinh = false;
+      });
+    }
+
+    const diaChiDayDu = [chiTietSach, phuongTenSach, quanTenSach, tinhTenSach]
+      .filter(Boolean)
+      .join(", ");
+
+    const diaChiMoi = {
+      hoTen: tenSach,
+      soDienThoai: sdtSach,
+      tinhThanhCode: String(tinhThanhCode).trim(),
+      tinhThanhTen: tinhTenSach,
+      quanHuyenCode: String(quanHuyenCode).trim(),
+      quanHuyenTen: quanTenSach,
+      phuongXaCode: String(phuongXaCode).trim(),
+      phuongXaTen: phuongTenSach,
+      diaChiChiTiet: chiTietSach,
+      diaChiDayDu,
+      macDinh: laMacDinh,
+    };
+
+    nguoiDung.soDiaChi.push(diaChiMoi);
+    if (laMacDinh) {
+      nguoiDung.diaChi = diaChiDayDu;
+      if (!nguoiDung.SDT) nguoiDung.SDT = sdtSach;
+    }
+
+    await nguoiDung.save();
+
+    if (laYeuCauJson(req)) {
+      return res.json({
+        thanhCong: true,
+        thongBao: "Đã lưu địa chỉ vào Sổ địa chỉ!",
+        soDiaChi: nguoiDung.soDiaChi,
+      });
+    }
+    return res.redirect("/tai-khoan?message=" + encodeURIComponent("Đã thêm địa chỉ mới thành công!"));
+  } catch (error) {
+    console.error("[LỖI THÊM ĐỊA CHỈ]:", error);
+    if (laYeuCauJson(req)) {
+      return res.status(500).json({ thanhCong: false, thongBao: error.message });
+    }
+    return res.redirect("/tai-khoan");
+  }
+};
+
+/**
+ * [POST] /tai-khoan/so-dia-chi/:diaChiId/mac-dinh -> Đặt địa chỉ mặc định
+ */
+const datDiaChiMacDinh = async (req, res) => {
+  try {
+    const userId = res.locals.nguoiDung._id;
+    const { diaChiId } = req.params;
+    const nguoiDung = await NguoiDung.findById(userId).select("-password");
+    if (!nguoiDung) return res.redirect("/auth/dang-nhap");
+
+    let timThay = false;
+    (nguoiDung.soDiaChi || []).forEach((item) => {
+      if (String(item._id) === String(diaChiId)) {
+        item.macDinh = true;
+        nguoiDung.diaChi = item.diaChiDayDu || nguoiDung.diaChi;
+        timThay = true;
+      } else {
+        item.macDinh = false;
+      }
+    });
+
+    if (!timThay) {
+      if (laYeuCauJson(req)) return res.status(404).json({ thanhCong: false, thongBao: "Không tìm thấy địa chỉ." });
+      return res.redirect("/tai-khoan");
+    }
+
+    await nguoiDung.save();
+    if (laYeuCauJson(req)) {
+      return res.json({ thanhCong: true, thongBao: "Đã đặt làm địa chỉ mặc định!", soDiaChi: nguoiDung.soDiaChi });
+    }
+    return res.redirect("/tai-khoan?message=" + encodeURIComponent("Đã cập nhật địa chỉ mặc định!"));
+  } catch (error) {
+    console.error("[LỖI ĐẶT ĐỊA CHỈ MẶC ĐỊNH]:", error);
+    if (laYeuCauJson(req)) return res.status(500).json({ thanhCong: false, thongBao: error.message });
+    return res.redirect("/tai-khoan");
+  }
+};
+
+/**
+ * [POST] /tai-khoan/so-dia-chi/:diaChiId/xoa -> Xóa địa chỉ khỏi sổ địa chỉ
+ */
+const xoaDiaChi = async (req, res) => {
+  try {
+    const userId = res.locals.nguoiDung._id;
+    const { diaChiId } = req.params;
+    const nguoiDung = await NguoiDung.findById(userId).select("-password");
+    if (!nguoiDung) return res.redirect("/auth/dang-nhap");
+
+    const cu = nguoiDung.soDiaChi || [];
+    const biXoa = cu.find((item) => String(item._id) === String(diaChiId));
+    nguoiDung.soDiaChi = cu.filter((item) => String(item._id) !== String(diaChiId));
+
+    if (biXoa && biXoa.macDinh && nguoiDung.soDiaChi.length > 0) {
+      nguoiDung.soDiaChi[0].macDinh = true;
+      nguoiDung.diaChi = nguoiDung.soDiaChi[0].diaChiDayDu || nguoiDung.diaChi;
+    }
+
+    await nguoiDung.save();
+    if (laYeuCauJson(req)) {
+      return res.json({ thanhCong: true, thongBao: "Đã xóa địa chỉ!", soDiaChi: nguoiDung.soDiaChi });
+    }
+    return res.redirect("/tai-khoan?message=" + encodeURIComponent("Đã xóa địa chỉ khỏi sổ địa chỉ!"));
+  } catch (error) {
+    console.error("[LỖI XÓA ĐỊA CHỈ]:", error);
+    if (laYeuCauJson(req)) return res.status(500).json({ thanhCong: false, thongBao: error.message });
+    return res.redirect("/tai-khoan");
+  }
+};
+
 module.exports = {
   trangThongTin,
   xuLiCapNhat,
@@ -240,6 +407,9 @@ module.exports = {
   huyDonHang,
   trangDoiMatKhau,
   doiMatKhau,
+  themDiaChi,
+  datDiaChiMacDinh,
+  xoaDiaChi,
   // Alias tương thích
   renderThongTin: trangThongTin,
   xuLiCapNhatThongTin: xuLiCapNhat,

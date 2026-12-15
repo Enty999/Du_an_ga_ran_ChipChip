@@ -39,6 +39,22 @@ const soDoNguoiDung = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    // Sổ địa chỉ giao hàng (có cờ Mặc định để chọn nhanh khi Thanh toán)
+    soDiaChi: [
+      {
+        hoTen: { type: String, trim: true, default: "" },
+        soDienThoai: { type: String, trim: true, default: "" },
+        tinhThanhCode: { type: String, trim: true, default: "" },
+        tinhThanhTen: { type: String, trim: true, default: "" },
+        quanHuyenCode: { type: String, trim: true, default: "" },
+        quanHuyenTen: { type: String, trim: true, default: "" },
+        phuongXaCode: { type: String, trim: true, default: "" },
+        phuongXaTen: { type: String, trim: true, default: "" },
+        diaChiChiTiet: { type: String, trim: true, default: "" },
+        diaChiDayDu: { type: String, trim: true, default: "" },
+        macDinh: { type: Boolean, default: false },
+      },
+    ],
     // Phân quyền người dùng: "khach-hang", "nhan-vien", "admin"
     vaiTro: {
       type: String,
@@ -55,6 +71,11 @@ const soDoNguoiDung = new mongoose.Schema(
     anhDaiDien: {
       type: String,
       default: "",
+    },
+    // ID liên kết đăng nhập Google OAuth
+    googleId: {
+      type: String,
+      default: null,
     },
     // Dành cho tính năng Quên mật khẩu (Chuẩn bảo mật băm OTP)
     resetPasswordOTP: {

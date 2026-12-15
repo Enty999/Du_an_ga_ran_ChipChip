@@ -16,8 +16,8 @@ const renderTrangChu = async (req, res) => {
     const ketQuaSanPham = await sanPhamService.layDanhSach({
       trangThai: "dang-ban",
       maDanhMuc: dsIdDanhMucHienThi,
-      gioiHan: 12,
-      sapXep: { noiBat: -1, daBan: -1, createdAt: -1 },
+      gioiHan: 6,
+      sapXep: { daBan: -1, createdAt: -1 },
     });
 
     res.render("pages/trang-chu/trang-chu", {

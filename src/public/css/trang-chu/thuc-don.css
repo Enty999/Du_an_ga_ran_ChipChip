@@ -40,6 +40,80 @@
   max-width: 100%;
 }
 
+.menu__header.menu__header--center {
+  align-items: center;
+  text-align: center;
+  gap: var(--space-sm);
+}
+
+.menu__header.menu__header--center .menu__heading-block {
+  align-items: center;
+  width: 100%;
+}
+
+.menu__header.menu__header--center .menu__chapter {
+  justify-content: center;
+}
+
+.menu__header.menu__header--center .menu__title {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  text-align: center;
+}
+
+.menu__title-fire {
+  color: var(--color-secondary);
+  font-size: 1.05em;
+  line-height: 1;
+}
+
+.menu__header.menu__header--center .menu__intro {
+  text-align: center;
+  white-space: normal;
+  max-width: 36rem;
+}
+
+.menu__more-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-xl);
+}
+
+.menu__btn-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  padding: 0.85rem 2rem;
+  border-radius: var(--radius-full);
+  background-color: var(--color-secondary);
+  color: var(--color-on-secondary);
+  border: none;
+  font-size: var(--text-body-md-size);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 6px 18px -4px rgba(176, 45, 33, 0.4);
+  transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.menu__btn-more:hover {
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px -4px rgba(147, 71, 0, 0.45);
+}
+
+.menu__btn-more .material-symbols-outlined {
+  font-size: 18px;
+  transition: transform 0.2s ease;
+}
+
+.menu__btn-more:hover .material-symbols-outlined {
+  transform: translateX(3px);
+}
+
 .menu__chapter {
   display: flex;
   align-items: center;
@@ -122,8 +196,15 @@
   line-height: 1.4;
   color: var(--color-text-muted);
   margin: 0;
-  white-space: nowrap;
-  max-width: none;
+  white-space: normal;
+  max-width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .menu__intro {
+    white-space: nowrap;
+    max-width: none;
+  }
 }
 
 /* --------------------------------------------------------------------------

@@ -52,4 +52,13 @@ module.exports = {
   // 7. Thời gian cho phép khách tự hủy đơn hàng (ms)
   // Đang set 30 giây để test demo; khi chạy thật đổi thành 5 * 60 * 1000 (5 phút)
   THOI_GIAN_HUY_DON_MS: 30 * 1000,
+
+  // 8. Thông tin cửa hàng dùng chung toàn hệ thống (Express res.locals.cuaHang)
+  THONG_TIN_CUA_HANG: {
+    tenThuongHieu: "Gà Rán ChipChip",
+    tieuDeGiaoHang: "Giao nóng Tới Tay 30 Phút",
+    moTaGiaoHang: "Hộp chuyên dụng 2 lớp giúp giữ độ giòn không hấp hơi nước.",
+    nhanGiaoHang: "ĐỔI MỚI NẾU NGUỘI",
+    camKetChatLuong: "Đổi mới nếu không hài lòng • Giao hỏa tốc 30 phút • Đóng gói hộp giữ nhiệt",
+  },
 };
