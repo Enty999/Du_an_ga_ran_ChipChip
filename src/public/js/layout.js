@@ -328,31 +328,21 @@ function docGioHang(key = layCartStorageKey()) {
   }
 }
 
-function luuGioHang(cart, key = layCartStorageKey()) {
-  if (Array.isArray(cart) && cart.length > 0) {
-    localStorage.setItem(key, JSON.stringify(cart));
-  } else {
-    localStorage.removeItem(key);
-  }
-}
-
-function dongBoGioHangTheoTaiKhoan() {
-  // Dọn key cũ dùng chung giữa mọi tài khoản để tránh rò rỉ giỏ hàng
-  if (localStorage.getItem("chipchip_cart") !== null) {
-    localStorage.removeItem("chipchip_cart");
-  }
-
+function dongBoGioHangLenServer(cart) {
   const userId = layUserIdHienTai();
   if (!userId) return;
+  fetch("/tai-khoan/gio-hang", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ gioHang: Array.isArray(cart) ? cart : [] }),
+    keepalive: true,
+  }).catch(() => {});
+}
 
-  const guestCart = docGioHang(CART_GUEST_KEY);
-  if (guestCart.length === 0) return;
-
-  const userKey = `chipchip_cart_${userId}`;
-  const userCart = docGioHang(userKey);
-
-  guestCart.forEach((guestItem) => {
-    const idx = userCart.findIndex(
+function gopGioHang(baseCart, extraCart) {
+  const result = Array.isArray(baseCart) ? baseCart.map((item) => ({ ...item })) : [];
+  (Array.isArray(extraCart) ? extraCart : []).forEach((guestItem) => {
+    const idx = result.findIndex(
       (u) =>
         u.id === guestItem.id &&
         (u.khauPhan || "Tiêu chuẩn") === (guestItem.khauPhan || "Tiêu chuẩn") &&
@@ -361,20 +351,76 @@ function dongBoGioHangTheoTaiKhoan() {
     );
     const guestQty = Math.max(1, Number(guestItem.soLuong) || 1);
     if (idx > -1) {
-      const tonKho = userCart[idx].soLuongTon ?? guestItem.soLuongTon ?? null;
-      let mergedQty = (Number(userCart[idx].soLuong) || 0) + guestQty;
+      const tonKho = result[idx].soLuongTon ?? guestItem.soLuongTon ?? null;
+      let mergedQty = (Number(result[idx].soLuong) || 0) + guestQty;
       if (tonKho !== null && !Number.isNaN(Number(tonKho))) {
         mergedQty = Math.min(mergedQty, Math.max(1, Number(tonKho)));
-        userCart[idx].soLuongTon = Number(tonKho);
+        result[idx].soLuongTon = Number(tonKho);
       }
-      userCart[idx].soLuong = mergedQty;
+      result[idx].soLuong = mergedQty;
     } else {
-      userCart.push({ ...guestItem, soLuong: guestQty });
+      result.push({ ...guestItem, soLuong: guestQty });
     }
   });
+  return result;
+}
 
-  luuGioHang(userCart, userKey);
-  localStorage.removeItem(CART_GUEST_KEY);
+function luuGioHang(cart, key = layCartStorageKey(), skipRemoteSync = false) {
+  if (Array.isArray(cart) && cart.length > 0) {
+    localStorage.setItem(key, JSON.stringify(cart));
+  } else {
+    localStorage.removeItem(key);
+  }
+  if (!skipRemoteSync && key === layCartStorageKey()) {
+    dongBoGioHangLenServer(cart);
+  }
+}
+
+async function dongBoGioHangTheoTaiKhoan() {
+  // Dọn key cũ dùng chung giữa mọi tài khoản để tránh rò rỉ giỏ hàng
+  if (localStorage.getItem("chipchip_cart") !== null) {
+    localStorage.removeItem("chipchip_cart");
+  }
+
+  const userId = layUserIdHienTai();
+  if (!userId) return;
+
+  const userKey = `chipchip_cart_${userId}`;
+  const guestCart = docGioHang(CART_GUEST_KEY);
+
+  // Gộp tạm ở local ngay để badge không bị trễ
+  if (guestCart.length > 0) {
+    const mergedLocal = gopGioHang(docGioHang(userKey), guestCart);
+    luuGioHang(mergedLocal, userKey, true);
+  }
+
+  try {
+    const res = await fetch("/tai-khoan/gio-hang", {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data.thanhCong || !Array.isArray(data.gioHang)) return;
+
+    let finalCart = data.gioHang;
+    if (guestCart.length > 0) {
+      finalCart = gopGioHang(finalCart, guestCart);
+      localStorage.removeItem(CART_GUEST_KEY);
+      luuGioHang(finalCart, userKey, false);
+    } else {
+      luuGioHang(finalCart, userKey, true);
+    }
+
+    capNhatBadgeGioHang();
+    const cartEl = document.getElementById("cartOffcanvas");
+    if (cartEl && cartEl.classList.contains("show")) {
+      hienThiGioHangDrawer();
+    }
+    window.dispatchEvent(new CustomEvent("chipchip:cart-synced", { detail: finalCart }));
+  } catch (err) {
+    console.error("Lỗi đồng bộ giỏ hàng từ server:", err);
+  }
 }
 
 window.layCartStorageKey = layCartStorageKey;

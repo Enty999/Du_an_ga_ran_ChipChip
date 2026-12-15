@@ -426,6 +426,58 @@ const xoaDiaChi = async (req, res) => {
   }
 };
 
+const chuanHoaGioHang = (danhSach) => {
+  if (!Array.isArray(danhSach)) return [];
+  return danhSach
+    .filter((item) => item && item.id)
+    .map((item) => ({
+      id: String(item.id),
+      tenSanPham: String(item.tenSanPham || "").trim(),
+      slug: String(item.slug || "").trim(),
+      hinhAnh: String(item.hinhAnh || "").trim(),
+      gia: Math.max(0, Number(item.gia) || 0),
+      khauPhan: String(item.khauPhan || "Tiêu chuẩn").trim(),
+      doCay: String(item.doCay || "Tiêu chuẩn").trim(),
+      ghiChu: String(item.ghiChu || "").trim(),
+      soLuong: Math.max(1, Number(item.soLuong) || 1),
+      soLuongTon:
+        item.soLuongTon !== undefined && item.soLuongTon !== null && !Number.isNaN(Number(item.soLuongTon))
+          ? Number(item.soLuongTon)
+          : null,
+      selected: item.selected !== false,
+    }));
+};
+
+/**
+ * [GET] /tai-khoan/gio-hang -> Lấy giỏ hàng đã lưu trong MongoDB của tài khoản
+ */
+const layGioHang = async (req, res) => {
+  try {
+    const userId = res.locals.nguoiDung._id;
+    const nguoiDung = await NguoiDung.findById(userId).select("gioHang").lean();
+    return res.json({
+      thanhCong: true,
+      gioHang: Array.isArray(nguoiDung?.gioHang) ? nguoiDung.gioHang : [],
+    });
+  } catch (error) {
+    return res.status(500).json({ thanhCong: false, thongBao: error.message });
+  }
+};
+
+/**
+ * [PUT] /tai-khoan/gio-hang -> Lưu giỏ hàng của tài khoản lên MongoDB
+ */
+const luuGioHangDb = async (req, res) => {
+  try {
+    const userId = res.locals.nguoiDung._id;
+    const gioHangSach = chuanHoaGioHang(req.body?.gioHang);
+    await NguoiDung.findByIdAndUpdate(userId, { gioHang: gioHangSach });
+    return res.json({ thanhCong: true, gioHang: gioHangSach });
+  } catch (error) {
+    return res.status(500).json({ thanhCong: false, thongBao: error.message });
+  }
+};
+
 module.exports = {
   trangThongTin,
   xuLiCapNhat,
@@ -436,6 +488,8 @@ module.exports = {
   themDiaChi,
   datDiaChiMacDinh,
   xoaDiaChi,
+  layGioHang,
+  luuGioHangDb,
   // Alias tương thích
   renderThongTin: trangThongTin,
   xuLiCapNhatThongTin: xuLiCapNhat,

@@ -55,6 +55,22 @@ const soDoNguoiDung = new mongoose.Schema(
         macDinh: { type: Boolean, default: false },
       },
     ],
+    // Giỏ hàng đồng bộ đa thiết bị (laptop <-> mobile) cho tài khoản đã đăng nhập
+    gioHang: [
+      {
+        id: { type: String, required: true },
+        tenSanPham: { type: String, default: "" },
+        slug: { type: String, default: "" },
+        hinhAnh: { type: String, default: "" },
+        gia: { type: Number, default: 0 },
+        khauPhan: { type: String, default: "Tiêu chuẩn" },
+        doCay: { type: String, default: "Tiêu chuẩn" },
+        ghiChu: { type: String, default: "" },
+        soLuong: { type: Number, default: 1 },
+        soLuongTon: { type: Number, default: null },
+        selected: { type: Boolean, default: true },
+      },
+    ],
     // Phân quyền người dùng: "khach-hang", "nhan-vien", "admin"
     vaiTro: {
       type: String,
