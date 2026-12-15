@@ -89,7 +89,7 @@ const guiQuaBrevo = async (noiDungThu) => {
       accept: "application/json",
     },
     body: JSON.stringify({
-      sender: { name: "GaRanChipChip", email: (process.env.BREVO_SENDER_EMAIL || process.env.EMAIL_USER || "").trim() },
+      sender: { name: "GaRanChipChip", email: (process.env.BREVO_SENDER_EMAIL || "leminhtri.job@gmail.com").trim() },
       to: [{ email: noiDungThu.to }],
       subject: noiDungThu.subject,
       htmlContent: noiDungThu.html,
