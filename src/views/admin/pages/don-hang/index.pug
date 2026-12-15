@@ -113,14 +113,15 @@ block content
 
                 //- 5. Thanh toán
                 td(style="text-align: center;")
+                  - const nhanPtDon = don.phuongThucThanhToan === 'payos' ? 'VietQR' : don.phuongThucThanhToan === 'tien-mat' ? 'COD' : (don.phuongThucThanhToan ? don.phuongThucThanhToan.toUpperCase() : 'COD');
                   if don.trangThaiThanhToan === 'da-thanh-toan'
                     span.bb-badge.bb-badge--green
                       i.fa-solid.fa-circle-check(style="font-size: 9px;")
-                      | Đã trả (#{don.phuongThucThanhToan ? don.phuongThucThanhToan.toUpperCase() : 'COD'})
+                      | Đã trả (#{nhanPtDon})
                   else
                     span.bb-badge.bb-badge--amber
                       i.fa-solid.fa-clock(style="font-size: 9px;")
-                      | Chưa trả (#{don.phuongThucThanhToan ? don.phuongThucThanhToan.toUpperCase() : 'COD'})
+                      | Chưa trả (#{nhanPtDon})
 
                 //- 6. Trạng thái đơn (RESTful API tức thì + khóa cứng có tooltip nếu đã giao/đã hủy)
                 td(style="text-align: center;")

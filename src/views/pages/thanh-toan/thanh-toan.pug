@@ -453,27 +453,42 @@ block scripts
       let subtotal = 0;
       itemsList.innerHTML = "";
 
+      function escapeHtmlCk(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
       cart.forEach((item) => {
         const gia = Number(item.gia) || 0;
         const soLuong = Number(item.soLuong) || 1;
         const thanhTien = gia * soLuong;
         subtotal += thanhTien;
 
+        const safeTen = escapeHtmlCk(item.tenSanPham);
+        const safeAnh = escapeHtmlCk(item.hinhAnh);
+        const safeKp = escapeHtmlCk(item.khauPhan || "Tiêu chuẩn");
+        const safeCay = item.doCay && item.doCay !== "Tiêu chuẩn" ? escapeHtmlCk(item.doCay) : "";
+        const safeGhiChu = item.ghiChu ? escapeHtmlCk(item.ghiChu) : "";
+
         const row = document.createElement("div");
         row.className = "d-flex gap-3 align-items-center p-2 rounded-3 bg-light";
-        const doCayBadge = (item.doCay && item.doCay !== "Tiêu chuẩn")
-          ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1">${item.doCay}</span>`
+        const doCayBadge = safeCay
+          ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1">${safeCay}</span>`
           : "";
         row.innerHTML = `
-          <img src="${item.hinhAnh}" alt="${item.tenSanPham}" class="rounded-3 object-fit-cover flex-shrink-0" style="width: 54px; height: 54px;">
+          <img src="${safeAnh}" alt="${safeTen}" class="rounded-3 object-fit-cover flex-shrink-0" style="width: 54px; height: 54px;">
           <div class="flex-grow-1 min-w-0">
-            <h6 class="fw-bold text-dark mb-1 text-truncate small">${item.tenSanPham}</h6>
+            <h6 class="fw-bold text-dark mb-1 text-truncate small">${safeTen}</h6>
             <div class="text-muted small d-flex align-items-center flex-wrap gap-1">
-              <span>${item.khauPhan || 'Tiêu chuẩn'}</span>
+              <span>${safeKp}</span>
               ${doCayBadge}
               <span>| x${soLuong}</span>
             </div>
-            ${item.ghiChu ? `<div class="text-muted fst-italic small text-truncate mt-1"><i class="fas fa-pen me-1"></i>${item.ghiChu}</div>` : ''}
+            ${safeGhiChu ? `<div class="text-muted fst-italic small text-truncate mt-1" title="${safeGhiChu}"><i class="fas fa-pen me-1"></i>${safeGhiChu}</div>` : ""}
           </div>
           <span class="fw-bold text-danger small flex-shrink-0">${thanhTien.toLocaleString("vi-VN")}đ</span>
         `;
@@ -612,23 +627,6 @@ block scripts
         const dataObj = Object.fromEntries(formData.entries());
 
         try {
-          if (dungDiaChiMoi() && saveAddrCb && saveAddrCb.checked) {
-            fetch("/tai-khoan/so-dia-chi", {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Accept: "application/json",
-              },
-              body: JSON.stringify({
-                hoTen: dataObj.hoTen,
-                soDienThoai: dataObj.soDienThoai,
-                ...diaChiVnState,
-                diaChiChiTiet: chiTietEl.value.trim(),
-                macDinh: true,
-              }),
-            }).catch(() => {});
-          }
-
           const res = await fetch("/thanh-toan", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -647,6 +645,24 @@ block scripts
             btnSubmit.disabled = false;
             btnSubmit.innerHTML = `Xác nhận đặt hàng <i class="fas fa-arrow-right ms-2"></i>`;
             return;
+          }
+
+          // Chỉ lưu địa chỉ mới vào Sổ địa chỉ sau khi đặt hàng thành công (await để không bị hủy khi chuyển trang)
+          if (dungDiaChiMoi() && saveAddrCb && saveAddrCb.checked) {
+            await fetch("/tai-khoan/so-dia-chi", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+              },
+              body: JSON.stringify({
+                hoTen: dataObj.hoTen,
+                soDienThoai: dataObj.soDienThoai,
+                ...diaChiVnState,
+                diaChiChiTiet: chiTietEl.value.trim(),
+                macDinh: true,
+              }),
+            }).catch(() => {});
           }
 
           // Chỉ xóa các món đã được chọn thanh toán, giữ lại các món chưa chọn trong giỏ

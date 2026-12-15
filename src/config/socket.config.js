@@ -54,7 +54,11 @@ const khoiTaoSocket = (httpServer) => {
         .select("_id hoTen email vaiTro trangThai")
         .lean();
 
-      if (!nguoiDung || nguoiDung.vaiTro !== "admin" || nguoiDung.trangThai !== "hoat-dong") {
+      if (
+        !nguoiDung ||
+        (nguoiDung.vaiTro !== "admin" && nguoiDung.vaiTro !== "nhan-vien") ||
+        nguoiDung.trangThai !== "hoat-dong"
+      ) {
         return next(new Error("FORBIDDEN_ADMIN: Không có quyền truy cập kênh Quản trị"));
       }
 

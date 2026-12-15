@@ -28,6 +28,18 @@ const khoiTaoDuLieu = async () => {
         SDT: "0901234567",
         diaChi: "Số 123 Nguyễn Thị Thập, Phường Tân Hưng, Quận 7, TP.HCM",
         ghiChuGiaoHang: "Văn phòng quản trị ChipChip",
+        soDiaChi: [
+          {
+            hoTen: "Quản Trị Viên ChipChip",
+            soDienThoai: "0901234567",
+            diaChiChiTiet: "Số 123 Nguyễn Thị Thập",
+            phuongXaTen: "Phường Tân Hưng",
+            quanHuyenTen: "Quận 7",
+            tinhThanhTen: "Thành phố Hồ Chí Minh",
+            diaChiDayDu: "Số 123 Nguyễn Thị Thập, Phường Tân Hưng, Quận 7, TP.HCM",
+            macDinh: true,
+          },
+        ],
         vaiTro: "admin",
         trangThai: "hoat-dong",
       });
@@ -88,6 +100,18 @@ const khoiTaoDuLieu = async () => {
         SDT: "0987654321",
         diaChi: "Toà Bitexco, Số 2 Hải Triều, Bến Nghé, Quận 1, TP.HCM",
         ghiChuGiaoHang: "Giao sảnh tầng trệt",
+        soDiaChi: [
+          {
+            hoTen: "Lê Hoàng Yến",
+            soDienThoai: "0987654321",
+            diaChiChiTiet: "Toà Bitexco, Số 2 Hải Triều",
+            phuongXaTen: "Phường Bến Nghé",
+            quanHuyenTen: "Quận 1",
+            tinhThanhTen: "Thành phố Hồ Chí Minh",
+            diaChiDayDu: "Toà Bitexco, Số 2 Hải Triều, Bến Nghé, Quận 1, TP.HCM",
+            macDinh: true,
+          },
+        ],
         vaiTro: "khach-hang",
         trangThai: "hoat-dong",
       });

@@ -1,8 +1,10 @@
 // Service Đơn Hàng: Xử lý nghiệp vụ đặt món, quản lý tiến trình và hoàn kho tự động
 const DonHang = require("../models/don-hang.model");
 const SanPham = require("../models/san-pham.model");
+const KhuyenMai = require("../models/khuyen-mai.model");
 const { taoMaDonHang, dinhDangTien } = require("../utils/dinh-dang.util");
 const { phatThongBaoAdmin } = require("../config/socket.config");
+const telegramService = require("./telegram.service");
 
 const NHAN_TRANG_THAI_DON = {
   "cho-xac-nhan": "Chờ xác nhận",
@@ -38,9 +40,9 @@ class DonHangService {
   } = {}) {
     const dieuKien = {};
 
-    // Tìm kiếm theo mã đơn, họ tên, số điện thoại hoặc địa chỉ
+    // Tìm kiếm theo mã đơn, họ tên, số điện thoại hoặc địa chỉ (escape ký tự regex đặc biệt)
     if (tuKhoa && tuKhoa.trim() !== "") {
-      const reg = new RegExp(tuKhoa.trim(), "i");
+      const reg = new RegExp(tuKhoa.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
       dieuKien.$or = [
         { maDonHang: reg },
         { "thongTinNguoiNhan.hoTen": reg },
@@ -108,7 +110,7 @@ class DonHangService {
   /**
    * Cập nhật trạng thái đơn hàng, trạng thái thanh toán & tự động hoàn kho khi Hủy đơn
    */
-  async capNhatTrangThai(id, { trangThaiDonHang, trangThaiThanhToan, lyDoHuy, ghiChu }) {
+  async capNhatTrangThai(id, { trangThaiDonHang, trangThaiThanhToan, lyDoHuy, ghiChu, boQuaTelegram = false, nguonCapNhat = "Quản trị viên" }) {
     const donHienTai = await DonHang.findById(id);
     if (!donHienTai) {
       throw new Error("Không tìm thấy đơn hàng cần cập nhật!");
@@ -151,7 +153,7 @@ class DonHangService {
       capNhat.trangThaiThanhToan = "da-thanh-toan";
     }
 
-    // 2. Hoàn lại tồn kho và giảm số lượng đã bán (không âm) nếu đơn hàng bị chuyển sang "da-huy"
+    // 2. Hoàn lại tồn kho, giảm số lượng đã bán (không âm) & hoàn lượt dùng voucher nếu đơn chuyển sang "da-huy"
     if (trangThaiDonHang && trangThaiCu !== "da-huy" && trangThaiDonHang === "da-huy") {
       for (const item of donHienTai.danhSachMon || []) {
         if (item.maSanPham) {
@@ -169,6 +171,13 @@ class DonHangService {
           }
         }
       }
+      if (donHienTai.maGiamGia) {
+        await KhuyenMai.updateOne(
+          { maCode: donHienTai.maGiamGia, daSuDung: { $gt: 0 } },
+          { $inc: { daSuDung: -1 } }
+        ).catch(() => {});
+      }
+      await this.dongBoTopBanChay();
     }
 
     const donSau = await DonHang.findByIdAndUpdate(id, capNhat, { returnDocument: "after" }).lean();
@@ -185,6 +194,11 @@ class DonHangService {
         lamMoiDashboard: true,
         duLieuBoSung: { maDonHang: donSau.maDonHang, trangThaiDonHang: donSau.trangThaiDonHang },
       });
+
+      // Thông báo cập nhật đơn qua Bot Telegram (không chặn luồng chính)
+      if (!boQuaTelegram) {
+        telegramService.thongBaoCapNhatDonHang(donSau, nguonCapNhat).catch(() => {});
+      }
     }
 
     return donSau;
@@ -194,11 +208,16 @@ class DonHangService {
    * Tính giá bán thực tế 1 món từ DB (đối chiếu biến thể khẩu phần để chống sai lệch giá)
    */
   tinhGiaThucTeMon(sp, khauPhan = "") {
-    const giaMacDinh = sp.giaKhuyenMai && sp.giaKhuyenMai > 0 ? sp.giaKhuyenMai : sp.giaGoc;
+    const giaMacDinh =
+      sp.giaKhuyenMai && sp.giaKhuyenMai > 0 && sp.giaKhuyenMai < sp.giaGoc
+        ? sp.giaKhuyenMai
+        : sp.giaGoc;
     const kpSach = String(khauPhan || "").trim().toLowerCase();
-    if (!kpSach) return giaMacDinh;
+    if (!kpSach || kpSach === "tiêu chuẩn" || kpSach === "mặc định") {
+      return giaMacDinh;
+    }
 
-    // 1. Ưu tiên đối chiếu trực tiếp với danh sách biến thể Admin cấu hình trong DB
+    // Đối chiếu trực tiếp với danh sách biến thể Admin cấu hình trong DB
     if (Array.isArray(sp.bienTheKhauPhan) && sp.bienTheKhauPhan.length > 0) {
       const khop = sp.bienTheKhauPhan.find(
         (bt) => String(bt.ten || "").trim().toLowerCase() === kpSach
@@ -208,14 +227,7 @@ class DonHangService {
       }
     }
 
-    // 2. Fallback cho món gà cũ chưa cấu hình biến thể riêng (đồng bộ công thức 2x / 2.5x với chi-tiet.pug)
-    if (kpSach.includes("4 miếng") || kpSach.includes("phần lớn")) {
-      return Math.round(giaMacDinh * 2);
-    }
-    if (kpSach.includes("nửa con")) {
-      return Math.round(giaMacDinh * 2.5);
-    }
-
+    // Nếu khớp khẩu phần mặc định của món (VD: "4 miếng", "1 phần") hoặc không có biến thể riêng -> dùng giá chuẩn của món
     return giaMacDinh;
   }
 
@@ -233,19 +245,29 @@ class DonHangService {
   }) {
     let tongTienMon = 0;
     const danhSachChiTiet = [];
+    // Pha 1: Kiểm tra toàn bộ món & cộng dồn tổng số lượng theo từng sản phẩm TRƯỚC khi trừ kho (chống trừ kho oan nếu 1 món sau bị lỗi)
+    const cacheSanPham = new Map();
+    const tongSoLuongTheoSp = new Map();
 
     for (const item of danhSachMon) {
-      const sp = await SanPham.findById(item.maSanPham);
+      const idStr = String(item.maSanPham || "");
+      let sp = cacheSanPham.get(idStr);
       if (!sp) {
-        throw new Error(`Sản phẩm với ID ${item.maSanPham} không tồn tại`);
+        sp = await SanPham.findById(idStr);
+        if (!sp) {
+          throw new Error(`Sản phẩm với ID ${idStr} không tồn tại`);
+        }
+        cacheSanPham.set(idStr, sp);
       }
       if (sp.trangThai !== "dang-ban") {
         throw new Error(`Món "${sp.tenSanPham}" hiện tạm hết hàng hoặc ngừng kinh doanh!`);
       }
       const soLuongMua = Math.max(1, Number(item.soLuong) || 1);
-      if ((sp.soLuongTon || 0) < soLuongMua) {
+      const tongCanMua = (tongSoLuongTheoSp.get(idStr) || 0) + soLuongMua;
+      if ((sp.soLuongTon || 0) < tongCanMua) {
         throw new Error(`Món "${sp.tenSanPham}" chỉ còn ${sp.soLuongTon || 0} phần trong bếp!`);
       }
+      tongSoLuongTheoSp.set(idStr, tongCanMua);
 
       const giaBan = this.tinhGiaThucTeMon(sp, item.khauPhan);
       const thanhTien = giaBan * soLuongMua;
@@ -270,16 +292,23 @@ class DonHangService {
         doCay: item.doCay || "",
         ghiChu: item.ghiChu || "",
       });
+    }
 
-      // Cập nhật số lượng đã bán & trừ tồn kho
-      const tonConLai = Math.max(0, (sp.soLuongTon || 0) - soLuongMua);
+    // Pha 2: Toàn bộ món đều hợp lệ & đủ kho -> tiến hành trừ tồn kho và tăng đã bán
+    const sanPhamSapHet = [];
+    for (const [idStr, tongSoLuongMua] of tongSoLuongTheoSp.entries()) {
+      const sp = cacheSanPham.get(idStr);
+      const tonConLai = Math.max(0, (sp.soLuongTon || 0) - tongSoLuongMua);
       await SanPham.findByIdAndUpdate(sp._id, {
-        $inc: { daBan: soLuongMua },
+        $inc: { daBan: tongSoLuongMua },
         $set: {
           soLuongTon: tonConLai,
           ...(tonConLai === 0 && sp.trangThai === "dang-ban" ? { trangThai: "het-hang" } : {}),
         },
       });
+      if (tonConLai <= 10) {
+        sanPhamSapHet.push({ tenSanPham: sp.tenSanPham, soLuongTon: tonConLai });
+      }
     }
 
     const tongThanhToan = Math.max(0, tongTienMon + Number(phiVanChuyen) - Number(tienGiamGia));
@@ -300,19 +329,8 @@ class DonHangService {
       trangThaiDonHang: "cho-xac-nhan",
     });
 
-    // Tự động đồng bộ cờ "Món bán chạy" (banChay) cho Top 4 món bán nhiều nhất từ đơn hàng thật
-    try {
-      const topBanChay = await SanPham.find({ daBan: { $gt: 0 }, trangThai: "dang-ban" })
-        .sort({ daBan: -1 })
-        .limit(4)
-        .select("_id")
-        .lean();
-      const topIds = topBanChay.map((s) => s._id);
-      await SanPham.updateMany({}, { $set: { banChay: false } });
-      if (topIds.length > 0) {
-        await SanPham.updateMany({ _id: { $in: topIds } }, { $set: { banChay: true } });
-      }
-    } catch {}
+    // Tự động đồng bộ cờ "Món bán chạy" (banChay) cho Top 6 món bán nhiều nhất từ đơn hàng thật (khớp Top 6 Best Seller trang chủ)
+    await this.dongBoTopBanChay();
 
     // Bắn thông báo Realtime qua Socket.IO tới phòng Quản trị (/admin) ngay lập tức
     phatThongBaoAdmin({
@@ -326,7 +344,31 @@ class DonHangService {
       duLieuBoSung: { maDonHang: donMoi.maDonHang, tongThanhToan },
     });
 
+    // Bắn thông báo đơn hàng mới & cảnh báo tồn kho thấp (nếu có) qua Bot Telegram
+    telegramService.thongBaoDonHangMoi(donMoi).catch(() => {});
+    if (sanPhamSapHet.length > 0) {
+      telegramService.thongBaoCanhBaoTonKho(sanPhamSapHet).catch(() => {});
+    }
+
     return donMoi;
+  }
+
+  /**
+   * Đồng bộ cờ banChay cho đúng Top 6 món có lượt bán cao nhất (khớp giao diện Top 6 Best Seller trang chủ)
+   */
+  async dongBoTopBanChay() {
+    try {
+      const topBanChay = await SanPham.find({ daBan: { $gt: 0 }, trangThai: "dang-ban" })
+        .sort({ daBan: -1, createdAt: -1 })
+        .limit(6)
+        .select("_id")
+        .lean();
+      const topIds = topBanChay.map((s) => s._id);
+      await SanPham.updateMany({}, { $set: { banChay: false } });
+      if (topIds.length > 0) {
+        await SanPham.updateMany({ _id: { $in: topIds } }, { $set: { banChay: true } });
+      }
+    } catch {}
   }
 
   /**
@@ -357,6 +399,13 @@ class DonHangService {
           }
         }
       }
+      if (don.maGiamGia) {
+        await KhuyenMai.updateOne(
+          { maCode: don.maGiamGia, daSuDung: { $gt: 0 } },
+          { $inc: { daSuDung: -1 } }
+        ).catch(() => {});
+      }
+      await this.dongBoTopBanChay();
     }
     return await DonHang.findByIdAndDelete(id);
   }

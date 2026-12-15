@@ -388,16 +388,27 @@ function initCart() {
   dongBoGioHangTheoTaiKhoan();
   capNhatBadgeGioHang();
 
+  const moGioHangDrawer = () => {
+    hienThiGioHangDrawer();
+    dongBoTonKhoGioHang();
+    const cartEl = document.getElementById("cartOffcanvas");
+    if (cartEl && window.bootstrap) {
+      const bsOffcanvas = bootstrap.Offcanvas.getOrCreateInstance(cartEl);
+      bsOffcanvas.show();
+    }
+  };
+
   const btnOpenCart = document.getElementById("btn-open-cart");
   if (btnOpenCart) {
-    btnOpenCart.addEventListener("click", () => {
-      hienThiGioHangDrawer();
-      dongBoTonKhoGioHang();
-      const cartEl = document.getElementById("cartOffcanvas");
-      if (cartEl && window.bootstrap) {
-        const bsOffcanvas = bootstrap.Offcanvas.getOrCreateInstance(cartEl);
-        bsOffcanvas.show();
-      }
+    btnOpenCart.addEventListener("click", moGioHangDrawer);
+  }
+
+  const btnOpenCartMobile = document.getElementById("btn-open-cart-mobile");
+  if (btnOpenCartMobile) {
+    btnOpenCartMobile.addEventListener("click", () => {
+      const closeMenuBtn = document.getElementById("site-header-drawer-close");
+      if (closeMenuBtn) closeMenuBtn.click();
+      moGioHangDrawer();
     });
   }
 
@@ -475,6 +486,7 @@ async function dongBoTonKhoGioHang() {
     if (!data.thanhCong || !data.tonKho) return;
 
     let changed = false;
+    let canRenderLai = false;
     cart.forEach((item) => {
       if (item.id && Object.prototype.hasOwnProperty.call(data.tonKho, item.id)) {
         const stock = Number(data.tonKho[item.id]);
@@ -482,10 +494,24 @@ async function dongBoTonKhoGioHang() {
           item.soLuongTon = stock;
           changed = true;
         }
+        // Nếu món hết hàng -> tự bỏ chọn thanh toán; nếu vượt tồn kho -> điều chỉnh lại cho khớp
+        if (stock <= 0 && item.selected !== false) {
+          item.selected = false;
+          changed = true;
+          canRenderLai = true;
+        } else if (stock > 0 && Number(item.soLuong) > stock) {
+          item.soLuong = stock;
+          changed = true;
+          canRenderLai = true;
+        }
       }
     });
     if (changed) {
       luuGioHang(cart);
+      capNhatBadgeGioHang();
+      if (canRenderLai) {
+        hienThiGioHangDrawer();
+      }
     }
   } catch (err) {
     console.error("Lỗi đồng bộ tồn kho giỏ hàng:", err);
@@ -510,11 +536,24 @@ function capNhatBadgeGioHang() {
     if (badge) {
       badge.textContent = tongSoLuong;
     }
+    const badgeMobile = document.getElementById("cart-badge-mobile");
+    if (badgeMobile) {
+      badgeMobile.textContent = tongSoLuong;
+    }
   } catch (err) {
     console.error("Lỗi đọc giỏ hàng từ localStorage:", err);
   }
 }
 window.capNhatBadgeGioHang = capNhatBadgeGioHang;
+
+function escapeHtmlCart(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
 /**
  * Render dữ liệu giỏ hàng vào Offcanvas Drawer
@@ -567,6 +606,12 @@ function hienThiGioHangDrawer() {
       tatCaDaChon = false;
     }
 
+    const safeTen = escapeHtmlCart(item.tenSanPham);
+    const safeAnh = escapeHtmlCart(item.hinhAnh);
+    const safeKp = escapeHtmlCart(item.khauPhan || "Tiêu chuẩn");
+    const safeCay = item.doCay && item.doCay !== "Tiêu chuẩn" ? escapeHtmlCart(item.doCay) : "";
+    const safeGhiChu = item.ghiChu ? escapeHtmlCart(item.ghiChu) : "";
+
     const itemEl = document.createElement("div");
     itemEl.className = `cart-item p-3 rounded-4 bg-light d-flex gap-2 align-items-center position-relative shadow-sm${isSelected ? "" : " opacity-75"}`;
     itemEl.innerHTML = `
@@ -575,18 +620,18 @@ function hienThiGioHangDrawer() {
         class="form-check-input cart-checkbox cart-item-select flex-shrink-0 m-0 me-1"
         data-index="${index}"
         ${isSelected ? "checked" : ""}
-        aria-label="Chọn ${item.tenSanPham} để thanh toán"
+        aria-label="Chọn ${safeTen} để thanh toán"
       >
-      <img src="${item.hinhAnh}" alt="${item.tenSanPham}" class="rounded-3 object-fit-cover flex-shrink-0" style="width: 64px; height: 64px;">
+      <img src="${safeAnh}" alt="${safeTen}" class="rounded-3 object-fit-cover flex-shrink-0" style="width: 64px; height: 64px;">
       <div class="flex-grow-1 min-w-0 pe-3">
-        <h6 class="fw-bold text-dark mb-1 text-truncate">${item.tenSanPham}</h6>
+        <h6 class="fw-bold text-dark mb-1 text-truncate">${safeTen}</h6>
         <div class="d-flex flex-wrap gap-1 mb-1">
-          <span class="badge bg-white text-secondary border small">${item.khauPhan || 'Tiêu chuẩn'}</span>
-          ${item.doCay && item.doCay !== 'Tiêu chuẩn' ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle small">${item.doCay}</span>` : ''}
+          <span class="badge bg-white text-secondary border small">${safeKp}</span>
+          ${safeCay ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle small">${safeCay}</span>` : ""}
         </div>
-        ${item.ghiChu ? `<p class="text-muted small fst-italic mb-1 text-truncate" title="${item.ghiChu}"><i class="fas fa-pen me-1"></i>${item.ghiChu}</p>` : ''}
+        ${safeGhiChu ? `<p class="text-muted small fst-italic mb-1 text-truncate" title="${safeGhiChu}"><i class="fas fa-pen me-1"></i>${safeGhiChu}</p>` : ""}
         <div class="d-flex justify-content-between align-items-center mt-2 gap-2">
-          <span class="fw-bold text-danger">${thanhTien.toLocaleString('vi-VN')}đ</span>
+          <span class="fw-bold text-danger">${thanhTien.toLocaleString("vi-VN")}đ</span>
           <div class="d-flex align-items-center border rounded-pill bg-white px-2 py-1 shadow-sm">
             <button class="btn btn-sm p-0 border-0 text-secondary btn-cart-minus" type="button" data-index="${index}" style="width: 22px; height: 22px;">
               <i class="fas fa-minus small"></i>
@@ -599,7 +644,7 @@ function hienThiGioHangDrawer() {
               data-index="${index}"
               value="${soLuong}"
               style="width: 34px; box-shadow: none;"
-              aria-label="Số lượng ${item.tenSanPham}"
+              aria-label="Số lượng ${safeTen}"
             >
             <button class="btn btn-sm p-0 border-0 text-secondary btn-cart-plus" type="button" data-index="${index}" style="width: 22px; height: 22px;">
               <i class="fas fa-plus small"></i>
@@ -663,7 +708,10 @@ function ganSuKienCartItems() {
       }
     });
 
+    let daXuLy = false;
     const xuLyNhapSoLuong = (e) => {
+      if (daXuLy) return;
+      daXuLy = true;
       const idx = Number(e.currentTarget.dataset.index);
       const digitsOnly = e.currentTarget.value.replace(/\D+/g, "");
       let parsed = parseInt(digitsOnly, 10);

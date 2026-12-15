@@ -5,11 +5,15 @@ const xacThucRoute = require("./routes/xac-thuc.route");
 const { ganThongTinNguoiDung } = require("./middlewares/kiem-tra-dang-nhap.middleware");
 const taiKhoanRoute = require("./routes/tai-khoan.route");
 const sanPhamRoute = require("./routes/san-pham.route");
+const khuyenMaiRoute = require("./routes/khuyen-mai.route");
 const thanhToanRoute = require("./routes/thanh-toan.route");
 const adminRoute = require("./routes/admin/index.route");
 const { THONG_TIN_CUA_HANG } = require("./config/constants");
 
 const app = express();
+
+// Tin tưởng reverse proxy (Render, Railway, Nginx) để req.protocol trả về đúng https cho Google OAuth & cookie
+app.set("trust proxy", 1);
 
 app.set("view engine", "pug");
 app.set("views", path.join(__dirname, "views"));
@@ -32,6 +36,7 @@ app.use("/thuc-don", sanPhamRoute);
 app.use("/auth", xacThucRoute);
 app.use("/tai-khoan", taiKhoanRoute);
 app.use("/san-pham", sanPhamRoute);
+app.use("/khuyen-mai", khuyenMaiRoute);
 app.use("/thanh-toan", thanhToanRoute);
 
 // Phân hệ Quản trị Admin ChipChip

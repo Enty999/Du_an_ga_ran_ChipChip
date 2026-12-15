@@ -1,5 +1,6 @@
 // Controller Tài Khoản: Quản lý thông tin cá nhân, đổi mật khẩu và đơn hàng của khách hàng
 const NguoiDung = require("../models/nguoi-dung.model");
+const nguoiDungService = require("../services/nguoi-dung.service");
 const donHangService = require("../services/don-hang.service");
 const { dinhDangTien, dinhDangNgay } = require("../utils/dinh-dang.util");
 const { THOI_GIAN_HUY_DON_MS } = require("../config/constants");
@@ -8,7 +9,10 @@ const bcrypt = require("bcryptjs");
 /**
  * [GET] /tai-khoan -> Hiển thị trang thông tin cá nhân & giao hàng
  */
-const trangThongTin = (req, res) => {
+const trangThongTin = async (req, res) => {
+  if (res.locals.nguoiDung) {
+    res.locals.nguoiDung = await nguoiDungService.dongBoSoDiaChiNeuThieu(res.locals.nguoiDung);
+  }
   res.render("pages/tai-khoan/thong-tin", {
     title: "Thông tin tài khoản",
     message: req.query.message || null,
@@ -102,9 +106,15 @@ const trangDonHang = async (req, res) => {
       };
     });
 
+    const nhanThoiGianHuy =
+      THOI_GIAN_HUY_DON_MS >= 60 * 1000
+        ? `${Math.round(THOI_GIAN_HUY_DON_MS / (60 * 1000))} phút`
+        : `${Math.round(THOI_GIAN_HUY_DON_MS / 1000)} giây`;
+
     res.render("pages/tai-khoan/don-hang", {
       title: "Đơn hàng của tôi",
       donHangList,
+      nhanThoiGianHuy,
       dinhDangTien,
       dinhDangNgay,
     });
@@ -227,6 +237,7 @@ const huyDonHang = async (req, res) => {
     await donHangService.capNhatTrangThai(id, {
       trangThaiDonHang: "da-huy",
       lyDoHuy,
+      nguonCapNhat: "Khách hàng tự hủy",
     });
 
     res.clearCookie(cookieKey);
@@ -274,6 +285,13 @@ const themDiaChi = async (req, res) => {
       return res.redirect(`/tai-khoan?message=${encodeURIComponent(msg)}`);
     }
 
+    const dinhDangSDT = /^(0[3|5|7|8|9])[0-9]{8}$/;
+    if (!dinhDangSDT.test(sdtSach)) {
+      const msg = "Số điện thoại không hợp lệ! Vui lòng nhập đúng 10 số (bắt đầu bằng 03, 05, 07, 08, 09).";
+      if (laYeuCauJson(req)) return res.status(400).json({ thanhCong: false, thongBao: msg });
+      return res.redirect(`/tai-khoan?message=${encodeURIComponent(msg)}`);
+    }
+
     const nguoiDung = await NguoiDung.findById(userId).select("-password");
     if (!nguoiDung) return res.redirect("/auth/dang-nhap");
 
@@ -309,7 +327,7 @@ const themDiaChi = async (req, res) => {
     nguoiDung.soDiaChi.push(diaChiMoi);
     if (laMacDinh) {
       nguoiDung.diaChi = diaChiDayDu;
-      if (!nguoiDung.SDT) nguoiDung.SDT = sdtSach;
+      nguoiDung.SDT = sdtSach;
     }
 
     await nguoiDung.save();
@@ -346,6 +364,7 @@ const datDiaChiMacDinh = async (req, res) => {
       if (String(item._id) === String(diaChiId)) {
         item.macDinh = true;
         nguoiDung.diaChi = item.diaChiDayDu || nguoiDung.diaChi;
+        if (item.soDienThoai) nguoiDung.SDT = item.soDienThoai;
         timThay = true;
       } else {
         item.macDinh = false;
@@ -383,9 +402,16 @@ const xoaDiaChi = async (req, res) => {
     const biXoa = cu.find((item) => String(item._id) === String(diaChiId));
     nguoiDung.soDiaChi = cu.filter((item) => String(item._id) !== String(diaChiId));
 
-    if (biXoa && biXoa.macDinh && nguoiDung.soDiaChi.length > 0) {
-      nguoiDung.soDiaChi[0].macDinh = true;
-      nguoiDung.diaChi = nguoiDung.soDiaChi[0].diaChiDayDu || nguoiDung.diaChi;
+    if (biXoa && biXoa.macDinh) {
+      if (nguoiDung.soDiaChi.length > 0) {
+        nguoiDung.soDiaChi[0].macDinh = true;
+        nguoiDung.diaChi = nguoiDung.soDiaChi[0].diaChiDayDu || nguoiDung.diaChi;
+        if (nguoiDung.soDiaChi[0].soDienThoai) {
+          nguoiDung.SDT = nguoiDung.soDiaChi[0].soDienThoai;
+        }
+      } else {
+        nguoiDung.diaChi = "";
+      }
     }
 
     await nguoiDung.save();

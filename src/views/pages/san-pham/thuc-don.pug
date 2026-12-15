@@ -165,12 +165,12 @@ block content
             placeholder="Tìm kiếm gà giòn, burger, sốt cay, nước ngọt...",
             autocomplete="off"
           )
-          if tuKhoaHienTai
-            a.btn.bg-white.border-0.pe-3.text-muted.d-flex.align-items-center(
-              href=`/thuc-don?danhMuc=${danhMucHienTai || 'all'}${sapXepQuery}`,
-              title="Xóa tìm kiếm"
-            )
-              i.fas.fa-times-circle
+          button#btn-clear-search.btn.bg-white.border-0.pe-3.text-muted.align-items-center(
+            type="button",
+            title="Xóa tìm kiếm",
+            style=(tuKhoaHienTai ? "display: flex;" : "display: none;")
+          )
+            i.fas.fa-times-circle
       .col-12.col-md-5.col-lg-3
         - const sortLabels = { 'mac-dinh': 'Sắp xếp: Mặc định', 'ban-chay': 'Bán chạy nhất', 'gia-tang': 'Giá: Thấp → Cao', 'gia-giam': 'Giá: Cao → Thấp' }
         - const currentSortKey = sapXepHienTai || 'mac-dinh'
@@ -234,7 +234,8 @@ block content
                   a.text-decoration-none.text-dark(href=`/san-pham/${item.slug}`)
                     h5.fw-bold.mb-0= item.tenSanPham
                   .text-end.flex-shrink-0
-                    if item.giaKhuyenMai
+                    - const coKmItem = item.giaKhuyenMai && item.giaKhuyenMai > 0 && item.giaKhuyenMai < item.giaGoc
+                    if coKmItem
                       span.text-muted.text-decoration-line-through.small.d-block= item.giaGoc.toLocaleString('vi-VN') + 'đ'
                       span.fw-bold.text-danger.fs-5= item.giaKhuyenMai.toLocaleString('vi-VN') + 'đ'
                     else
@@ -253,8 +254,8 @@ block content
                     data-name=item.tenSanPham,
                     data-slug=item.slug,
                     data-image=item.hinhAnh,
-                    data-price=(item.giaKhuyenMai || item.giaGoc),
-                    data-portion="Tiêu chuẩn",
+                    data-price=(coKmItem ? item.giaKhuyenMai : item.giaGoc),
+                    data-portion=(item.khauPhan || 'Tiêu chuẩn'),
                     data-stock=item.soLuongTon
                   )
                     i.fas.fa-shopping-bag
@@ -311,6 +312,15 @@ block scripts
 
       let debounceTimer = null;
 
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
       // Hàm vẽ lại danh sách món ăn từ MongoDB
       function renderDishes(dishes) {
         if (!dishes || dishes.length === 0) {
@@ -322,28 +332,33 @@ block scripts
         if (noResultsMsg) noResultsMsg.style.display = "none";
 
         dishesGrid.innerHTML = dishes.map(item => {
-          const badgeText = item.huyHieu || "Món mới";
-          const descText = item.moTa || "Gà rán giòn rụm chấm kèm sốt hảo hạng, phục vụ nóng hổi.";
-          const categorySlug = item.maDanhMuc && item.maDanhMuc.slug ? item.maDanhMuc.slug : "";
-          const priceDisplay = item.giaKhuyenMai
+          const badgeText = escapeHtml(item.huyHieu || "Món mới");
+          const descText = escapeHtml(item.moTa || "Gà rán giòn rụm chấm kèm sốt hảo hạng, phục vụ nóng hổi.");
+          const categorySlug = escapeHtml(item.maDanhMuc && item.maDanhMuc.slug ? item.maDanhMuc.slug : "");
+          const coKm = item.giaKhuyenMai && item.giaKhuyenMai > 0 && item.giaKhuyenMai < item.giaGoc;
+          const priceDisplay = coKm
             ? `<span class="text-muted text-decoration-line-through small d-block">${Number(item.giaGoc).toLocaleString('vi-VN')}đ</span>
                <span class="fw-bold text-danger fs-5">${Number(item.giaKhuyenMai).toLocaleString('vi-VN')}đ</span>`
             : `<span class="fw-bold text-danger fs-5">${Number(item.giaGoc).toLocaleString('vi-VN')}đ</span>`;
-          const finalPrice = item.giaKhuyenMai || item.giaGoc;
+          const finalPrice = coKm ? item.giaKhuyenMai : item.giaGoc;
+          const safeName = escapeHtml(item.tenSanPham);
+          const safeSlug = escapeHtml(item.slug);
+          const safeImg = escapeHtml(item.hinhAnh);
+          const safePortion = escapeHtml(item.khauPhan || "Tiêu chuẩn");
 
           return `
             <div class="col-12 col-md-6 col-lg-4 dish-item" data-category="${categorySlug}">
               <div class="dish-card h-100">
                 <div class="dish-img-wrap">
-                  <a href="/san-pham/${item.slug}">
-                    <img src="${item.hinhAnh}" alt="${item.tenSanPham}" loading="lazy">
+                  <a href="/san-pham/${safeSlug}">
+                    <img src="${safeImg}" alt="${safeName}" loading="lazy">
                   </a>
                   <span class="dish-badge">${badgeText}</span>
                 </div>
                 <div class="p-4 d-flex flex-column flex-grow-1">
                   <div class="d-flex justify-content-between align-items-start gap-3 mb-2">
-                    <a class="text-decoration-none text-dark" href="/san-pham/${item.slug}">
-                      <h5 class="fw-bold mb-0">${item.tenSanPham}</h5>
+                    <a class="text-decoration-none text-dark" href="/san-pham/${safeSlug}">
+                      <h5 class="fw-bold mb-0">${safeName}</h5>
                     </a>
                     <div class="text-end flex-shrink-0">${priceDisplay}</div>
                   </div>
@@ -351,14 +366,14 @@ block scripts
                     ${descText}
                   </p>
                   <div class="d-flex gap-2 mt-3">
-                    <a class="btn btn-outline-dark rounded-pill flex-grow-1 fw-semibold btn-sm" href="/san-pham/${item.slug}">Xem chi tiết</a>
+                    <a class="btn btn-outline-dark rounded-pill flex-grow-1 fw-semibold btn-sm" href="/san-pham/${safeSlug}">Xem chi tiết</a>
                     <button class="btn btn-danger rounded-pill px-3 btn-sm btn-quick-add" type="button" title="Thêm nhanh vào giỏ"
-                      data-id="${item._id}"
-                      data-name="${item.tenSanPham}"
-                      data-slug="${item.slug}"
-                      data-image="${item.hinhAnh}"
+                      data-id="${escapeHtml(item._id)}"
+                      data-name="${safeName}"
+                      data-slug="${safeSlug}"
+                      data-image="${safeImg}"
                       data-price="${finalPrice}"
-                      data-portion="Tiêu chuẩn"
+                      data-portion="${safePortion}"
                       data-stock="${item.soLuongTon ?? ''}">
                       <i class="fas fa-shopping-bag"></i>
                     </button>
@@ -465,7 +480,7 @@ block scripts
       if (searchInput) {
         searchInput.addEventListener("input", (e) => {
           const keyword = e.target.value.trim();
-          if (btnClear) btnClear.style.display = keyword ? "block" : "none";
+          if (btnClear) btnClear.style.display = keyword ? "flex" : "none";
 
           clearTimeout(debounceTimer);
           debounceTimer = setTimeout(() => {

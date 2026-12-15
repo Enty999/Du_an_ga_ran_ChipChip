@@ -130,6 +130,9 @@ async function layDanhSachModelTu9Router() {
   const cfg = layCauHinhAi();
   const baseUrl = cfg.proxyEndpoint.replace(/\/chat\/completions\/?$/, "");
   const goiYMacDinh = [
+    "oc/nemotron-3.5-super-vl-free",
+    "oc/mimo-v2.6-flash-free",
+    "oc/deepseek-v4.1-flash-free",
     "ag/gemini-3-flash",
     "ag/gemini-4-hydrogen-low",
     "ag/gemini-4-hydrogen-medium",
@@ -141,6 +144,7 @@ async function layDanhSachModelTu9Router() {
     "ag/claude-sonnet-5-5-medium",
     "ag/claude-opus-5-5-low",
     "ag/gemini-3.1-flash-image",
+    "cf/@cf/black-forest-labs/flux-1-schnell",
   ];
 
   try {
@@ -176,27 +180,46 @@ async function kiemTraModelAi(tenModel) {
   const laAnh = /image|imagen|flux|dall/i.test(model);
   const t0 = Date.now();
   try {
-    const res = await fetch(cfg.proxyEndpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${cfg.apiKey}`,
-      },
-      body: JSON.stringify({
-        model,
-        messages: [
-          {
-            role: "user",
-            content: laAnh
-              ? "A crispy fried chicken drumstick on a white plate, studio food photo"
-              : "Trả lời ngắn gọn đúng 3 chữ: ChipChip sẵn sàng",
-          },
-        ],
-        max_tokens: 40,
-        stream: false,
-      }),
-      signal: AbortSignal.timeout(20000),
-    });
+    let res;
+    if (laAnh) {
+      const imageEndpoint = cfg.proxyEndpoint.includes("/chat/completions")
+        ? cfg.proxyEndpoint.replace(/\/chat\/completions\/?$/, "/images/generations")
+        : `${cfg.proxyEndpoint.replace(/\/+$/, "")}/images/generations`;
+      res = await fetch(imageEndpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${cfg.apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          prompt: "A crispy fried chicken drumstick on a white plate, studio food photo",
+          n: 1,
+          size: "1024x1024",
+        }),
+        signal: AbortSignal.timeout(30000),
+      });
+    } else {
+      res = await fetch(cfg.proxyEndpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${cfg.apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            {
+              role: "user",
+              content: "Trả lời ngắn gọn đúng 3 chữ: ChipChip sẵn sàng",
+            },
+          ],
+          max_tokens: 40,
+          stream: false,
+        }),
+        signal: AbortSignal.timeout(20000),
+      });
+    }
     const thoiGianMs = Date.now() - t0;
     const rawText = await res.text();
     if (!res.ok) {
@@ -1962,9 +1985,11 @@ async function goi9RouterChatCompletions({ messages, tools = [], modelOverride =
     : [
         cauHinh.proxyModel,
         cauHinh.proxyBackupModel,
+        "oc/nemotron-3.5-super-vl-free",
+        "oc/mimo-v2.6-flash-free",
+        "oc/deepseek-v4.1-flash-free",
         "ag/gemini-3-flash",
-        "ag/gemini-3.8-flash",
-        "ag/gemini-4-argon-medium",
+        "ag/gemini-4-hydrogen-low",
       ].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
 
   const openAiTools = (tools || []).map((t) => ({
@@ -2337,6 +2362,16 @@ async function xuLyChatAgent({
       ? soLieu.spSapHet.map((s) => `${s.tenSanPham} (còn ${s.soLuongTon})`).join(", ")
       : "Không có món nào sắp hết hàng";
 
+  const donMoiNhatTomTat =
+    Array.isArray(soLieu.donMoiNhat) && soLieu.donMoiNhat.length > 0
+      ? soLieu.donMoiNhat
+          .map(
+            (d) =>
+              `#${d.maDonHang} (${d.thongTinNguoiNhan?.hoTen || "Khách"} - ${dinhDangTien(d.tongThanhToan || 0)} - ${d.trangThaiDonHang})`
+          )
+          .join("; ")
+      : "Chưa có đơn hàng nào";
+
   const systemPrompt = `Bạn là **Trợ lý Cửa hàng Gà Rán ChipChip** — trợ lý quản lý nội bộ thông minh, lịch sự, trả lời cực kỳ ngắn gọn và đúng trọng tâm.
 
 [THÔNG TIN CỬA HÀNG HIỆN TẠI]:
@@ -2344,6 +2379,7 @@ async function xuLyChatAgent({
 - Doanh thu hôm nay: ${dinhDangTien(soLieu.doanhThuHomNay)} (${soLieu.donHomNay} đơn hôm nay)
 - Doanh thu 7 ngày qua: ${dinhDangTien(soLieu.doanhThu7Ngay)} | Tháng này: ${dinhDangTien(soLieu.doanhThuThangNay)} | Tổng doanh thu: ${dinhDangTien(soLieu.doanhThuTatCa)}
 - Tổng đơn hàng: ${soLieu.tongDonHang} đơn (Chờ duyệt: ${soLieu.donChoXacNhan}, Đã nhận: ${soLieu.donDaXacNhan}, Đang chiên gà: ${soLieu.donDangCheBien}, Đang giao: ${soLieu.donDangGiao}, Hoàn tất: ${soLieu.donDaGiao}, Đã hủy: ${soLieu.donDaHuy})
+- 5 đơn hàng gần nhất: ${donMoiNhatTomTat}
 - Thực đơn quán: ${soLieu.tongSanPham} món (${soLieu.spDangBan} món đang bán) thuộc các nhóm: ${danhMucTomTat}
 - Món bán chạy nhất: ${topMonTomTat}
 - Món sắp hết trong bếp (<= 5): ${spSapHetTomTat}
@@ -2366,7 +2402,8 @@ async function xuLyChatAgent({
    - Dùng gạch đầu dòng \`- \` rõ ràng, in đậm \`**số tiền**\`, \`**tên món**\`, \`**mã đơn**\`.
 3. **KHÔNG DÙNG TỪ KỸ THUẬT**: Không bao giờ nhắc từ "MongoDB", "CRUD", "Database", "Payload", "ID", "Function", "Tool".
 4. **THAO TÁC THÊM / SỬA / XÓA / DUYỆT ĐƠN / KHÓA TÀI KHOẢN**: Gọi ngay công cụ tương ứng để hiện **Thẻ xác nhận** cho người dùng bấm nút "✅ Đồng ý thực hiện".
-5. **NÚT GỢI Ý LUÔN CÓ EMOJI Ở ĐẦU**: Cuối mỗi câu trả lời luôn đính kèm 2-3 nút gợi ý ngắn gọn và **bắt buộc có emoji ở đầu nhãn**:
+5. **TRẢ KẾT QUẢ THẬT NGAY — TUYỆT ĐỐI KHÔNG HỨA SUÔNG**: Không bao giờ chỉ trả lời "Dạ để em kiểm tra ngay..." mà không kèm dữ liệu! Khi khách/admin hỏi có đơn hàng mới hay không, hãy liệt kê ngay số lượng và danh sách đơn thật từ dữ liệu cửa hàng (hoặc gọi công cụ tra cứu trước khi trả lời).
+6. **NÚT GỢI Ý LUÔN CÓ EMOJI Ở ĐẦU**: Cuối mỗi câu trả lời luôn đính kèm 2-3 nút gợi ý ngắn gọn và **bắt buộc có emoji ở đầu nhãn**:
 <goi_y>🍗 Xem thực đơn|Liệt kê các món gà rán bán chạy nhất</goi_y>
 <goi_y>📦 Kiểm tra đơn hàng|Kiểm tra các đơn hàng đang chờ xác nhận</goi_y>`;
 
@@ -2374,10 +2411,11 @@ async function xuLyChatAgent({
 
   if (Array.isArray(history)) {
     for (const h of history.slice(-10)) {
-      if (!h || !h.text) continue;
+      const noiDungHist = h && (h.text || h.content);
+      if (!noiDungHist) continue;
       messages.push({
         role: h.role === "user" ? "user" : "assistant",
-        content: String(h.text).slice(0, 1500),
+        content: String(noiDungHist).slice(0, 1500),
       });
     }
   }
@@ -2413,7 +2451,7 @@ async function xuLyChatAgent({
   // Lưu ngữ cảnh từ lịch sử chat nếu tin nhắn trước vừa nhắc tới email hoặc mã đơn
   if (Array.isArray(history)) {
     for (const h of history.slice(-4)) {
-      const txt = String(h?.text || "");
+      const txt = String(h?.text || h?.content || "");
       const emailInHist = txt.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
       if (emailInHist) {
         const ndFound = await NguoiDung.findOne({ email: emailInHist[0].toLowerCase() }).lean();
@@ -2645,44 +2683,53 @@ STRICT VISUAL STYLE (MATCHING CHIPCHIP FRIED CHICKEN MENU):
   let modelDaDung = cauHinh.imageModel;
   let loiGanNhat = "";
 
-  // Bước 1: Ưu tiên chuẩn /v1/images/generations (hoạt động ổn định với 9Router v0.5+ & ag/gemini-3.1-flash-image)
+  // Bước 1: Ưu tiên chuẩn /v1/images/generations (thử model chính + fallback Cloudflare Flux nếu có)
   const imageEndpoint = cauHinh.proxyEndpoint.includes("/chat/completions")
     ? cauHinh.proxyEndpoint.replace(/\/chat\/completions\/?$/, "/images/generations")
     : `${cauHinh.proxyEndpoint.replace(/\/+$/, "")}/images/generations`;
 
-  try {
-    const resImg = await fetch(imageEndpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${cauHinh.apiKey}`,
-      },
-      body: JSON.stringify({
-        model: cauHinh.imageModel,
-        prompt: imagePrompt,
-        n: 1,
-        size: "1024x1024",
-      }),
-      signal: AbortSignal.timeout(45000),
-    });
+  const dsImageModels = [cauHinh.imageModel, "cf/@cf/black-forest-labs/flux-1-schnell"].filter(
+    (m, idx, arr) => m && arr.indexOf(m) === idx
+  );
 
-    if (resImg.ok) {
-      const jsonImg = await resImg.json().catch(() => ({}));
-      const itemImg = Array.isArray(jsonImg.data) ? jsonImg.data[0] : null;
-      if (itemImg && itemImg.b64_json) {
-        const mime = itemImg.b64_json.startsWith("/9j/") ? "jpeg" : "png";
-        base64DataUri = `data:image/${mime};base64,${itemImg.b64_json}`;
-      } else if (itemImg && itemImg.url && itemImg.url.startsWith("data:image/")) {
-        base64DataUri = itemImg.url;
+  for (const imgModel of dsImageModels) {
+    if (base64DataUri) break;
+    try {
+      const resImg = await fetch(imageEndpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${cauHinh.apiKey}`,
+        },
+        body: JSON.stringify({
+          model: imgModel,
+          prompt: imagePrompt,
+          n: 1,
+          size: "1024x1024",
+        }),
+        signal: AbortSignal.timeout(45000),
+      });
+
+      if (resImg.ok) {
+        const jsonImg = await resImg.json().catch(() => ({}));
+        const itemImg = Array.isArray(jsonImg.data) ? jsonImg.data[0] : null;
+        if (itemImg && itemImg.b64_json) {
+          const mime = itemImg.b64_json.startsWith("/9j/") ? "jpeg" : "png";
+          base64DataUri = `data:image/${mime};base64,${itemImg.b64_json}`;
+          modelDaDung = imgModel;
+        } else if (itemImg && itemImg.url && itemImg.url.startsWith("data:image/")) {
+          base64DataUri = itemImg.url;
+          modelDaDung = imgModel;
+        }
+      } else {
+        const errTxt = await resImg.text().catch(() => "");
+        loiGanNhat = `HTTP ${resImg.status}: ${errTxt.slice(0, 180)}`;
+        console.warn(`[AI Render Ảnh /images/generations] ${imgModel} lỗi:`, loiGanNhat);
       }
-    } else {
-      const errTxt = await resImg.text().catch(() => "");
-      loiGanNhat = `HTTP ${resImg.status}: ${errTxt.slice(0, 180)}`;
-      console.warn(`[AI Render Ảnh /images/generations] ${cauHinh.imageModel} lỗi:`, loiGanNhat);
+    } catch (err) {
+      loiGanNhat = err.message || "Lỗi kết nối /images/generations";
+      console.warn(`[AI Render Ảnh /images/generations] ${imgModel} lỗi:`, loiGanNhat);
     }
-  } catch (err) {
-    loiGanNhat = err.message || "Lỗi kết nối /images/generations";
-    console.warn(`[AI Render Ảnh /images/generations] ${cauHinh.imageModel} lỗi:`, loiGanNhat);
   }
 
   // Bước 2: Fallback sang /v1/chat/completions nếu endpoint /images/generations chưa trả ảnh
@@ -2816,6 +2863,7 @@ function xoaNguCanhChat(adminId) {
 
 module.exports = {
   laySoLieuThoiGianThuc,
+  goi9RouterChatCompletions,
   xuLyChatAgent,
   xacNhanVaThucThiCrud,
   huyBoCrud,

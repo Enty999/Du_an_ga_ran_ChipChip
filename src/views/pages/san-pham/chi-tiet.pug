@@ -99,7 +99,7 @@ block content
         li.breadcrumb-item
           a.text-decoration-none.text-secondary(href="/") Trang chủ
         li.breadcrumb-item
-          a.text-decoration-none.text-secondary(href="/#thuc-don") Thực đơn
+          a.text-decoration-none.text-secondary(href="/thuc-don") Thực đơn
         li.breadcrumb-item.active.fw-semibold.text-dark(aria-current="page")= sanPham.tenSanPham
       if sanPham.tenTiengAnh
         span.badge.rounded-pill.px-3.py-2(style="background-color: #fdf3f0; color: #b02d21; font-weight: 600;")
@@ -149,14 +149,17 @@ block content
         h1.fw-bold.text-dark.mb-1= sanPham.tenSanPham
         p.text-secondary.small.mb-3= sanPham.moTa
 
-        //- Giá tiền & Badge giảm giá
-        - const giaBanCoBan = (sanPham.giaKhuyenMai && sanPham.giaKhuyenMai > 0) ? sanPham.giaKhuyenMai : sanPham.giaGoc
+        //- Giá tiền & Badge giảm giá (đồng bộ ngay với biến thể đầu tiên nếu Admin có cấu hình)
+        - const bienTheAdmin = Array.isArray(sanPham.bienTheKhauPhan) && sanPham.bienTheKhauPhan.length > 0 ? sanPham.bienTheKhauPhan : []
+        - const tuyChonAdmin = Array.isArray(sanPham.tuyChonThem) && sanPham.tuyChonThem.length > 0 ? sanPham.tuyChonThem : []
         - const coKhuyenMai = sanPham.giaKhuyenMai && sanPham.giaKhuyenMai > 0 && sanPham.giaKhuyenMai < sanPham.giaGoc
+        - const giaBanCoBan = coKhuyenMai ? sanPham.giaKhuyenMai : sanPham.giaGoc
+        - const giaKhoiDau = bienTheAdmin.length > 0 ? Number(bienTheAdmin[0].gia || giaBanCoBan) : giaBanCoBan
         - const phanTramGiam = coKhuyenMai ? Math.round(((sanPham.giaGoc - sanPham.giaKhuyenMai) / sanPham.giaGoc) * 100) : 0
         .d-flex.align-items-baseline.gap-3.p-3.rounded-4.mb-4(style="background-color: #fbf8f5;")
           span.fs-2.fw-bold(style="color: #b02d21;")#price-display
-            = giaBanCoBan.toLocaleString('vi-VN') + 'đ'
-          if coKhuyenMai
+            = giaKhoiDau.toLocaleString('vi-VN') + 'đ'
+          if coKhuyenMai && bienTheAdmin.length === 0
             span.fs-5.text-muted.text-decoration-line-through#original-price-display
               = sanPham.giaGoc.toLocaleString('vi-VN') + 'đ'
             span.badge.bg-danger.rounded-pill Tiết kiệm #{phanTramGiam}%
@@ -165,8 +168,6 @@ block content
         - const danhMucSlug = sanPham.maDanhMuc ? (sanPham.maDanhMuc.slug || '') : ''
         - const laMonGa = danhMucSlug.includes('ga')
         - const laDoUong = danhMucSlug.includes('uong') || danhMucSlug.includes('tra') || danhMucSlug.includes('nuoc')
-        - const bienTheAdmin = Array.isArray(sanPham.bienTheKhauPhan) && sanPham.bienTheKhauPhan.length > 0 ? sanPham.bienTheKhauPhan : []
-        - const tuyChonAdmin = Array.isArray(sanPham.tuyChonThem) && sanPham.tuyChonThem.length > 0 ? sanPham.tuyChonThem : []
 
         if bienTheAdmin.length > 0
           .mb-4
@@ -223,8 +224,8 @@ block content
             else
               button.btn.btn-chipchip-red.btn-lg.fw-bold.rounded-pill.flex-grow-1.product-detail-add-btn#btn-add-to-cart(type="button")
                 i.fas.fa-shopping-bag.me-2
-                span#btn-cart-text  
-                  | Thêm vào giỏ hàng - #{ (sanPham.giaKhuyenMai || sanPham.giaGoc).toLocaleString('vi-VN') }đ
+                span#btn-cart-text
+                  | Thêm vào giỏ hàng - #{ giaKhoiDau.toLocaleString('vi-VN') }đ
 
         if cuaHang && cuaHang.camKetChatLuong
           p.text-muted.text-center(style="font-size: 11px;")
@@ -236,7 +237,7 @@ block content
       .d-flex.justify-content-between.align-items-end.flex-wrap.gap-2.mb-4
         div
           h3.fw-bold.text-dark.mb-0 Gợi Ý Món Ăn Kèm Giải Ngấy
-        a.text-decoration-none.fw-semibold.small(href="/#thuc-don", style="color: #b02d21;")
+        a.text-decoration-none.fw-semibold.small(href="/thuc-don", style="color: #b02d21;")
           | Xem toàn bộ thực đơn 
           i.fas.fa-arrow-right.ms-1
 
@@ -265,7 +266,14 @@ block content
 block scripts
   script.
     document.addEventListener("DOMContentLoaded", () => {
-      let basePrice = #{sanPham.giaKhuyenMai || sanPham.giaGoc};
+      const PRODUCT_META = {
+        id: !{JSON.stringify(String(sanPham._id))},
+        tenSanPham: !{JSON.stringify(sanPham.tenSanPham || "")},
+        slug: !{JSON.stringify(sanPham.slug || "")},
+        hinhAnh: !{JSON.stringify(sanPham.hinhAnh || "")},
+        khauPhanMacDinh: !{JSON.stringify(sanPham.khauPhan || "Tiêu chuẩn")},
+      };
+      let basePrice = #{giaKhoiDau};
       let currentPortionPrice = basePrice;
       let currentOriginalPrice = #{sanPham.giaGoc};
       let quantity = 1;
@@ -284,6 +292,13 @@ block scripts
           originalPriceDisplay.textContent = originalTotal.toLocaleString("vi-VN") + "đ";
         }
         if (btnCartText) btnCartText.textContent = `Thêm vào giỏ hàng - ${formatted}`;
+      }
+
+      // Đồng bộ giá với biến thể đang active mặc định (nếu có)
+      const initialPortion = document.querySelector(".portion-card.active");
+      if (initialPortion && initialPortion.dataset.price) {
+        currentPortionPrice = parseInt(initialPortion.dataset.price, 10) || basePrice;
+        updateTotalPrice();
       }
 
       // Chọn khẩu phần (nếu có)
@@ -431,14 +446,14 @@ block scripts
           const activeSpicy = document.querySelector(".spicy-card.active");
           const noteInput = document.getElementById("item-note");
 
-          // Tạo gói thông tin món ăn
+          // Tạo gói thông tin món ăn (an toàn với ký tự đặc biệt trong tên món)
           const monMoi = {
-            id: "#{sanPham._id}",
-            tenSanPham: "#{sanPham.tenSanPham}",
-            slug: "#{sanPham.slug}",
-            hinhAnh: "#{sanPham.hinhAnh}",
+            id: PRODUCT_META.id,
+            tenSanPham: PRODUCT_META.tenSanPham,
+            slug: PRODUCT_META.slug,
+            hinhAnh: PRODUCT_META.hinhAnh,
             gia: currentPortionPrice,
-            khauPhan: activePortion ? activePortion.dataset.name : "Tiêu chuẩn",
+            khauPhan: activePortion ? activePortion.dataset.name : (PRODUCT_META.khauPhanMacDinh || "Tiêu chuẩn"),
             doCay: activeSpicy ? activeSpicy.dataset.spicy : "Tiêu chuẩn",
             ghiChu: noteInput ? noteInput.value.trim() : "",
             soLuong: soLuongMuonThem,
@@ -471,11 +486,11 @@ block scripts
           // Báo thành công
           // Bật Toast thông báo xịn thay cho alert xấu
           const toastMsg = document.getElementById("toast-message");
-          if (toastMsg) toastMsg.textContent = `${quantity}x ${monMoi.tenSanPham} (${monMoi.khauPhan})`;
+          if (toastMsg) toastMsg.textContent = `Đã thêm ${soLuongMuonThem}x ${monMoi.tenSanPham} (${monMoi.khauPhan})`;
 
           const toastEl = document.getElementById("cart-toast");
           if (toastEl && window.bootstrap) {
-            const toast = new bootstrap.Toast(toastEl, { delay: 3000 });
+            const toast = bootstrap.Toast.getOrCreateInstance(toastEl, { delay: 3000 });
             toast.show();
           }
         });

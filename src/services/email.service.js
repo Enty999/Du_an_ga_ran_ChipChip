@@ -32,13 +32,51 @@ const guiEmailXacThucOTP = async (emailNguoiNhan, maOTP) => {
       </div>
         `,
   };
-  // Có BREVO_API_KEY (khi deploy) -> Gửi qua API HTTPS, vì Render gói Free chặn cổng SMTP
+  // Ưu tiên 1: Google Apps Script HTTPS Webhook (miễn phí, chạy mượt trên Render Free, không bị chặn SMTP/review)
+  if (process.env.GAS_EMAIL_WEBHOOK_URL) {
+    return await guiQuaGoogleAppsScript(noiDungThu);
+  }
+
+  // Ưu tiên 2: Có BREVO_API_KEY (khi deploy) -> Gửi qua API HTTPS, vì Render gói Free chặn cổng SMTP
   if (process.env.BREVO_API_KEY) {
     return await guiQuaBrevo(noiDungThu);
   }
 
   // Chạy local -> Gửi qua Gmail SMTP như bình thường
   return await phuongTienGuiMail.sendMail(noiDungThu);
+};
+
+// Gửi thư qua Google Apps Script Web App (HTTPS cổng 443, không cần domain, gửi tới mọi Gmail)
+const guiQuaGoogleAppsScript = async (noiDungThu) => {
+  const url = String(process.env.GAS_EMAIL_WEBHOOK_URL || "").trim();
+  const phanHoi = await fetch(url, {
+    method: "POST",
+    redirect: "follow",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      secret: process.env.GAS_EMAIL_SECRET || "",
+      to: noiDungThu.to,
+      subject: noiDungThu.subject,
+      html: noiDungThu.html,
+      senderName: "Gà Rán ChipChip",
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+
+  const text = await phanHoi.text();
+  if (!phanHoi.ok) {
+    throw new Error(`Gửi email OTP thất bại (GAS ${phanHoi.status}): ${text.slice(0, 200)}`);
+  }
+  try {
+    const data = JSON.parse(text);
+    if (data && data.ok === false) {
+      throw new Error(`Gửi email OTP thất bại (GAS): ${data.error || "Không rõ lỗi"}`);
+    }
+    return data;
+  } catch (err) {
+    if (err.message.startsWith("Gửi email OTP thất bại")) throw err;
+    return { ok: true };
+  }
 };
 
 // Gửi thư qua API của Brevo (cổng 443). Email người gửi (EMAIL_USER) phải được xác minh trên Brevo
@@ -51,7 +89,7 @@ const guiQuaBrevo = async (noiDungThu) => {
       accept: "application/json",
     },
     body: JSON.stringify({
-      sender: { name: "GaRanChipChip", email: process.env.EMAIL_USER },
+      sender: { name: "GaRanChipChip", email: (process.env.BREVO_SENDER_EMAIL || process.env.EMAIL_USER || "").trim() },
       to: [{ email: noiDungThu.to }],
       subject: noiDungThu.subject,
       htmlContent: noiDungThu.html,
@@ -89,6 +127,9 @@ const guiEmailQuenMatKhau = async (emailNguoiNhan, maOTP) => {
     `,
   };
 
+  if (process.env.GAS_EMAIL_WEBHOOK_URL) {
+    return await guiQuaGoogleAppsScript(noiDungThu);
+  }
   if (process.env.BREVO_API_KEY) {
     return await guiQuaBrevo(noiDungThu);
   }

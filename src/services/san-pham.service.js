@@ -73,9 +73,9 @@ class SanPhamService {
   } = {}) {
     const dieuKien = {};
 
-    // Tìm kiếm theo tên món, tên tiếng Anh hoặc khẩu phần
+    // Tìm kiếm theo tên món, tên tiếng Anh hoặc khẩu phần (escape ký tự regex đặc biệt để không lỗi 500 khi gõ +, (, [...)
     if (tuKhoa && tuKhoa.trim() !== "") {
-      const reg = new RegExp(tuKhoa.trim(), "i");
+      const reg = new RegExp(tuKhoa.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
       dieuKien.$or = [{ tenSanPham: reg }, { tenTiengAnh: reg }, { khauPhan: reg }];
     }
 

@@ -738,6 +738,38 @@ const troLyAiApi = {
   },
 };
 
+const telegramService = require("../../services/telegram.service");
+
+const telegramApi = {
+  // [GET] /admin/api/telegram/trang-thai
+  layTrangThai: async (req, res) => {
+    return res.status(200).json({
+      success: true,
+      thanhCong: true,
+      data: telegramService.layTrangThaiCauHinh(),
+    });
+  },
+
+  // [POST] /admin/api/telegram/test
+  guiTinNhanThu: async (req, res) => {
+    try {
+      const { noiDung } = req.body || {};
+      await telegramService.guiTinNhanThu(noiDung);
+      return res.status(200).json({
+        success: true,
+        thanhCong: true,
+        message: "Đã gửi tin nhắn thử nghiệm tới Telegram thành công!",
+      });
+    } catch (error) {
+      return res.status(400).json({
+        success: false,
+        thanhCong: false,
+        message: error.message || "Không thể gửi tin nhắn Telegram.",
+      });
+    }
+  },
+};
+
 module.exports = {
   uploadApi,
   sanPhamApi,
@@ -747,4 +779,5 @@ module.exports = {
   donHangApi,
   tongQuanApi,
   troLyAiApi,
+  telegramApi,
 };

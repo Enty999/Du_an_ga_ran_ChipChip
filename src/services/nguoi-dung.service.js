@@ -17,8 +17,15 @@ class NguoiDungService {
     const dieuKien = {};
 
     if (tuKhoa && tuKhoa.trim() !== "") {
-      const reg = new RegExp(tuKhoa.trim(), "i");
-      dieuKien.$or = [{ hoTen: reg }, { email: reg }, { SDT: reg }, { diaChi: reg }];
+      const reg = new RegExp(tuKhoa.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+      dieuKien.$or = [
+        { hoTen: reg },
+        { email: reg },
+        { SDT: reg },
+        { diaChi: reg },
+        { "soDiaChi.soDienThoai": reg },
+        { "soDiaChi.diaChiDayDu": reg },
+      ];
     }
 
     if (vaiTro && vaiTro !== "tat-ca") {
@@ -85,25 +92,48 @@ class NguoiDungService {
       }
     }
 
-    const capNhat = {};
-    if (hoTen) capNhat.hoTen = hoTen.trim();
-    if (SDT !== undefined) capNhat.SDT = SDT.trim();
-    if (diaChi !== undefined) capNhat.diaChi = diaChi.trim();
-    if (ghiChuGiaoHang !== undefined) capNhat.ghiChuGiaoHang = ghiChuGiaoHang.trim();
-    if (vaiTro) capNhat.vaiTro = vaiTro;
-    if (trangThai) capNhat.trangThai = trangThai;
-    if (anhDaiDien !== undefined) capNhat.anhDaiDien = anhDaiDien.trim();
+    const nguoiDungHienTai = await NguoiDung.findById(id);
+    if (!nguoiDungHienTai) return null;
+
+    if (hoTen) nguoiDungHienTai.hoTen = hoTen.trim();
+    if (SDT !== undefined) nguoiDungHienTai.SDT = SDT.trim();
+    if (diaChi !== undefined) nguoiDungHienTai.diaChi = diaChi.trim();
+    if (ghiChuGiaoHang !== undefined) nguoiDungHienTai.ghiChuGiaoHang = ghiChuGiaoHang.trim();
+    if (vaiTro) nguoiDungHienTai.vaiTro = vaiTro;
+    if (trangThai) nguoiDungHienTai.trangThai = trangThai;
+    if (anhDaiDien !== undefined) nguoiDungHienTai.anhDaiDien = anhDaiDien.trim();
+
+    // Đồng bộ 2 chiều giữa diaChi/SDT gốc và Sổ địa chỉ (soDiaChi) để Admin & Client luôn khớp 100%
+    if (diaChi !== undefined || SDT !== undefined || hoTen) {
+      if (!Array.isArray(nguoiDungHienTai.soDiaChi)) nguoiDungHienTai.soDiaChi = [];
+      const dcSach = nguoiDungHienTai.diaChi || "";
+      if (dcSach && nguoiDungHienTai.soDiaChi.length === 0) {
+        nguoiDungHienTai.soDiaChi.push({
+          hoTen: nguoiDungHienTai.hoTen,
+          soDienThoai: nguoiDungHienTai.SDT || "",
+          diaChiChiTiet: dcSach,
+          diaChiDayDu: dcSach,
+          macDinh: true,
+        });
+      } else if (nguoiDungHienTai.soDiaChi.length > 0) {
+        const dcMacDinh = nguoiDungHienTai.soDiaChi.find((d) => d.macDinh) || nguoiDungHienTai.soDiaChi[0];
+        if (dcMacDinh) {
+          if (diaChi !== undefined && dcSach) dcMacDinh.diaChiDayDu = dcSach;
+          if (SDT !== undefined && nguoiDungHienTai.SDT) dcMacDinh.soDienThoai = nguoiDungHienTai.SDT;
+          if (hoTen) dcMacDinh.hoTen = nguoiDungHienTai.hoTen;
+        }
+      }
+    }
 
     const passMoi = matKhauMoi || password;
     if (passMoi && typeof passMoi === "string" && passMoi.trim() !== "") {
-      const salt = await bcrypt.genSalt(10);
-      capNhat.password = await bcrypt.hash(passMoi.trim(), salt);
+      nguoiDungHienTai.password = passMoi.trim(); // Mongoose pre-save tự động băm bcrypt
     }
 
-    return await NguoiDung.findByIdAndUpdate(id, capNhat, {
-      returnDocument: "after",
-      runValidators: true,
-    }).select("-password");
+    await nguoiDungHienTai.save();
+    const ketQua = nguoiDungHienTai.toObject();
+    delete ketQua.password;
+    return ketQua;
   }
 
   /**
@@ -141,13 +171,27 @@ class NguoiDungService {
     if (tonTai) {
       throw new Error("Email đã được sử dụng bởi tài khoản khác!");
     }
+    const dcSach = diaChi ? diaChi.trim() : "";
+    const sdtSach = SDT ? SDT.trim() : "";
+    const tenSach = hoTen.trim();
     const nguoiDungMoi = new NguoiDung({
-      hoTen: hoTen.trim(),
+      hoTen: tenSach,
       email: email.toLowerCase().trim(),
       password: password && password.trim() ? password.trim() : "123456",
-      SDT: SDT ? SDT.trim() : "",
-      diaChi: diaChi ? diaChi.trim() : "",
+      SDT: sdtSach,
+      diaChi: dcSach,
       ghiChuGiaoHang: ghiChuGiaoHang ? ghiChuGiaoHang.trim() : "",
+      soDiaChi: dcSach
+        ? [
+            {
+              hoTen: tenSach,
+              soDienThoai: sdtSach,
+              diaChiChiTiet: dcSach,
+              diaChiDayDu: dcSach,
+              macDinh: true,
+            },
+          ]
+        : [],
       vaiTro: vaiTro || "khach-hang",
       trangThai: trangThai || "hoat-dong",
       anhDaiDien: anhDaiDien ? anhDaiDien.trim() : "",
@@ -173,6 +217,31 @@ class NguoiDungService {
     }
 
     return await NguoiDung.findByIdAndDelete(id);
+  }
+
+  /**
+   * Tự động đồng bộ địa chỉ gốc (diaChi, SDT) vào Sổ địa chỉ (soDiaChi) cho các tài khoản cũ/seeder
+   */
+  async dongBoSoDiaChiNeuThieu(nguoiDung) {
+    if (!nguoiDung || !nguoiDung._id) return nguoiDung;
+    const coDiaChiCu = Boolean(nguoiDung.diaChi && String(nguoiDung.diaChi).trim());
+    const chuaCoSoDiaChi = !Array.isArray(nguoiDung.soDiaChi) || nguoiDung.soDiaChi.length === 0;
+    if (!coDiaChiCu || !chuaCoSoDiaChi) return nguoiDung;
+
+    const dcSach = String(nguoiDung.diaChi).trim();
+    const mucMacDinh = {
+      hoTen: nguoiDung.hoTen || "",
+      soDienThoai: nguoiDung.SDT || "",
+      diaChiChiTiet: dcSach,
+      diaChiDayDu: dcSach,
+      macDinh: true,
+    };
+    const capNhat = await NguoiDung.findByIdAndUpdate(
+      nguoiDung._id,
+      { $set: { soDiaChi: [mucMacDinh] } },
+      { returnDocument: "after" }
+    ).select("-password");
+    return capNhat || nguoiDung;
   }
 }
 
