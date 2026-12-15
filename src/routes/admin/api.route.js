@@ -27,6 +27,7 @@ const {
   tongQuanApi,
   uploadApi,
   troLyAiApi,
+  telegramApi,
 } = require("../../controllers/admin/api.controller");
 
 // Middleware kiểm tra dữ liệu đầu vào (Validation) trước khi vào Controller
@@ -111,5 +112,11 @@ router.get("/ai/cau-hinh", troLyAiApi.layCauHinh);              // Xem cấu hì
 router.put("/ai/cau-hinh", troLyAiApi.capNhatCauHinh);          // Lưu & áp dụng nóng Model AI mới
 router.get("/ai/models", troLyAiApi.layDanhSachModels);         // Lấy danh sách Model từ server AI
 router.post("/ai/kiem-tra-model", troLyAiApi.kiemTraModel);     // Test tốc độ & phản hồi của 1 Model
+
+// ==========================================
+// 8. BOT TELEGRAM QUẢN TRỊ & THÔNG BÁO ĐƠN HÀNG
+// ==========================================
+router.get("/telegram/trang-thai", telegramApi.layTrangThai);   // Xem trạng thái kết nối Bot Telegram
+router.post("/telegram/test", telegramApi.guiTinNhanThu);       // Gửi tin nhắn test tới Telegram Admin
 
 module.exports = router;

@@ -12,7 +12,7 @@ class KhuyenMaiService {
         trangThai: "hoat-dong",
         $or: [
           { ngayKetThuc: { $ne: null, $lt: homNay } },
-          { $expr: { $gte: ["$daSuDung", "$soLuong"] } },
+          { soLuong: { $gt: 0 }, $expr: { $gte: ["$daSuDung", "$soLuong"] } },
         ],
       },
       { $set: { trangThai: "het-han" } }

@@ -2,8 +2,13 @@
 const donHangService = require("../services/don-hang.service");
 const DonHang = require("../models/don-hang.model");
 const KhuyenMai = require("../models/khuyen-mai.model");
+const khuyenMaiService = require("../services/khuyen-mai.service");
+const nguoiDungService = require("../services/nguoi-dung.service");
 const SanPham = require("../models/san-pham.model");
 const { THOI_GIAN_HUY_DON_MS } = require("../config/constants");
+const { phatThongBaoAdmin } = require("../config/socket.config");
+const { dinhDangTien } = require("../utils/dinh-dang.util");
+const telegramService = require("../services/telegram.service");
 
 class ThanhToanController {
   /**
@@ -12,7 +17,12 @@ class ThanhToanController {
    */
   async renderTrangThanhToan(req, res) {
     try {
-      const nguoiDung = res.locals.nguoiDung || null;
+      let nguoiDung = res.locals.nguoiDung || null;
+      if (nguoiDung) {
+        nguoiDung = await nguoiDungService.dongBoSoDiaChiNeuThieu(nguoiDung);
+        res.locals.nguoiDung = nguoiDung;
+      }
+      await khuyenMaiService.dongBoTrangThaiHetHan();
       const homNay = new Date();
       const tatCaKhuyenMai = await KhuyenMai.find({
         trangThai: "hoat-dong",
@@ -25,9 +35,11 @@ class ThanhToanController {
         .sort({ createdAt: -1 })
         .lean();
 
-      const danhSachKhuyenMai = tatCaKhuyenMai.filter(
-        (km) => !km.soLuong || (km.daSuDung || 0) < km.soLuong
-      );
+      const danhSachKhuyenMai = tatCaKhuyenMai.filter((km) => {
+        if (km.ngayBatDau && new Date(km.ngayBatDau) > homNay) return false;
+        if (km.soLuong && (km.daSuDung || 0) >= km.soLuong) return false;
+        return true;
+      });
 
       res.render("pages/thanh-toan/thanh-toan", {
         title: "Thanh toán đơn hàng",
@@ -56,6 +68,23 @@ class ThanhToanController {
         danhSachMonJson,
         maGiamGia,
       } = req.body;
+
+      const hoTenSach = String(hoTen || "").trim();
+      const sdtSach = String(soDienThoai || "").trim();
+      const diaChiSach = String(diaChi || "").trim();
+
+      if (!hoTenSach) {
+        return res.status(400).json({ thanhCong: false, thongBao: "Vui lòng nhập họ và tên người nhận!" });
+      }
+      if (!/^(0[3|5|7|8|9])[0-9]{8}$/.test(sdtSach)) {
+        return res.status(400).json({
+          thanhCong: false,
+          thongBao: "Số điện thoại không hợp lệ! Vui lòng nhập đúng 10 số (bắt đầu bằng 03, 05, 07, 08, 09).",
+        });
+      }
+      if (!diaChiSach) {
+        return res.status(400).json({ thanhCong: false, thongBao: "Vui lòng nhập đầy đủ địa chỉ nhận hàng!" });
+      }
 
       let danhSachMon = [];
       try {
@@ -140,11 +169,11 @@ class ThanhToanController {
       const donHangMoi = await donHangService.taoDonHang({
         maNguoiDung: res.locals.nguoiDung ? res.locals.nguoiDung._id : null,
         thongTinNguoiNhan: {
-          hoTen: hoTen.trim(),
-          soDienThoai: soDienThoai.trim(),
-          email: email ? email.trim() : "",
-          diaChi: diaChi.trim(),
-          ghiChu: ghiChu ? ghiChu.trim() : "",
+          hoTen: hoTenSach,
+          soDienThoai: sdtSach,
+          email: email ? String(email).trim() : "",
+          diaChi: diaChiSach,
+          ghiChu: ghiChu ? String(ghiChu).trim() : "",
         },
         danhSachMon: danhSachMonChuanHoa,
         phiVanChuyen: 15000,
@@ -251,6 +280,18 @@ class ThanhToanController {
         return res.status(404).json({ thanhCong: false, thongBao: "Không tìm thấy đơn hàng" });
       }
 
+      phatThongBaoAdmin({
+        loai: "don-hang",
+        tieuDe: `Đã thanh toán đơn #${donHang.maDonHang}`,
+        noiDung: `Khách hàng đã xác nhận thanh toán • ${dinhDangTien(donHang.tongThanhToan || 0)}`,
+        duongDan: `/admin/don-hang/chi-tiet/${donHang._id}`,
+        bieuTuong: "receipt",
+        mauSac: "success",
+        lamMoiDashboard: true,
+        duLieuBoSung: { maDonHang: donHang.maDonHang, trangThaiThanhToan: "da-thanh-toan" },
+      });
+      telegramService.thongBaoThanhToanThanhCong(donHang, donHang.tongThanhToan, "Xác nhận chuyển khoản").catch(() => {});
+
       return res.json({ thanhCong: true, maDonHang: donHang.maDonHang });
     } catch (error) {
       console.error("[LỖI XÁC NHẬN THANH TOÁN]:", error);
@@ -288,6 +329,11 @@ class ThanhToanController {
         return res.status(404).json({ daThanhToan: false, thongBao: "Không tìm thấy đơn hàng" });
       }
 
+      // Nếu đơn đã bị hủy -> không tự động hồi sinh trạng thái đơn
+      if (donHang.trangThaiDonHang === "da-huy") {
+        return res.json({ daThanhToan: false, thongBao: "Đơn hàng đã bị hủy" });
+      }
+
       // Nếu đơn đã được xác nhận thanh toán rồi thì trả về true luôn
       if (donHang.trangThaiThanhToan === "da-thanh-toan") {
         return res.json({ daThanhToan: true, maDonHang: donHang.maDonHang });
@@ -323,10 +369,26 @@ class ThanhToanController {
       });
 
       if (khopGiaoDich) {
-        // Cập nhật trạng thái đơn hàng sang đã thanh toán
+        // Cập nhật trạng thái đơn hàng sang đã thanh toán (chỉ tự nâng sang da-xac-nhan nếu đang cho-xac-nhan)
         donHang.trangThaiThanhToan = "da-thanh-toan";
-        donHang.trangThaiDonHang = "da-xac-nhan";
+        if (donHang.trangThaiDonHang === "cho-xac-nhan") {
+          donHang.trangThaiDonHang = "da-xac-nhan";
+        }
         await donHang.save();
+
+        phatThongBaoAdmin({
+          loai: "don-hang",
+          tieuDe: `SePay nhận tiền đơn #${donHang.maDonHang}`,
+          noiDung: `Đã nhận ${dinhDangTien(Number(khopGiaoDich.amount_in) || donHang.tongThanhToan)} qua chuyển khoản VietQR`,
+          duongDan: `/admin/don-hang/chi-tiet/${donHang._id}`,
+          bieuTuong: "receipt",
+          mauSac: "success",
+          lamMoiDashboard: true,
+          duLieuBoSung: { maDonHang: donHang.maDonHang, trangThaiThanhToan: "da-thanh-toan" },
+        });
+        telegramService
+          .thongBaoThanhToanThanhCong(donHang, Number(khopGiaoDich.amount_in) || donHang.tongThanhToan, "VietQR / SePay tự động")
+          .catch(() => {});
 
         console.log(`[SEPAY THÀNH CÔNG]: Đơn hàng ${maDonHang} đã được thanh toán ${khopGiaoDich.amount_in}đ`);
         return res.json({ daThanhToan: true, maDonHang: donHang.maDonHang });

@@ -123,7 +123,11 @@ header.site-header
       a.site-header__drawer-link(href="/#lien-he") Liên hệ
 
     .site-header__drawer-actions
-      a.site-header__btn-order.site-header__btn-order--full(href="/#thuc-don")
+      a.site-header__btn-order.site-header__btn-order--full#btn-open-cart-mobile(href="javascript:void(0)")
+        span.material-symbols-outlined shopping_cart
+        span Xem giỏ hàng
+        span.badge.rounded-pill.bg-warning.text-dark.ms-1#cart-badge-mobile 0
+      a.site-header__btn-order.site-header__btn-order--full(href="/thuc-don", style="background-color: var(--color-primary);")
         span.material-symbols-outlined shopping_bag
         span Đặt món ngay
       if nguoiDungHienTai

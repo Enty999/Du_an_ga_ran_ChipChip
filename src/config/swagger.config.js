@@ -37,6 +37,8 @@ const swaggerSpec = {
     { name: "7. Người dùng & Phân quyền", description: "Quản lý tài khoản khách hàng, nhân viên, quản trị viên và khóa/mở khóa" },
     { name: "8. Upload Ảnh (Cloudinary)", description: "Tải ảnh tự nén WebP lên Cloudinary theo cây thư mục chipchip/*" },
     { name: "9. Trợ lý AI & AI Studio", description: "Agentic AI trò chuyện tra cứu DB, thẻ xác nhận CRUD, viết mô tả & Render ảnh 1:1" },
+    { name: "10. Bot Telegram Quản trị", description: "Kiểm tra trạng thái kết nối và gửi tin nhắn thử nghiệm tới Bot Telegram thông báo đơn hàng" },
+    { name: "11. API Khách hàng (Client)", description: "Đồng bộ tồn kho giỏ hàng, quản lý sổ địa chỉ 3 cấp VN, áp dụng mã giảm giá & kiểm tra VietQR/SePay" },
   ],
   components: {
     securitySchemes: {
@@ -753,6 +755,129 @@ const swaggerSpec = {
           },
         },
         responses: { 200: { description: "Kết quả kiểm tra hoạt động và thời gian phản hồi" } },
+      },
+    },
+
+    // =========================================================================
+    // 10. BOT TELEGRAM QUẢN TRỊ & THÔNG BÁO ĐƠN HÀNG
+    // =========================================================================
+    "/api/v1/admin/telegram/trang-thai": {
+      get: {
+        tags: ["10. Bot Telegram Quản trị"],
+        summary: "Kiểm tra trạng thái kết nối Bot Telegram (Token, Chat ID, Polling)",
+        responses: { 200: { description: "Trạng thái cấu hình và kết nối Bot Telegram hiện tại" } },
+      },
+    },
+    "/api/v1/admin/telegram/test": {
+      post: {
+        tags: ["10. Bot Telegram Quản trị"],
+        summary: "Gửi tin nhắn thử nghiệm tới nhóm/tài khoản Telegram Admin",
+        requestBody: {
+          required: false,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  noiDung: { type: "string", example: "Kiểm tra kết nối Bot Telegram Gà Rán ChipChip!" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: "Đã gửi tin nhắn thử nghiệm thành công" },
+          400: { description: "Thiếu cấu hình TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID hoặc gửi thất bại" },
+        },
+      },
+    },
+
+    // =========================================================================
+    // 11. API KHÁCH HÀNG (CLIENT)
+    // =========================================================================
+    "/san-pham/api/ton-kho": {
+      get: {
+        tags: ["11. API Khách hàng (Client)"],
+        security: [],
+        summary: "Lấy tồn kho thời gian thực theo danh sách ID sản phẩm (đồng bộ Giỏ hàng)",
+        parameters: [
+          {
+            name: "ids",
+            in: "query",
+            required: true,
+            schema: { type: "string" },
+            description: "Danh sách ObjectId món ăn cách nhau bởi dấu phẩy",
+          },
+        ],
+        responses: { 200: { description: "Map { productId: soLuongTon }" } },
+      },
+    },
+    "/tai-khoan/so-dia-chi": {
+      post: {
+        tags: ["11. API Khách hàng (Client)"],
+        summary: "Thêm địa chỉ giao hàng mới (3 cấp hành chính VN) vào Sổ địa chỉ",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["hoTen", "soDienThoai", "tinhThanhTen", "quanHuyenTen", "phuongXaTen", "diaChiChiTiet"],
+                properties: {
+                  hoTen: { type: "string", example: "Nguyễn Văn A" },
+                  soDienThoai: { type: "string", example: "0912345678" },
+                  tinhThanhCode: { type: "string", example: "79" },
+                  tinhThanhTen: { type: "string", example: "Thành phố Hồ Chí Minh" },
+                  quanHuyenCode: { type: "string", example: "760" },
+                  quanHuyenTen: { type: "string", example: "Quận 1" },
+                  phuongXaCode: { type: "string", example: "26734" },
+                  phuongXaTen: { type: "string", example: "Phường Bến Nghé" },
+                  diaChiChiTiet: { type: "string", example: "123 Lê Lợi" },
+                  macDinh: { type: "boolean", example: true },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: "Lưu địa chỉ vào Sổ địa chỉ thành công" } },
+      },
+    },
+    "/thanh-toan/ap-dung-ma": {
+      post: {
+        tags: ["11. API Khách hàng (Client)"],
+        summary: "Kiểm tra hợp lệ & tính số tiền giảm của mã Voucher",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["maCode", "tongTienMon"],
+                properties: {
+                  maCode: { type: "string", example: "CHIPCHIPHE" },
+                  tongTienMon: { type: "number", example: 150000 },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: "Trả về hopLe, maCode, tienGiam" } },
+      },
+    },
+    "/thanh-toan/kiem-tra/{maDonHang}": {
+      get: {
+        tags: ["11. API Khách hàng (Client)"],
+        summary: "Polling kiểm tra tự động giao dịch chuyển khoản VietQR qua SePay",
+        parameters: [
+          {
+            name: "maDonHang",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+            example: "CC-261215-1234",
+          },
+        ],
+        responses: { 200: { description: "Trả về { daThanhToan: true/false, maDonHang }" } },
       },
     },
   },

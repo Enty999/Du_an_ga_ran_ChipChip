@@ -31,6 +31,12 @@ const startServer = async () => {
   const httpServer = http.createServer(app);
   khoiTaoSocket(httpServer);
 
+  // Khởi động Bot Telegram quản trị đơn hàng & thông báo realtime (tự bỏ qua nếu chưa cấu hình .env)
+  const telegramService = require("./src/services/telegram.service");
+  telegramService.khoiDongBotTelegram().catch((err) => {
+    console.error("[TELEGRAM BOT LỖI KHỞI ĐỘNG]:", err.message);
+  });
+
   httpServer.listen(PORT, () => {
     console.log(`Server dang chay tai http://localhost:${PORT} (Socket.IO Admin Realtime san sang)`);
   });

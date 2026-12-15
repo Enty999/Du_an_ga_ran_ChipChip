@@ -8,9 +8,20 @@ block content
         .col-12.col-lg-4
           .card.border-0.shadow-sm.rounded-4.overflow-hidden.mb-4
             .card-body.text-center.p-4
-              .d-inline-flex.align-items-center.justify-content-center.rounded-circle.text-white.fw-bold.fs-2.mb-3(
-                style="width: 80px; height: 80px; background-color: #ea580c; box-shadow: 0 4px 12px rgba(234, 88, 12, 0.3);"
-              )= chuCaiDau
+              if nguoiDung && nguoiDung.anhDaiDien
+                img.rounded-circle.mb-3.object-fit-cover(
+                  src=nguoiDung.anhDaiDien,
+                  alt=tenHienThi,
+                  style="width: 80px; height: 80px; box-shadow: 0 4px 12px rgba(234, 88, 12, 0.25);",
+                  onerror="this.style.display='none'; if (this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';"
+                )
+                .align-items-center.justify-content-center.rounded-circle.text-white.fw-bold.fs-2.mb-3(
+                  style="display: none; width: 80px; height: 80px; background-color: #ea580c; box-shadow: 0 4px 12px rgba(234, 88, 12, 0.3);"
+                )= chuCaiDau
+              else
+                .d-inline-flex.align-items-center.justify-content-center.rounded-circle.text-white.fw-bold.fs-2.mb-3(
+                  style="width: 80px; height: 80px; background-color: #ea580c; box-shadow: 0 4px 12px rgba(234, 88, 12, 0.3);"
+                )= chuCaiDau
 
               h5.fw-bold.mb-1= tenHienThi
               p.text-muted.small.mb-2= nguoiDung.email
@@ -64,32 +75,41 @@ block content
               .row.g-3
                 .col-12
                   label.form-label.fw-semibold(for="matKhauHienTai") Mật khẩu hiện tại
-                  input#matKhauHienTai.form-control(
-                    type="password"
-                    name="matKhauHienTai"
-                    placeholder="Nhập mật khẩu đang sử dụng"
-                    required
-                  )
+                  .password-field-wrap
+                    input#matKhauHienTai.form-control(
+                      type="password"
+                      name="matKhauHienTai"
+                      placeholder="Nhập mật khẩu đang sử dụng"
+                      required
+                    )
+                    button.password-toggle-btn(type="button", data-target="matKhauHienTai", aria-label="Hiện mật khẩu")
+                      i.fas.fa-eye
 
                 .col-12.col-md-6
                   label.form-label.fw-semibold(for="matKhauMoi") Mật khẩu mới
-                  input#matKhauMoi.form-control(
-                    type="password"
-                    name="matKhauMoi"
-                    placeholder="Tối thiểu 6 ký tự"
-                    minlength="6"
-                    required
-                  )
+                  .password-field-wrap
+                    input#matKhauMoi.form-control(
+                      type="password"
+                      name="matKhauMoi"
+                      placeholder="Tối thiểu 6 ký tự"
+                      minlength="6"
+                      required
+                    )
+                    button.password-toggle-btn(type="button", data-target="matKhauMoi", aria-label="Hiện mật khẩu")
+                      i.fas.fa-eye
 
                 .col-12.col-md-6
                   label.form-label.fw-semibold(for="xacNhanMatKhauMoi") Xác nhận mật khẩu mới
-                  input#xacNhanMatKhauMoi.form-control(
-                    type="password"
-                    name="xacNhanMatKhauMoi"
-                    placeholder="Nhập lại mật khẩu mới"
-                    minlength="6"
-                    required
-                  )
+                  .password-field-wrap
+                    input#xacNhanMatKhauMoi.form-control(
+                      type="password"
+                      name="xacNhanMatKhauMoi"
+                      placeholder="Nhập lại mật khẩu mới"
+                      minlength="6"
+                      required
+                    )
+                    button.password-toggle-btn(type="button", data-target="xacNhanMatKhauMoi", aria-label="Hiện mật khẩu")
+                      i.fas.fa-eye
 
                 .col-12.mt-4.text-end
                   button.btn.px-4.py-2.fw-bold.text-white.rounded-3(

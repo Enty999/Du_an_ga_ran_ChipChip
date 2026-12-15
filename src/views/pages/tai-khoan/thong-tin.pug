@@ -8,10 +8,21 @@ block content
         .col-12.col-lg-4
           .card.border-0.shadow-sm.rounded-4.overflow-hidden.mb-4
             .card-body.text-center.p-4
-              //- Avatar tròn với chữ cái đầu của tên
-              .d-inline-flex.align-items-center.justify-content-center.rounded-circle.text-white.fw-bold.fs-2.mb-3(
-                style="width: 80px; height: 80px; background-color: #ea580c; box-shadow: 0 4px 12px rgba(234, 88, 12, 0.3);"
-              )= chuCaiDau
+              //- Avatar (ưu tiên ảnh đại diện Google nếu có, fallback chữ cái đầu của tên)
+              if nguoiDung && nguoiDung.anhDaiDien
+                img.rounded-circle.mb-3.object-fit-cover(
+                  src=nguoiDung.anhDaiDien,
+                  alt=tenHienThi,
+                  style="width: 80px; height: 80px; box-shadow: 0 4px 12px rgba(234, 88, 12, 0.25);",
+                  onerror="this.style.display='none'; if (this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';"
+                )
+                .align-items-center.justify-content-center.rounded-circle.text-white.fw-bold.fs-2.mb-3(
+                  style="display: none; width: 80px; height: 80px; background-color: #ea580c; box-shadow: 0 4px 12px rgba(234, 88, 12, 0.3);"
+                )= chuCaiDau
+              else
+                .d-inline-flex.align-items-center.justify-content-center.rounded-circle.text-white.fw-bold.fs-2.mb-3(
+                  style="width: 80px; height: 80px; background-color: #ea580c; box-shadow: 0 4px 12px rgba(234, 88, 12, 0.3);"
+                )= chuCaiDau
 
               h5.fw-bold.mb-1= tenHienThi
               p.text-muted.small.mb-2= nguoiDung.email

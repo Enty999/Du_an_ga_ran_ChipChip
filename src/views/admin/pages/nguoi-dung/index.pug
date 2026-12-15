@@ -103,17 +103,28 @@ block content
                       .sidebar-user-avatar(style="width: 34px; height: 34px; font-size: 12.5px; background: " + (u.vaiTro === 'admin' ? '#C98F91' : '#8E9F8E') + ";")
                         = u.hoTen ? u.hoTen.charAt(0).toUpperCase() : 'U'
                     div
-                      .fw-bold(style="color: #4A3E3D; font-size: 13px;")= u.hoTen
+                      .fw-bold.d-flex.align-items-center.gap-1.flex-wrap(style="color: #4A3E3D; font-size: 13px;")
+                        span= u.hoTen
+                        if u.googleId
+                          span.badge(style="background: #EEF2FF; color: #3B5BDB; border: 1px solid #DBE4FF; font-size: 9.5px; font-weight: 700; padding: 2px 6px;", title="Tài khoản liên kết Google OAuth")
+                            i.fa-brands.fa-google.me-1
+                            | Google
                       .small.text-muted(style="font-size: 11.5px;")= u.email
 
-                //- 3. Số điện thoại
+                //- 3. Số điện thoại (ưu tiên SĐT chính, fallback SĐT từ Sổ địa chỉ mặc định)
+                - const dcMacDinhUser = Array.isArray(u.soDiaChi) ? (u.soDiaChi.find((d) => d.macDinh) || u.soDiaChi[0] || null) : null;
                 td(style="text-align: center; color: #4A3E3D; font-weight: 500;")
-                  = u.SDT || '-'
+                  = u.SDT || (dcMacDinhUser && dcMacDinhUser.soDienThoai) || '-'
 
-                //- 4. Địa chỉ
+                //- 4. Địa chỉ (đồng bộ với Sổ địa chỉ mới của khách hàng)
                 td(style="text-align: left; color: #666; font-size: 12px;")
-                  if u.diaChi
-                    span.text-truncate.d-inline-block(style="max-width: 220px;")= u.diaChi
+                  - const diaChiHienThi = u.diaChi || (dcMacDinhUser && dcMacDinhUser.diaChiDayDu) || '';
+                  if diaChiHienThi
+                    span.text-truncate.d-inline-block(style="max-width: 220px;", title=diaChiHienThi)= diaChiHienThi
+                    if Array.isArray(u.soDiaChi) && u.soDiaChi.length > 0
+                      .small(style="color: #8E9F8E; font-size: 10.5px; font-weight: 600;")
+                        i.fa-solid.fa-address-book.me-1
+                        | #{u.soDiaChi.length} địa chỉ đã lưu
                   else
                     span(style="color: #bbb; font-style: italic;") Chưa cập nhật
 
