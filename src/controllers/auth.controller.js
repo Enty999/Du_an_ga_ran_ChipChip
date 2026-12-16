@@ -228,8 +228,17 @@ const xuLiDangXuat = (req, res) => {
   res.redirect("/"); // Chuyển hướng về trang chủ
 };
 
-const layGoogleRedirectUri = (req) =>
-  process.env.GOOGLE_CALLBACK_URL || `${req.protocol}://${req.get("host")}/auth/google/callback`;
+const layGoogleRedirectUri = (req) => {
+  const host = String(req.get("host") || "").trim();
+  const autoUri = `${req.protocol}://${host}/auth/google/callback`;
+  const envUri = String(process.env.GOOGLE_CALLBACK_URL || "").trim();
+  if (!envUri) return autoUri;
+  try {
+    // Chỉ dùng GOOGLE_CALLBACK_URL khi khớp đúng domain hiện tại (chống sai domain Render hoặc dính localhost)
+    if (new URL(envUri).host === host) return envUri;
+  } catch {}
+  return autoUri;
+};
 
 // [GET] /auth/google: Chuyển hướng sang màn hình đăng nhập Google OAuth 2.0
 const dangNhapGoogle = (req, res) => {
