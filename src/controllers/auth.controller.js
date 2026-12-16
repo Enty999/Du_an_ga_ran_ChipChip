@@ -482,7 +482,17 @@ const xuLiDatLaiMatKhau = async (req, res) => {
       });
     }
 
-    // 4. Mã OTP đúng -> Cập nhật mật khẩu mới (Mongoose pre-save sẽ tự động băm mật khẩu mới này)
+    // 4. Chặn đặt lại trùng mật khẩu cũ
+    const trungMatKhauCu = await nguoiDung.kiemTraMatKhau(password);
+    if (trungMatKhauCu) {
+      return res.render("pages/auth/dat-lai-mat-khau", {
+        title: "Đặt lại mật khẩu",
+        email: emailClean,
+        error: "Mật khẩu mới không được trùng với mật khẩu cũ. Vui lòng chọn mật khẩu khác!",
+      });
+    }
+
+    // 5. Mã OTP đúng -> Cập nhật mật khẩu mới (Mongoose pre-save sẽ tự động băm mật khẩu mới này)
     nguoiDung.password = password;
     nguoiDung.resetPasswordOTP = null;
     nguoiDung.resetPasswordExpires = null;
