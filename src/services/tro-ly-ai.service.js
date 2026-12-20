@@ -33,15 +33,28 @@ function donDepKhoTam() {
 }
 
 let boNhoCauHinhAi = null;
+const khoCooldownKeyAiStudio = new Map();
+let chiSoKeyAiStudio = 0;
+const AI_STUDIO_OPENAI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+const THOI_GIAN_COOLDOWN_KEY_MS = 60 * 1000; // 60 giây tạm nghỉ nếu key dính 429/403
 
 function anApiKey(key = "") {
-  
   const s = String(key || "").trim();
   if (s.length <= 10) return s ? "***" : "Chưa cấu hình";
   return `${s.slice(0, 7)}••••${s.slice(-4)}`;
 }
 
 function layCauHinhAi() {
+  const geminiFallbackKeys = String(process.env.GEMINI_FALLBACK_KEYS || "")
+    .split(",")
+    .map((k) => k.trim())
+    .filter((k, idx, arr) => k && arr.indexOf(k) === idx);
+
+  const geminiFallbackModels = String(process.env.GEMINI_FALLBACK_MODELS || "gemini-2.5-flash,gemini-2.5-flash-lite")
+    .split(",")
+    .map((m) => m.trim())
+    .filter((m, idx, arr) => m && arr.indexOf(m) === idx);
+
   return {
     apiKey: (process.env.AI_API_KEY || "sk-656311fcdb6648af-zp87wj-792424a4").trim(),
     proxyEndpoint: (
@@ -55,14 +68,17 @@ function layCauHinhAi() {
     proxyBackupModel: (
       boNhoCauHinhAi?.proxyBackupModel ||
       process.env.AI_PROXY_BACKUP_MODEL ||
-      "ag/gemini-4-hydrogen-low"
+      "ag/gemini-2.5-flash"
     ).trim(),
     imageModel: (
       boNhoCauHinhAi?.imageModel ||
       process.env.AI_IMAGE_MODEL ||
       "ag/gemini-3.1-flash-image"
     ).trim(),
-    studioModel: (process.env.AI_STUDIO_MODEL || "gemini-1.5-flash").trim(),
+    studioModel: (process.env.AI_STUDIO_MODEL || "gemini-2.5-flash").trim(),
+    geminiFallbackKeys,
+    geminiFallbackModels:
+      geminiFallbackModels.length > 0 ? geminiFallbackModels : ["gemini-2.5-flash", "gemini-2.5-flash-lite"],
   };
 }
 
@@ -2002,20 +2018,168 @@ function phanTichPhanHoi9Router(rawText = "") {
 }
 
 /**
- * 6. GỌI 9ROUTER PROXY (OPENAI-COMPATIBLE CHAT COMPLETIONS CÓ FUNCTION CALLING & VISION)
+/**
+ * Tầng 2 (Dự phòng tự động): Gọi trực tiếp Google AI Studio (OpenAI-compatible endpoint)
+ * với cơ chế xoay vòng nhiều API Key + Cooldown 60s khi gặp 429/403 (hỗ trợ đầy đủ Function Calling)
  */
-async function goi9RouterChatCompletions({ messages, tools = [], modelOverride = "", timeoutMs = 24000 }) {
+async function goiGoogleAiStudioFallback({ messages, openAiTools = [], timeoutMs = 18000 }) {
+  const cauHinh = layCauHinhAi();
+  const tatCaKeys = cauHinh.geminiFallbackKeys || [];
+  if (tatCaKeys.length === 0) {
+    return { thanhCong: false, loi: "Chưa cấu hình GEMINI_FALLBACK_KEYS dự phòng" };
+  }
+
+  const bayGio = Date.now();
+  // Xoay vòng bắt đầu từ chiSoKeyAiStudio để chia đều tải giữa các key
+  const danhSachXoay = tatCaKeys.map((_, idx) => tatCaKeys[(chiSoKeyAiStudio + idx) % tatCaKeys.length]);
+  chiSoKeyAiStudio = (chiSoKeyAiStudio + 1) % tatCaKeys.length;
+
+  // Ưu tiên các key đang không bị cooldown (nếu tất cả đều đang cooldown thì thử lại hết để không bỏ lỡ)
+  const keyKhoe = danhSachXoay.filter((k) => (khoCooldownKeyAiStudio.get(k) || 0) <= bayGio);
+  const thuTuKey = keyKhoe.length > 0 ? keyKhoe : danhSachXoay;
+  const danhSachModel = cauHinh.geminiFallbackModels || ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
+
+  // Làm sạch messages chuẩn OpenAI trước khi gửi sang Google AI Studio
+  const cleanMessages = (messages || []).map((m) => {
+    const item = { role: m.role, content: m.content ?? "" };
+    if (m.role === "assistant" && Array.isArray(m.tool_calls) && m.tool_calls.length > 0) {
+      item.tool_calls = m.tool_calls;
+    }
+    if (m.role === "tool") {
+      if (m.tool_call_id) item.tool_call_id = m.tool_call_id;
+      if (m.name) item.name = m.name;
+    }
+    return item;
+  });
+
+  let loiCuoi = null;
+
+  for (const model of danhSachModel) {
+    for (const apiKey of thuTuKey) {
+      const thucHienGoi = async (coTools) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const payload = {
+            model,
+            messages: cleanMessages,
+            stream: false,
+            temperature: 0.35,
+            max_tokens: 1800,
+          };
+          if (coTools && openAiTools.length > 0) {
+            payload.tools = openAiTools;
+            payload.tool_choice = "auto";
+          }
+
+          const res = await fetch(AI_STUDIO_OPENAI_ENDPOINT, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${apiKey}`,
+            },
+            body: JSON.stringify(payload),
+            signal: controller.signal,
+          });
+          clearTimeout(timer);
+          return res;
+        } catch (err) {
+          clearTimeout(timer);
+          throw err;
+        }
+      };
+
+      try {
+        let phanHoi = await thucHienGoi(openAiTools.length > 0);
+
+        // Nếu AI Studio báo 400 do schema tools không tương thích với turn hiện tại -> thử lại không kèm tools
+        if (phanHoi.status === 400 && openAiTools.length > 0) {
+          phanHoi = await thucHienGoi(false);
+        }
+
+        if (phanHoi.status === 429 || phanHoi.status === 403 || phanHoi.status === 401) {
+          khoCooldownKeyAiStudio.set(apiKey, Date.now() + THOI_GIAN_COOLDOWN_KEY_MS);
+          loiCuoi = new Error(`AI Studio HTTP ${phanHoi.status} (${anApiKey(apiKey)} / ${model})`);
+          continue;
+        }
+
+        if (!phanHoi.ok) {
+          loiCuoi = new Error(`AI Studio HTTP ${phanHoi.status} từ model ${model}`);
+          continue;
+        }
+
+        const rawText = await phanHoi.text();
+        const msg = phanTichPhanHoi9Router(rawText);
+        if (!msg) {
+          loiCuoi = new Error(`AI Studio trả về phản hồi rỗng từ ${model}`);
+          continue;
+        }
+
+        const toolCalls = [];
+        if (Array.isArray(msg.tool_calls)) {
+          for (const tc of msg.tool_calls) {
+            if (tc?.function?.name) {
+              let parsedArgs = {};
+              try {
+                parsedArgs = JSON.parse(tc.function.arguments || "{}");
+              } catch {
+                parsedArgs = {};
+              }
+              toolCalls.push({
+                id: tc.id || "call_" + crypto.randomBytes(4).toString("hex"),
+                name: tc.function.name,
+                args: parsedArgs,
+              });
+            }
+          }
+        }
+
+        console.log(`[AI FALLBACK] Đã chuyển dự phòng mượt sang Google AI Studio (${model}, key ${anApiKey(apiKey)})`);
+        return {
+          thanhCong: true,
+          provider: "google-ai-studio",
+          model: `ai-studio/${model}`,
+          text: typeof msg.content === "string" ? msg.content : "",
+          toolCalls,
+          rawAssistantMessage: msg,
+        };
+      } catch (err) {
+        loiCuoi = err;
+      }
+    }
+  }
+
+  return {
+    thanhCong: false,
+    loi: loiCuoi ? loiCuoi.message : "Tất cả Google AI Studio keys dự phòng đều bận",
+  };
+}
+
+/**
+ * 6. GỌI AI THÔNG MINH 2 TẦNG (OPENAI-COMPATIBLE CHAT COMPLETIONS CÓ FUNCTION CALLING & VISION)
+ * - Tầng 1 (Ưu tiên cao nhất): 9Router Proxy (ag/gemini-3-flash -> ag/gemini-2.5-flash -> ag/gemini-3.1-flash-lite...)
+ * - Tầng 2 (Dự phòng tự động khi 9Router lỗi/quá tải): Xoay vòng đa key Google AI Studio (gemini-2.5-flash / flash-lite)
+ */
+async function goi9RouterChatCompletions({
+  messages,
+  tools = [],
+  modelOverride = "",
+  timeoutMs = 24000,
+  choPhepFallbackAiStudio = true,
+}) {
   const cauHinh = layCauHinhAi();
   const danhSachModel = modelOverride
     ? [modelOverride]
     : [
         cauHinh.proxyModel,
         cauHinh.proxyBackupModel,
+        "ag/gemini-3-flash",
+        "ag/gemini-2.5-flash",
+        "ag/gemini-3.1-flash-lite",
+        "ag/gemini-2.5-flash-lite",
         "oc/nemotron-3.5-super-vl-free",
         "oc/mimo-v2.6-flash-free",
         "oc/deepseek-v4.1-flash-free",
-        "ag/gemini-3-flash",
-        "ag/gemini-4-hydrogen-low",
       ].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
 
   const openAiTools = (tools || []).map((t) => ({
@@ -2041,6 +2205,7 @@ async function goi9RouterChatCompletions({ messages, tools = [], modelOverride =
 
   let loiCuoi = null;
 
+  // TẦNG 1: ƯU TIÊN GỌI 9ROUTER PROXY TRƯỚC (Model thông minh nhất)
   for (const model of danhSachModel) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -2101,6 +2266,7 @@ async function goi9RouterChatCompletions({ messages, tools = [], modelOverride =
 
       return {
         thanhCong: true,
+        provider: "9router",
         model,
         text: typeof msg.content === "string" ? msg.content : "",
         toolCalls,
@@ -2110,6 +2276,20 @@ async function goi9RouterChatCompletions({ messages, tools = [], modelOverride =
       clearTimeout(timer);
       loiCuoi = err;
     }
+  }
+
+  // TẦNG 2: TỰ ĐỘNG DỰ PHÒNG SANG GOOGLE AI STUDIO (XOAY VÒNG ĐA KEY) KHI 9ROUTER LỖI
+  if (!modelOverride && choPhepFallbackAiStudio && cauHinh.geminiFallbackKeys.length > 0) {
+    console.warn(`[AI ROUTER] Tầng 1 (9Router) gặp sự cố (${loiCuoi?.message || "unknown"}) -> Tự động chuyển sang Google AI Studio...`);
+    const kqDuPhong = await goiGoogleAiStudioFallback({
+      messages,
+      openAiTools,
+      timeoutMs: Math.min(timeoutMs, 18000),
+    });
+    if (kqDuPhong.thanhCong) {
+      return kqDuPhong;
+    }
+    loiCuoi = new Error(`${loiCuoi?.message || "9Router lỗi"} | Fallback AI Studio: ${kqDuPhong.loi}`);
   }
 
   return {
