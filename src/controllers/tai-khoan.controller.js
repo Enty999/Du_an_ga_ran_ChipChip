@@ -43,25 +43,47 @@ const xuLiCapNhat = async (req, res) => {
       });
     }
 
-    const duLieuCapNhat = {
-      hoTen: hoTen.trim(),
-      SDT: SDT ? SDT.trim() : "",
-      ghiChuGiaoHang: ghiChuGiaoHang ? ghiChuGiaoHang.trim() : "",
-    };
-    if (diaChi !== undefined) {
-      duLieuCapNhat.diaChi = diaChi ? diaChi.trim() : "";
-    }
-
-    const nguoiDungCapNhat = await NguoiDung.findByIdAndUpdate(
-      userId,
-      duLieuCapNhat,
-      { returnDocument: "after" }
-    ).select("-password");
-
+    const nguoiDungCapNhat = await NguoiDung.findById(userId).select("-password");
     if (!nguoiDungCapNhat) {
       return res.redirect("/auth/dang-nhap");
     }
 
+    const hoTenSach = hoTen.trim();
+    const sdtSach = SDT ? SDT.trim() : "";
+    nguoiDungCapNhat.hoTen = hoTenSach;
+    nguoiDungCapNhat.SDT = sdtSach;
+    nguoiDungCapNhat.ghiChuGiaoHang = ghiChuGiaoHang ? ghiChuGiaoHang.trim() : "";
+    if (diaChi !== undefined) {
+      nguoiDungCapNhat.diaChi = diaChi ? diaChi.trim() : "";
+    }
+
+    // Đồng bộ 2 chiều vào địa chỉ mặc định trong Sổ địa chỉ (soDiaChi)
+    if (!Array.isArray(nguoiDungCapNhat.soDiaChi)) {
+      nguoiDungCapNhat.soDiaChi = [];
+    }
+    const dcSach = (nguoiDungCapNhat.diaChi || "").trim();
+    if (nguoiDungCapNhat.soDiaChi.length === 0 && dcSach) {
+      nguoiDungCapNhat.soDiaChi.push({
+        hoTen: hoTenSach,
+        soDienThoai: sdtSach,
+        diaChiChiTiet: dcSach,
+        diaChiDayDu: dcSach,
+        macDinh: true,
+      });
+    } else if (nguoiDungCapNhat.soDiaChi.length > 0) {
+      const dcMacDinh =
+        nguoiDungCapNhat.soDiaChi.find((d) => d.macDinh) || nguoiDungCapNhat.soDiaChi[0];
+      if (dcMacDinh) {
+        dcMacDinh.hoTen = hoTenSach;
+        if (sdtSach) dcMacDinh.soDienThoai = sdtSach;
+        if (diaChi !== undefined && dcSach) {
+          dcMacDinh.diaChiDayDu = dcSach;
+          if (!dcMacDinh.tinhThanhTen) dcMacDinh.diaChiChiTiet = dcSach;
+        }
+      }
+    }
+
+    await nguoiDungCapNhat.save();
     res.locals.nguoiDung = nguoiDungCapNhat;
 
     res.render("pages/tai-khoan/thong-tin", {
@@ -87,14 +109,15 @@ const trangDonHang = async (req, res) => {
       gioiHan: 50,
     });
 
-    const cookies = req.cookies || {};
     const now = Date.now();
     const donHangList = (ketQua.danhSach || []).map((don) => {
       const daTroiQua = now - new Date(don.createdAt).getTime();
-      const conCookie = Boolean(cookies[`huy_don_${don.maDonHang}`]);
+      // Xác thực hoàn toàn từ dữ liệu server (không phụ thuộc cookie trình duyệt)
+      // Không cho khách tự hủy trực tiếp đơn đã thanh toán online (cần liên hệ CSKH để hoàn tiền)
       const coTheHuy =
         don.trangThaiDonHang === "cho-xac-nhan" &&
-        conCookie &&
+        don.trangThaiThanhToan !== "da-thanh-toan" &&
+        daTroiQua >= 0 &&
         daTroiQua < THOI_GIAN_HUY_DON_MS;
       const thoiGianConLaiGiay = coTheHuy
         ? Math.max(1, Math.ceil((THOI_GIAN_HUY_DON_MS - daTroiQua) / 1000))
@@ -223,11 +246,17 @@ const huyDonHang = async (req, res) => {
       return res.status(400).json({ thanhCong: false, thongBao: "Đơn hàng đã được xác nhận, không thể hủy!" });
     }
 
+    if (donHang.trangThaiThanhToan === "da-thanh-toan") {
+      return res.status(400).json({
+        thanhCong: false,
+        thongBao: "Đơn hàng đã được thanh toán trực tuyến. Vui lòng liên hệ hotline cửa hàng để được hỗ trợ hủy đơn và hoàn tiền!",
+      });
+    }
+
     const cookieKey = `huy_don_${donHang.maDonHang}`;
-    const conCookie = Boolean(req.cookies && req.cookies[cookieKey]);
     const daTroiQua = Date.now() - new Date(donHang.createdAt).getTime();
 
-    if (!conCookie || daTroiQua > THOI_GIAN_HUY_DON_MS) {
+    if (daTroiQua > THOI_GIAN_HUY_DON_MS) {
       return res.status(400).json({
         thanhCong: false,
         thongBao: "Đã quá thời gian cho phép hủy đơn!",

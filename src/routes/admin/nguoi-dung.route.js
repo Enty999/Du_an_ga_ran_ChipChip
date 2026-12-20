@@ -6,6 +6,10 @@ const express = require("express");
 const router = express.Router();
 const nguoiDungController = require("../../controllers/admin/nguoi-dung.controller");
 const nguoiDungValidate = require("../../validations/nguoi-dung.validate");
+const { chiAdmin } = require("../../middlewares/kiem-tra-admin.middleware");
+
+// Bảo vệ toàn bộ phân hệ Quản lý Người dùng & Phân quyền: chỉ Quản trị viên cấp cao (Admin) được truy cập
+router.use(chiAdmin);
 
 // [GET] /admin/nguoi-dung - Danh sách tài khoản người dùng
 router.get("/", nguoiDungController.index);

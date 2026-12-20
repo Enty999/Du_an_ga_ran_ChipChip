@@ -19,7 +19,7 @@ const express = require("express");
 const router = express.Router();
 
 // Middleware kiểm tra đăng nhập và quyền Quản trị viên / Nhân viên
-const { yeuCauAdmin } = require("../../middlewares/kiem-tra-admin.middleware");
+const { yeuCauAdmin, chiAdmin } = require("../../middlewares/kiem-tra-admin.middleware");
 
 // Import các router con của từng phân hệ Admin
 const tongQuanRoute = require("./tong-quan.route");
@@ -44,6 +44,6 @@ router.use("/danh-muc", danhMucRoute);
 router.use("/don-hang", donHangRoute);
 router.use("/nguoi-dung", nguoiDungRoute);
 router.use("/khuyen-mai", khuyenMaiRoute);
-router.get("/cau-hinh-ai", cauHinhAiController.index);
+router.get("/cau-hinh-ai", chiAdmin, cauHinhAiController.index);
 
 module.exports = router;

@@ -29,11 +29,13 @@ const taoMaOTP = () => {
 // Xử lý logic đăng ký tài khoản mới qua API
 const xuLiDangKy = async (req, res) => {
   try {
-    //Lấy thông tin từ form gửi lên
+    // Lấy và chuẩn hóa thông tin từ form gửi lên
     const { hoTen, email, password, confirmPassword } = req.body;
+    const emailSach = String(email || "").trim().toLowerCase();
+    const hoTenSach = String(hoTen || "").trim();
 
     // Kiểm tra xem email này đã tồn tại trong cơ sở dữ liệu hay chưa
-    const nguoiDungHienCo = await NguoiDung.findOne({ email });
+    const nguoiDungHienCo = await NguoiDung.findOne({ email: emailSach });
     if (nguoiDungHienCo) {
       // Nếu đã tồn tại tài khoản với email này trả lỗi
       return res.render("pages/auth/dang-ky", {
@@ -46,22 +48,22 @@ const xuLiDangKy = async (req, res) => {
     // Mã OTP mới
     const maOTPMoi = taoMaOTP();
 
-    // Xóa OTP cũ nếu đã gửi trước đó
-    await MaOTP.deleteMany({ email });
+    // Xóa OTP cũ nếu đã gửi trước đó (dùng email đã chuẩn hóa)
+    await MaOTP.deleteMany({ email: emailSach });
 
     // Lưu thông tin người dùng tạm thời cùng mã OTP vào cơ sở dữ liệu
     await MaOTP.create({
-      email: email.trim().toLowerCase(),
+      email: emailSach,
       maOTP: maOTPMoi,
-      hoTen: hoTen.trim(),
+      hoTen: hoTenSach,
       password,
     });
 
-    // Gửi email chữa mã OTP đến người dùng
-    await dichVuEmail.guiEmailXacThucOTP(email, maOTPMoi);
+    // Gửi email chứa mã OTP đến người dùng
+    await dichVuEmail.guiEmailXacThucOTP(emailSach, maOTPMoi);
 
     // Chuyển sang trang nhập mã OTP
-    res.redirect(`/auth/xac-nhan-otp?email=${encodeURIComponent(email)}`);
+    res.redirect(`/auth/xac-nhan-otp?email=${encodeURIComponent(emailSach)}`);
   } catch (error) {
     // Nếu có lỗi hệ thống phát sinh, hiển thị ra giao diện
     res.render("pages/auth/dang-ky", {
@@ -152,39 +154,42 @@ const xuLiDangNhap = async (req, res) => {
 // Xử lý logic xác nhận OTP qua API
 const xuLiXacNhanOTP = async (req, res) => {
   try {
-    // Lấy email và mã OTP từ request body
-    const { email, maOTP } = req.body;
-    // Tìm mã OTP trong database
-    const maOTPStored = await MaOTP.findOne({ email, maOTP });
+    // Lấy và chuẩn hóa email, mã OTP từ request body
+    const emailSach = String(req.body.email || "").trim().toLowerCase();
+    const maOTPSach = String(req.body.maOTP || "").trim();
+
+    // Tìm mã OTP trong database theo email đã chuẩn hóa
+    const maOTPStored = await MaOTP.findOne({ email: emailSach, maOTP: maOTPSach });
     // Nếu không tìm thấy mã OTP
     if (!maOTPStored) {
       return res.render("pages/auth/xac-nhan-otp", {
         title: "Xác nhận OTP",
         error: "Mã OTP không tồn tại hoặc đã hết hạn",
-        email: email,
+        email: emailSach,
       });
     }
-    // Mã OTP chính xác -> Tạo tài khoản chính thức vào bảng Người Dùng
-    await NguoiDung.collection.insertOne({
-      hoTen: maOTPStored.hoTen,
-      email: maOTPStored.email,
-      password: maOTPStored.password,
-      SDT: "",
-      diaChi: "",
-      ghiChuGiaoHang: "",
-      vaiTro: "khach-hang",
-      trangThai: "hoat-dong",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
+
+    // Kiểm tra tránh trường hợp tạo trùng nếu người dùng bấm gửi 2 lần liên tiếp
+    const daTonTai = await NguoiDung.findOne({ email: emailSach });
+    if (!daTonTai) {
+      // Tạo tài khoản chính thức qua Mongoose Model chuẩn (áp dụng đầy đủ schema defaults & chuẩn hóa; pre-save tự bỏ qua băm kép)
+      await NguoiDung.create({
+        hoTen: maOTPStored.hoTen,
+        email: emailSach,
+        password: maOTPStored.password,
+        vaiTro: "khach-hang",
+        trangThai: "hoat-dong",
+      });
+    }
+
     // Xóa bản ghi OTP sau khi sử dụng thành công
-    await MaOTP.deleteMany({ email });
+    await MaOTP.deleteMany({ email: emailSach });
     // Chuyển hướng sang trang đăng nhập thành công
     res.redirect("/auth/dang-nhap");
   } catch (error) {
     res.render("pages/auth/xac-nhan-otp", {
       title: "Xác thực mã OTP",
-      email: req.body.email,
+      email: String(req.body.email || "").trim().toLowerCase(),
       error: error.message,
     });
   }

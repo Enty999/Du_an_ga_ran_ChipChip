@@ -1,6 +1,7 @@
 // Middleware Validate Mã Khuyến Mãi / Voucher ChipChip
 const mongoose = require("mongoose");
 const { traVeLoiValidate } = require("../utils/phan-hoi.util");
+const { parseNgayVN } = require("../utils/dinh-dang.util");
 
 const DUONG_DAN_MAC_DINH = "/admin/khuyen-mai";
 
@@ -51,9 +52,9 @@ const kiemTraDuLieuKhuyenMai = (body, laCapNhat = false) => {
   }
 
   if (ngayBatDau && ngayKetThuc) {
-    const bd = new Date(ngayBatDau);
-    const kt = new Date(ngayKetThuc);
-    if (!isNaN(bd.getTime()) && !isNaN(kt.getTime()) && kt < bd) {
+    const bd = parseNgayVN(ngayBatDau, false);
+    const kt = parseNgayVN(ngayKetThuc, true);
+    if (bd && kt && kt < bd) {
       errors.push("Ngày kết thúc không được nhỏ hơn ngày bắt đầu!");
     }
   }

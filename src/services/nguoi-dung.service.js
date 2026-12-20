@@ -1,8 +1,32 @@
 // Service Người Dùng: Xử lý quản lý tài khoản và phân quyền khách hàng / admin
+const mongoose = require("mongoose");
 const NguoiDung = require("../models/nguoi-dung.model");
 const bcrypt = require("bcryptjs");
 
 class NguoiDungService {
+  /**
+   * Chuẩn hóa thông tin người đang thực hiện thao tác (hỗ trợ cả string ID lẫn object user)
+   * Nếu chỉ truyền ObjectId, tự động tra cứu vaiTro thật từ DB để chống vượt quyền.
+   */
+  async chuanHoaNguoiThaoTac(nguoiThaoTac = null) {
+    if (!nguoiThaoTac) return { id: null, vaiTro: null };
+    if (typeof nguoiThaoTac === "object") {
+      const id = nguoiThaoTac._id || nguoiThaoTac.id ? String(nguoiThaoTac._id || nguoiThaoTac.id) : null;
+      let vaiTro = nguoiThaoTac.vaiTro || null;
+      if (!vaiTro && id && mongoose.Types.ObjectId.isValid(id)) {
+        const u = await NguoiDung.findById(id).select("vaiTro").lean();
+        vaiTro = u?.vaiTro || null;
+      }
+      return { id, vaiTro };
+    }
+    const id = String(nguoiThaoTac);
+    let vaiTro = null;
+    if (mongoose.Types.ObjectId.isValid(id)) {
+      const u = await NguoiDung.findById(id).select("vaiTro").lean();
+      vaiTro = u?.vaiTro || null;
+    }
+    return { id, vaiTro };
+  }
   /**
    * Lấy danh sách người dùng với bộ lọc, phân trang và thống kê nhanh theo vai trò
    */
@@ -78,22 +102,33 @@ class NguoiDungService {
   }
 
   /**
-   * Cập nhật thông tin người dùng (Có bảo vệ không cho tự khóa/hạ quyền chính mình)
+   * Cập nhật thông tin người dùng (Chặn tự khóa/hạ quyền chính mình & chặn nhân viên thao tác trên tài khoản Admin)
    */
-  async capNhat(id, duLieu, idNguoiThaoTac = null) {
+  async capNhat(id, duLieu, nguoiThaoTac = null) {
     const { hoTen, SDT, diaChi, ghiChuGiaoHang, vaiTro, trangThai, matKhauMoi, password, anhDaiDien } = duLieu;
+    const { id: idNguoiThaoTac, vaiTro: vaiTroThaoTac } = await this.chuanHoaNguoiThaoTac(nguoiThaoTac);
 
     if (idNguoiThaoTac && String(id) === String(idNguoiThaoTac)) {
       if (trangThai === "khoa") {
         throw new Error("Bạn không thể tự khóa tài khoản đang đăng nhập của chính mình!");
       }
-      if (vaiTro && vaiTro !== "admin") {
+      if (vaiTro && vaiTroThaoTac === "admin" && vaiTro !== "admin") {
         throw new Error("Bạn không thể tự hạ quyền Quản trị viên của chính mình!");
       }
     }
 
     const nguoiDungHienTai = await NguoiDung.findById(id);
     if (!nguoiDungHienTai) return null;
+
+    // Bảo vệ phân quyền: tài khoản không phải Admin (như nhan-vien) không được sửa tài khoản Admin hoặc nâng quyền lên Admin
+    if (vaiTroThaoTac && vaiTroThaoTac !== "admin") {
+      if (nguoiDungHienTai.vaiTro === "admin") {
+        throw new Error("Chỉ Quản trị viên cấp cao (Admin) mới được chỉnh sửa tài khoản Admin!");
+      }
+      if (vaiTro === "admin") {
+        throw new Error("Chỉ Quản trị viên cấp cao (Admin) mới có quyền nâng vai trò lên Admin!");
+      }
+    }
 
     if (hoTen) nguoiDungHienTai.hoTen = hoTen.trim();
     if (SDT !== undefined) nguoiDungHienTai.SDT = SDT.trim();
@@ -137,9 +172,23 @@ class NguoiDungService {
   }
 
   /**
-   * Đổi vai trò tài khoản (khach-hang, nhan-vien, admin)
+   * Đổi vai trò tài khoản (khach-hang, nhan-vien, admin) — có kiểm tra phân quyền người thao tác
    */
-  async doiVaiTro(id, vaiTroMoi) {
+  async doiVaiTro(id, vaiTroMoi, nguoiThaoTac = null) {
+    const { id: idNguoiThaoTac, vaiTro: vaiTroThaoTac } = await this.chuanHoaNguoiThaoTac(nguoiThaoTac);
+    if (idNguoiThaoTac && String(id) === String(idNguoiThaoTac) && vaiTroThaoTac === "admin" && vaiTroMoi !== "admin") {
+      throw new Error("Bạn không thể tự hạ quyền Quản trị viên của chính mình!");
+    }
+
+    const taiKhoan = await NguoiDung.findById(id);
+    if (!taiKhoan) return null;
+
+    if (vaiTroThaoTac && vaiTroThaoTac !== "admin") {
+      if (taiKhoan.vaiTro === "admin" || vaiTroMoi === "admin") {
+        throw new Error("Chỉ Quản trị viên cấp cao (Admin) mới có quyền thay đổi vai trò Admin!");
+      }
+    }
+
     return await NguoiDung.findByIdAndUpdate(
       id,
       { vaiTro: vaiTroMoi },
@@ -148,11 +197,21 @@ class NguoiDungService {
   }
 
   /**
-   * Khóa hoặc mở khóa tài khoản (Chặn tự khóa chính mình)
+   * Khóa hoặc mở khóa tài khoản (Chặn tự khóa chính mình & chặn nhân viên khóa/mở tài khoản Admin)
    */
-  async doiTrangThai(id, trangThaiMoi, idNguoiThaoTac = null) {
+  async doiTrangThai(id, trangThaiMoi, nguoiThaoTac = null) {
+    const { id: idNguoiThaoTac, vaiTro: vaiTroThaoTac } = await this.chuanHoaNguoiThaoTac(nguoiThaoTac);
     if (idNguoiThaoTac && String(id) === String(idNguoiThaoTac) && trangThaiMoi === "khoa") {
       throw new Error("Bạn không thể tự khóa tài khoản đang đăng nhập của chính mình!");
+    }
+
+    const taiKhoan = await NguoiDung.findById(id);
+    if (!taiKhoan) {
+      throw new Error("Không tìm thấy tài khoản cần cập nhật trạng thái!");
+    }
+
+    if (vaiTroThaoTac && vaiTroThaoTac !== "admin" && taiKhoan.vaiTro === "admin") {
+      throw new Error("Chỉ Quản trị viên cấp cao (Admin) mới có quyền khóa hoặc mở khóa tài khoản Admin!");
     }
 
     return await NguoiDung.findByIdAndUpdate(
@@ -163,10 +222,15 @@ class NguoiDungService {
   }
 
   /**
-   * Tạo tài khoản người dùng mới từ trang Admin
+   * Tạo tài khoản người dùng mới từ trang Admin (Chặn nhân viên tạo tài khoản Admin)
    */
-  async taoMoi(duLieu) {
+  async taoMoi(duLieu, nguoiThaoTac = null) {
     const { hoTen, email, password, SDT, diaChi, ghiChuGiaoHang, vaiTro, trangThai, anhDaiDien } = duLieu;
+    const { vaiTro: vaiTroThaoTac } = await this.chuanHoaNguoiThaoTac(nguoiThaoTac);
+
+    if (vaiTroThaoTac && vaiTroThaoTac !== "admin" && vaiTro === "admin") {
+      throw new Error("Chỉ Quản trị viên cấp cao (Admin) mới có quyền tạo tài khoản Quản trị viên (Admin)!");
+    }
     const tonTai = await NguoiDung.findOne({ email: email.toLowerCase().trim() });
     if (tonTai) {
       throw new Error("Email đã được sử dụng bởi tài khoản khác!");
@@ -202,7 +266,8 @@ class NguoiDungService {
   /**
    * Xóa tài khoản người dùng (Bảo vệ tài khoản Admin & tài khoản đang đăng nhập)
    */
-  async xoa(id, idNguoiThaoTac = null) {
+  async xoa(id, nguoiThaoTac = null) {
+    const { id: idNguoiThaoTac, vaiTro: vaiTroThaoTac } = await this.chuanHoaNguoiThaoTac(nguoiThaoTac);
     if (idNguoiThaoTac && String(id) === String(idNguoiThaoTac)) {
       throw new Error("Không thể xóa tài khoản đang đăng nhập của chính bạn!");
     }
@@ -214,6 +279,10 @@ class NguoiDungService {
 
     if (taiKhoan.vaiTro === "admin") {
       throw new Error("Không thể xóa tài khoản Quản trị viên (Admin)!");
+    }
+
+    if (vaiTroThaoTac && vaiTroThaoTac !== "admin" && taiKhoan.vaiTro === "nhan-vien") {
+      throw new Error("Chỉ Quản trị viên cấp cao (Admin) mới có quyền xóa tài khoản nhân viên!");
     }
 
     return await NguoiDung.findByIdAndDelete(id);

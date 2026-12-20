@@ -114,6 +114,11 @@ soDoNguoiDung.pre("save", async function () {
   // Nếu trường mật khẩu không bị thay đổi (ví dụ: chỉ sửa họ tên hoặc email), bỏ qua việc mã hóa lại
   if (!this.isModified("password")) return;
 
+  // Nếu mật khẩu đã được băm bcrypt sẵn (VD: chuyển từ bản ghi MaOTP đã hash) -> không băm kép
+  if (typeof this.password === "string" && /^\$2[aby]\$\d{2}\$.{53}$/.test(this.password)) {
+    return;
+  }
+
   // Tạo chuỗi muối (salt) ngẫu nhiên với độ phức tạp là 10 rounds
   const salt = await bcrypt.genSalt(10);
   // Thực hiện băm (mã hóa) mật khẩu với chuỗi muối vừa tạo

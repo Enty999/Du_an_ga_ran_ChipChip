@@ -30,7 +30,8 @@ const {
   telegramApi,
 } = require("../../controllers/admin/api.controller");
 
-// Middleware kiểm tra dữ liệu đầu vào (Validation) trước khi vào Controller
+// Middleware kiểm tra dữ liệu đầu vào (Validation) & phân quyền cấp cao trước khi vào Controller
+const { chiAdmin } = require("../../middlewares/kiem-tra-admin.middleware");
 const sanPhamValidate = require("../../validations/san-pham.validate");
 const danhMucValidate = require("../../validations/danh-muc.validate");
 const khuyenMaiValidate = require("../../validations/khuyen-mai.validate");
@@ -74,14 +75,14 @@ router.patch("/khuyen-mai/:id/trang-thai", khuyenMaiValidate.doiTrangThai, khuye
 router.delete("/khuyen-mai/:id", khuyenMaiValidate.idHopLe, khuyenMaiApi.xoa);
 
 // ==========================================
-// 4. NGƯỜI DÙNG / PHÂN QUYỀN RESTFUL API
+// 4. NGƯỜI DÙNG / PHÂN QUYỀN RESTFUL API (CHỈ ADMIN CẤP CAO)
 // ==========================================
-router.get("/nguoi-dung", nguoiDungApi.layDanhSach);
-router.get("/nguoi-dung/:id", nguoiDungValidate.idHopLe, nguoiDungApi.layChiTiet);
-router.post("/nguoi-dung", nguoiDungValidate.taoMoi, nguoiDungApi.taoMoi);
-router.put("/nguoi-dung/:id", nguoiDungValidate.capNhat, nguoiDungApi.capNhat);
-router.patch("/nguoi-dung/:id/trang-thai", nguoiDungValidate.doiTrangThai, nguoiDungApi.doiTrangThai);
-router.delete("/nguoi-dung/:id", nguoiDungValidate.idHopLe, nguoiDungApi.xoa);
+router.get("/nguoi-dung", chiAdmin, nguoiDungApi.layDanhSach);
+router.get("/nguoi-dung/:id", chiAdmin, nguoiDungValidate.idHopLe, nguoiDungApi.layChiTiet);
+router.post("/nguoi-dung", chiAdmin, nguoiDungValidate.taoMoi, nguoiDungApi.taoMoi);
+router.put("/nguoi-dung/:id", chiAdmin, nguoiDungValidate.capNhat, nguoiDungApi.capNhat);
+router.patch("/nguoi-dung/:id/trang-thai", chiAdmin, nguoiDungValidate.doiTrangThai, nguoiDungApi.doiTrangThai);
+router.delete("/nguoi-dung/:id", chiAdmin, nguoiDungValidate.idHopLe, nguoiDungApi.xoa);
 
 // ==========================================
 // 5. ĐƠN HÀNG RESTFUL API
@@ -108,15 +109,15 @@ router.post("/ai/mo-ta", troLyAiApi.taoMoTaSanPham);            // AI viết mô
 router.post("/ai/render-anh", troLyAiApi.renderAnhSanPham);     // AI vẽ ảnh món ăn 1:1 lên Cloudinary
 router.post("/ai/goi-y-voucher", troLyAiApi.goiYVoucher);       // AI đề xuất chiến dịch mã giảm giá
 router.get("/ai/so-lieu", troLyAiApi.laySoLieuThoiGianThuc);    // Lấy số liệu nhanh cho ngữ cảnh AI
-router.get("/ai/cau-hinh", troLyAiApi.layCauHinh);              // Xem cấu hình Model AI đang chạy
-router.put("/ai/cau-hinh", troLyAiApi.capNhatCauHinh);          // Lưu & áp dụng nóng Model AI mới
-router.get("/ai/models", troLyAiApi.layDanhSachModels);         // Lấy danh sách Model từ server AI
-router.post("/ai/kiem-tra-model", troLyAiApi.kiemTraModel);     // Test tốc độ & phản hồi của 1 Model
+router.get("/ai/cau-hinh", chiAdmin, troLyAiApi.layCauHinh);              // Xem cấu hình Model AI đang chạy
+router.put("/ai/cau-hinh", chiAdmin, troLyAiApi.capNhatCauHinh);          // Lưu & áp dụng nóng Model AI mới
+router.get("/ai/models", chiAdmin, troLyAiApi.layDanhSachModels);         // Lấy danh sách Model từ server AI
+router.post("/ai/kiem-tra-model", chiAdmin, troLyAiApi.kiemTraModel);     // Test tốc độ & phản hồi của 1 Model
 
 // ==========================================
-// 8. BOT TELEGRAM QUẢN TRỊ & THÔNG BÁO ĐƠN HÀNG
+// 8. BOT TELEGRAM QUẢN TRỊ & THÔNG BÁO ĐƠN HÀNG (CHỈ ADMIN CẤP CAO)
 // ==========================================
-router.get("/telegram/trang-thai", telegramApi.layTrangThai);   // Xem trạng thái kết nối Bot Telegram
-router.post("/telegram/test", telegramApi.guiTinNhanThu);       // Gửi tin nhắn test tới Telegram Admin
+router.get("/telegram/trang-thai", chiAdmin, telegramApi.layTrangThai);   // Xem trạng thái kết nối Bot Telegram
+router.post("/telegram/test", chiAdmin, telegramApi.guiTinNhanThu);       // Gửi tin nhắn test tới Telegram Admin
 
 module.exports = router;

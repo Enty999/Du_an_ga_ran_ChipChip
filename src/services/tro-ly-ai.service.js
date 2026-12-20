@@ -13,7 +13,7 @@ const khuyenMaiService = require("./khuyen-mai.service");
 const nguoiDungService = require("./nguoi-dung.service");
 const uploadAnhService = require("./upload-anh.service");
 
-const { dinhDangTien } = require("../utils/dinh-dang.util");
+const { dinhDangTien, dinhDangNgay, layDauNgayVN, layDauThangVN } = require("../utils/dinh-dang.util");
 
 /**
  * Bộ nhớ tạm lưu các thao tác CRUD chờ Admin bấm nút Xác nhận (Human-in-the-loop)
@@ -35,6 +35,7 @@ function donDepKhoTam() {
 let boNhoCauHinhAi = null;
 
 function anApiKey(key = "") {
+  
   const s = String(key || "").trim();
   if (s.length <= 10) return s ? "***" : "Chưa cấu hình";
   return `${s.slice(0, 7)}••••${s.slice(-4)}`;
@@ -307,12 +308,10 @@ function layChuoiNguCanhGanNhat(adminKey) {
  */
 async function laySoLieuThoiGianThuc() {
   const bayGio = new Date();
-  const dauNgayHomNay = new Date(bayGio.getFullYear(), bayGio.getMonth(), bayGio.getDate());
-  const dauNgayHomQua = new Date(dauNgayHomNay);
-  dauNgayHomQua.setDate(dauNgayHomQua.getDate() - 1);
-  const bayNgayTruoc = new Date(dauNgayHomNay);
-  bayNgayTruoc.setDate(bayNgayTruoc.getDate() - 6);
-  const dauThangNay = new Date(bayGio.getFullYear(), bayGio.getMonth(), 1);
+  const dauNgayHomNay = layDauNgayVN(bayGio, 0);
+  const dauNgayHomQua = layDauNgayVN(bayGio, -1);
+  const bayNgayTruoc = layDauNgayVN(bayGio, -6);
+  const dauThangNay = layDauThangVN(bayGio);
 
   const [
     danhSachDonHang,
@@ -1009,7 +1008,7 @@ async function thucThiCongCuDoc(tenCongCu, thamSo = {}, adminKey = "") {
           trang_thai_thanh_toan: dh.trangThaiThanhToan,
           phuong_thuc: dh.phuongThucThanhToan,
           mon_dat: (dh.danhSachMon || []).map((m) => `${m.soLuong}x ${m.tenSanPham}`).join(", "),
-          ngay_dat: new Date(dh.createdAt).toLocaleString("vi-VN"),
+          ngay_dat: dinhDangNgay(dh.createdAt),
         })),
       };
     }
@@ -1685,11 +1684,38 @@ async function chuanBiThaoTacCrudHoacDieuHuong(tenCongCu, thamSo = {}, adminKey 
  * 5. THỰC THI THAO TÁC CRUD SAU KHI ADMIN BẤM "✅ ĐỒNG Ý THỰC HIỆN"
  * (Đồng bộ 100% với tên phương thức thật trong 5 Service của ChipChip)
  */
-async function xacNhanVaThucThiCrud(actionId, adminId) {
+async function xacNhanVaThucThiCrud(actionId, adminIdOrUser, tuyChon = null) {
   donDepKhoTam();
   const action = khoThaoTacChoDuyet.get(String(actionId));
   if (!action) {
     throw new Error("Yêu cầu thao tác đã hết hạn hoặc đã được xử lý trước đó.");
+  }
+
+  // Chuẩn hóa adminId & thông tin người thao tác (hỗ trợ cả string ID lẫn object user)
+  const adminId =
+    typeof adminIdOrUser === "object" && adminIdOrUser !== null
+      ? String(adminIdOrUser._id || adminIdOrUser.id || "admin")
+      : String(adminIdOrUser || "admin");
+
+  const vaiTroThaoTac =
+    (typeof adminIdOrUser === "object" && adminIdOrUser?.vaiTro) ||
+    tuyChon?.vaiTro ||
+    action.adminVaiTro ||
+    null;
+
+  const nguoiThaoTac = vaiTroThaoTac
+    ? { _id: adminId, vaiTro: vaiTroThaoTac }
+    : adminId;
+
+  // Chống việc tài khoản khác bấm xác nhận actionId không phải của mình tạo ra
+  if (action.adminKey && adminId && action.adminKey !== "admin" && action.adminKey !== adminId) {
+    throw new Error("Bạn không có quyền xác nhận thao tác do phiên quản trị khác tạo ra!");
+  }
+
+  // Bảo vệ phân quyền: 4 thao tác quản lý người dùng chỉ dành cho Admin cấp cao
+  const nhomToolNguoiDung = ["them_nguoi_dung", "sua_nguoi_dung", "khoa_mo_nguoi_dung", "xoa_nguoi_dung"];
+  if (nhomToolNguoiDung.includes(action.tool) && vaiTroThaoTac && vaiTroThaoTac !== "admin") {
+    throw new Error("Chỉ Quản trị viên cấp cao (Admin) mới được thực hiện thao tác quản lý tài khoản!");
   }
 
   khoThaoTacChoDuyet.delete(String(actionId));
@@ -1843,7 +1869,7 @@ async function xacNhanVaThucThiCrud(actionId, adminId) {
 
   // 5. NGƯỜI DÙNG
   if (tool === "them_nguoi_dung") {
-    const nd = await nguoiDungService.taoMoi(payload);
+    const nd = await nguoiDungService.taoMoi(payload, nguoiThaoTac);
     return {
       message: `Đã tạo tài khoản "${nd.hoTen}" (${nd.email}) thành công!`,
       reload: true,
@@ -1851,7 +1877,7 @@ async function xacNhanVaThucThiCrud(actionId, adminId) {
   }
 
   if (tool === "sua_nguoi_dung") {
-    await nguoiDungService.capNhat(payload.id, payload.duLieu, adminId);
+    await nguoiDungService.capNhat(payload.id, payload.duLieu, nguoiThaoTac);
     return {
       message: `Đã cập nhật tài khoản "${payload.hoTen}" thành công!`,
       reload: true,
@@ -1860,7 +1886,7 @@ async function xacNhanVaThucThiCrud(actionId, adminId) {
 
   if (tool === "khoa_mo_nguoi_dung") {
     const trangThaiChuan = chuanHoaTrangThaiNguoiDung(payload.trangThai);
-    await nguoiDungService.doiTrangThai(payload.id, trangThaiChuan, adminId);
+    await nguoiDungService.doiTrangThai(payload.id, trangThaiChuan, nguoiThaoTac);
     return {
       message: `Đã ${
         trangThaiChuan === "khoa" ? "khóa" : "mở khóa"
@@ -1870,7 +1896,7 @@ async function xacNhanVaThucThiCrud(actionId, adminId) {
   }
 
   if (tool === "xoa_nguoi_dung") {
-    await nguoiDungService.xoa(payload.id, adminId);
+    await nguoiDungService.xoa(payload.id, nguoiThaoTac);
     return {
       message: `Đã xóa tài khoản "${payload.hoTen}" thành công!`,
       reload: true,

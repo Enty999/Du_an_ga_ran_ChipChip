@@ -452,34 +452,22 @@ block scripts
           }
         });
       });
-      const fullCart = window.docGioHang ? window.docGioHang() : [];
-      const cart = fullCart.filter((item) => item.selected !== false);
+      let fullCart = [];
+      let cart = [];
+      let subtotal = 0;
+      const shippingFee = 15000;
       const itemsList = document.getElementById("checkout-items-list");
       const subtotalEl = document.getElementById("checkout-subtotal");
       const totalEl = document.getElementById("checkout-total");
       const hiddenInput = document.getElementById("danhSachMonJson");
       const checkoutForm = document.getElementById("checkout-form");
       const btnSubmit = document.getElementById("btn-submit-order");
-
-      // 1. Kiểm tra nếu giỏ hàng rỗng
-      if (cart.length === 0) {
-        itemsList.innerHTML = `
-          <div class="text-center py-4 text-muted">
-            <i class="fas fa-drumstick-bite fa-3x mb-3 opacity-50"></i>
-            <p class="mb-3">Giỏ hàng của bạn đang trống!</p>
-            <a href="/thuc-don" class="btn btn-outline-danger btn-sm rounded-pill">Quay lại chọn món</a>
-          </div>
-        `;
-        if (btnSubmit) {
-          btnSubmit.disabled = true;
-          btnSubmit.textContent = "Chưa có món trong giỏ";
-        }
-        return;
-      }
-
-      // 2. Render danh sách món sang cột tóm tắt
-      let subtotal = 0;
-      itemsList.innerHTML = "";
+      const promoCheckboxes = document.querySelectorAll(".promo-checkbox");
+      const couponMsg = document.getElementById("coupon-msg");
+      const discountRow = document.getElementById("discount-row");
+      const discountEl = document.getElementById("checkout-discount");
+      const maGiamGiaHidden = document.getElementById("maGiamGiaHidden");
+      let tienGiamGiaHienTai = 0;
 
       function escapeHtmlCk(str) {
         return String(str ?? "")
@@ -490,47 +478,89 @@ block scripts
           .replace(/'/g, "&#39;");
       }
 
-      cart.forEach((item) => {
-        const gia = Number(item.gia) || 0;
-        const soLuong = Number(item.soLuong) || 1;
-        const thanhTien = gia * soLuong;
-        subtotal += thanhTien;
+      function renderCheckoutCart(choDongBoServer = false) {
+        fullCart = window.docGioHang ? window.docGioHang() : [];
+        cart = fullCart.filter((item) => item.selected !== false);
+        subtotal = 0;
 
-        const safeTen = escapeHtmlCk(item.tenSanPham);
-        const safeAnh = escapeHtmlCk(item.hinhAnh);
-        const safeKp = escapeHtmlCk(item.khauPhan || "Tiêu chuẩn");
-        const safeCay = item.doCay && item.doCay !== "Tiêu chuẩn" ? escapeHtmlCk(item.doCay) : "";
-        const safeGhiChu = item.ghiChu ? escapeHtmlCk(item.ghiChu) : "";
+        if (cart.length === 0) {
+          if (choDongBoServer && !window.__chipchipCartSyncDone) {
+            itemsList.innerHTML = `
+              <div class="text-center py-4 text-muted">
+                <div class="spinner-border spinner-border-sm text-danger mb-2" role="status"></div>
+                <p class="mb-0 small">Đang đồng bộ giỏ hàng từ tài khoản của bạn...</p>
+              </div>
+            `;
+            if (btnSubmit) {
+              btnSubmit.disabled = true;
+              btnSubmit.textContent = "Đang tải giỏ hàng...";
+            }
+            return;
+          }
 
-        const row = document.createElement("div");
-        row.className = "d-flex gap-2 gap-sm-3 align-items-center p-2 rounded-3 bg-light flex-shrink-0 w-100 overflow-hidden";
-        const doCayBadge = safeCay
-          ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1">${safeCay}</span>`
-          : "";
-        row.innerHTML = `
-          <img src="${safeAnh}" alt="${safeTen}" class="rounded-3 object-fit-cover flex-shrink-0" style="width: 48px; height: 48px;">
-          <div class="flex-grow-1 min-w-0 overflow-hidden" style="flex: 1 1 0%; min-width: 0;">
-            <h6 class="fw-bold text-dark mb-1 text-truncate small">${safeTen}</h6>
-            <div class="text-muted small d-flex align-items-center flex-wrap gap-1">
-              <span>${safeKp}</span>
-              ${doCayBadge}
-              <span>| x${soLuong}</span>
+          itemsList.innerHTML = `
+            <div class="text-center py-4 text-muted">
+              <i class="fas fa-drumstick-bite fa-3x mb-3 opacity-50"></i>
+              <p class="mb-3">Giỏ hàng của bạn đang trống!</p>
+              <a href="/thuc-don" class="btn btn-outline-danger btn-sm rounded-pill">Quay lại chọn món</a>
             </div>
-            ${safeGhiChu ? `<div class="text-muted fst-italic small text-truncate mt-1" title="${safeGhiChu}"><i class="fas fa-pen me-1"></i>${safeGhiChu}</div>` : ""}
-          </div>
-          <span class="fw-bold text-danger small flex-shrink-0">${thanhTien.toLocaleString("vi-VN")}đ</span>
-        `;
-        itemsList.appendChild(row);
-      });
+          `;
+          subtotalEl.textContent = "0đ";
+          totalEl.textContent = "0đ";
+          hiddenInput.value = "[]";
+          if (btnSubmit) {
+            btnSubmit.disabled = true;
+            btnSubmit.textContent = "Chưa có món trong giỏ";
+          }
+          if (promoCheckboxes.length > 0) capNhatKhuyenMai();
+          return;
+        }
 
-      const shippingFee = 15000;
-      const total = subtotal + shippingFee;
+        itemsList.innerHTML = "";
+        cart.forEach((item) => {
+          const gia = Number(item.gia) || 0;
+          const soLuong = Number(item.soLuong) || 1;
+          const thanhTien = gia * soLuong;
+          subtotal += thanhTien;
 
-      subtotalEl.textContent = subtotal.toLocaleString("vi-VN") + "đ";
-      totalEl.textContent = total.toLocaleString("vi-VN") + "đ";
+          const safeTen = escapeHtmlCk(item.tenSanPham);
+          const safeAnh = escapeHtmlCk(item.hinhAnh);
+          const safeKp = escapeHtmlCk(item.khauPhan || "Tiêu chuẩn");
+          const safeCay = item.doCay && item.doCay !== "Tiêu chuẩn" ? escapeHtmlCk(item.doCay) : "";
+          const safeGhiChu = item.ghiChu ? escapeHtmlCk(item.ghiChu) : "";
 
-      // Đóng gói mảng giỏ hàng vào ô input ẩn
-      hiddenInput.value = JSON.stringify(cart);
+          const row = document.createElement("div");
+          row.className = "d-flex gap-2 gap-sm-3 align-items-center p-2 rounded-3 bg-light flex-shrink-0 w-100 overflow-hidden";
+          const doCayBadge = safeCay
+            ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1">${safeCay}</span>`
+            : "";
+          row.innerHTML = `
+            <img src="${safeAnh}" alt="${safeTen}" class="rounded-3 object-fit-cover flex-shrink-0" style="width: 48px; height: 48px;">
+            <div class="flex-grow-1 min-w-0 overflow-hidden" style="flex: 1 1 0%; min-width: 0;">
+              <h6 class="fw-bold text-dark mb-1 text-truncate small">${safeTen}</h6>
+              <div class="text-muted small d-flex align-items-center flex-wrap gap-1">
+                <span>${safeKp}</span>
+                ${doCayBadge}
+                <span>| x${soLuong}</span>
+              </div>
+              ${safeGhiChu ? `<div class="text-muted fst-italic small text-truncate mt-1" title="${safeGhiChu}"><i class="fas fa-pen me-1"></i>${safeGhiChu}</div>` : ""}
+            </div>
+            <span class="fw-bold text-danger small flex-shrink-0">${thanhTien.toLocaleString("vi-VN")}đ</span>
+          `;
+          itemsList.appendChild(row);
+        });
+
+        subtotalEl.textContent = subtotal.toLocaleString("vi-VN") + "đ";
+        totalEl.textContent = (subtotal + shippingFee).toLocaleString("vi-VN") + "đ";
+        hiddenInput.value = JSON.stringify(cart);
+        if (btnSubmit) {
+          btnSubmit.disabled = false;
+          btnSubmit.innerHTML = `Xác nhận đặt hàng <i class="fas fa-arrow-right ms-2"></i>`;
+        }
+        if (promoCheckboxes.length > 0) {
+          capNhatKhuyenMai();
+        }
+      }
 
       // 3. Hiệu ứng đổi border khi click chọn phương thức thanh toán
       document.querySelectorAll(".payment-option").forEach((option) => {
@@ -541,14 +571,6 @@ block scripts
           if (radio) radio.checked = true;
         });
       });
-
-      // Xử lý chọn khuyến mãi bằng checkbox
-      let tienGiamGiaHienTai = 0;
-      const promoCheckboxes = document.querySelectorAll(".promo-checkbox");
-      const couponMsg = document.getElementById("coupon-msg");
-      const discountRow = document.getElementById("discount-row");
-      const discountEl = document.getElementById("checkout-discount");
-      const maGiamGiaHidden = document.getElementById("maGiamGiaHidden");
 
       function capNhatKhuyenMai() {
         let tongGiam = 0;
@@ -613,7 +635,6 @@ block scripts
       }
 
       if (promoCheckboxes.length > 0) {
-        capNhatKhuyenMai();
         promoCheckboxes.forEach((cb) => {
           cb.addEventListener("change", () => {
             if (cb.checked) {
@@ -626,9 +647,26 @@ block scripts
         });
       }
 
+      // Render giỏ hàng ngay (nếu local trống và đang chờ đồng bộ server thì hiển thị trạng thái chờ)
+      renderCheckoutCart(true);
+
+      // Khi layout.js đồng bộ xong giỏ hàng từ MongoDB -> render lại trang thanh toán ngay
+      window.addEventListener("chipchip:cart-synced", () => {
+        renderCheckoutCart(false);
+      });
+
       // 4. Xử lý Submit Form bằng Fetch AJAX
       checkoutForm.addEventListener("submit", async (e) => {
         e.preventDefault();
+        if (cart.length === 0) {
+          Swal.fire({
+            icon: "warning",
+            title: "Giỏ hàng trống",
+            text: "Vui lòng chọn ít nhất 1 món ăn trước khi đặt hàng!",
+            confirmButtonColor: "#b02d21",
+          });
+          return;
+        }
 
         if (dungDiaChiMoi()) {
           dongBoDiaChiDayDu();

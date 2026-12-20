@@ -319,7 +319,8 @@ const nguoiDungApi = {
   // [POST] /admin/api/nguoi-dung
   taoMoi: async (req, res) => {
     try {
-      const uMoi = await nguoiDungService.taoMoi(req.body);
+      const nguoiThaoTac = res.locals.nguoiDung || null;
+      const uMoi = await nguoiDungService.taoMoi(req.body, nguoiThaoTac);
       return guiPhanHoiThanhCong(res, 201, "Tạo tài khoản người dùng mới thành công!", uMoi);
     } catch (error) {
       return guiPhanHoiLoi(res, 400, error.message || "Lỗi tạo tài khoản", error.message);
@@ -329,8 +330,8 @@ const nguoiDungApi = {
   // [PUT] /admin/api/nguoi-dung/:id
   capNhat: async (req, res) => {
     try {
-      const idAdmin = res.locals.nguoiDung ? res.locals.nguoiDung._id : null;
-      const uCapNhat = await nguoiDungService.capNhat(req.params.id, req.body, idAdmin);
+      const nguoiThaoTac = res.locals.nguoiDung || null;
+      const uCapNhat = await nguoiDungService.capNhat(req.params.id, req.body, nguoiThaoTac);
       if (!uCapNhat) {
         return guiPhanHoiLoi(res, 404, "Không tìm thấy tài khoản để cập nhật");
       }
@@ -343,8 +344,8 @@ const nguoiDungApi = {
   // [PATCH] /admin/api/nguoi-dung/:id/trang-thai
   doiTrangThai: async (req, res) => {
     try {
-      const idAdmin = res.locals.nguoiDung ? res.locals.nguoiDung._id : null;
-      const u = await nguoiDungService.doiTrangThai(req.params.id, req.body.trangThai, idAdmin);
+      const nguoiThaoTac = res.locals.nguoiDung || null;
+      const u = await nguoiDungService.doiTrangThai(req.params.id, req.body.trangThai, nguoiThaoTac);
       return guiPhanHoiThanhCong(res, 200, "Đã cập nhật trạng thái tài khoản!", u);
     } catch (error) {
       return guiPhanHoiLoi(res, 400, error.message || "Lỗi đổi trạng thái tài khoản", error.message);
@@ -354,8 +355,8 @@ const nguoiDungApi = {
   // [DELETE] /admin/api/nguoi-dung/:id
   xoa: async (req, res) => {
     try {
-      const idAdmin = res.locals.nguoiDung ? res.locals.nguoiDung._id : null;
-      await nguoiDungService.xoa(req.params.id, idAdmin);
+      const nguoiThaoTac = res.locals.nguoiDung || null;
+      await nguoiDungService.xoa(req.params.id, nguoiThaoTac);
       return guiPhanHoiThanhCong(res, 200, "Đã xóa tài khoản thành công!");
     } catch (error) {
       return guiPhanHoiLoi(res, 400, error.message || "Lỗi khi xóa tài khoản", error.message);
@@ -510,8 +511,8 @@ const troLyAiApi = {
           message: "Thiếu mã định danh thao tác (actionId).",
         });
       }
-      const adminId = res.locals.nguoiDung?._id || req.nguoiDung?._id || null;
-      const ketQua = await troLyAiService.xacNhanVaThucThiCrud(actionId, adminId);
+      const nguoiThaoTac = res.locals.nguoiDung || req.nguoiDung || null;
+      const ketQua = await troLyAiService.xacNhanVaThucThiCrud(actionId, nguoiThaoTac);
       return res.status(200).json({
         success: true,
         thanhCong: true,

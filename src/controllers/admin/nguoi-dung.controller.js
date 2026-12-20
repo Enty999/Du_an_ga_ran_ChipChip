@@ -85,8 +85,8 @@ const renderChinhSua = async (req, res) => {
 const xuLiChinhSua = async (req, res) => {
   try {
     const { id } = req.params;
-    const idAdmin = res.locals.nguoiDung ? res.locals.nguoiDung._id : null;
-    await nguoiDungService.capNhat(id, req.body, idAdmin);
+    const nguoiThaoTac = res.locals.nguoiDung || null;
+    await nguoiDungService.capNhat(id, req.body, nguoiThaoTac);
     res.redirect("/admin/nguoi-dung?thongBao=" + encodeURIComponent("Cập nhật thông tin tài khoản thành công!"));
   } catch (error) {
     console.error("Lỗi cập nhật người dùng:", error);
@@ -102,8 +102,8 @@ const xuLiDoiTrangThai = async (req, res) => {
   try {
     const { id } = req.params;
     const { trangThai } = req.body;
-    const idAdmin = res.locals.nguoiDung ? res.locals.nguoiDung._id : null;
-    const u = await nguoiDungService.doiTrangThai(id, trangThai, idAdmin);
+    const nguoiThaoTac = res.locals.nguoiDung || null;
+    const u = await nguoiDungService.doiTrangThai(id, trangThai, nguoiThaoTac);
     if (req.xhr || req.headers.accept?.includes("application/json") || req.body.isAjax) {
       return res.json({ success: true, message: "Đã thay đổi trạng thái tài khoản!", data: u });
     }
@@ -123,7 +123,8 @@ const xuLiDoiTrangThai = async (req, res) => {
  */
 const xuLiThemMoi = async (req, res) => {
   try {
-    await nguoiDungService.taoMoi(req.body);
+    const nguoiThaoTac = res.locals.nguoiDung || null;
+    await nguoiDungService.taoMoi(req.body, nguoiThaoTac);
     res.redirect("/admin/nguoi-dung?thongBao=" + encodeURIComponent("Tạo tài khoản người dùng mới thành công!"));
   } catch (error) {
     console.error("Lỗi thêm người dùng:", error);
@@ -138,8 +139,8 @@ const xuLiThemMoi = async (req, res) => {
 const xuLiXoa = async (req, res) => {
   try {
     const { id } = req.params;
-    const idAdmin = res.locals.nguoiDung ? res.locals.nguoiDung._id : null;
-    await nguoiDungService.xoa(id, idAdmin);
+    const nguoiThaoTac = res.locals.nguoiDung || null;
+    await nguoiDungService.xoa(id, nguoiThaoTac);
     res.redirect("/admin/nguoi-dung?thongBao=" + encodeURIComponent("Đã xóa tài khoản người dùng!"));
   } catch (error) {
     console.error("Lỗi xóa người dùng:", error);

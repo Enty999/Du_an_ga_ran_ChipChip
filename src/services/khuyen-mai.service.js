@@ -1,5 +1,6 @@
 // Service Khuyến Mãi: Xử lý mã giảm giá / voucher khuyến mãi ChipChip
 const KhuyenMai = require("../models/khuyen-mai.model");
+const { parseNgayVN } = require("../utils/dinh-dang.util");
 
 class KhuyenMaiService {
   /**
@@ -79,8 +80,8 @@ class KhuyenMaiService {
       giamToiDa: Number(giamToiDa) || 0,
       donHangToiThieu: Number(donHangToiThieu) || 0,
       soLuong: Number(soLuong) || 100,
-      ngayBatDau: ngayBatDau ? new Date(ngayBatDau) : new Date(),
-      ngayKetThuc: ngayKetThuc ? new Date(ngayKetThuc) : null,
+      ngayBatDau: ngayBatDau ? parseNgayVN(ngayBatDau, false) || new Date() : new Date(),
+      ngayKetThuc: ngayKetThuc ? parseNgayVN(ngayKetThuc, true) : null,
       trangThai: trangThai || "hoat-dong",
     });
   }
@@ -117,7 +118,7 @@ class KhuyenMaiService {
     const ngayKtKiemTra =
       ngayKetThuc !== undefined
         ? ngayKetThuc
-          ? new Date(ngayKetThuc)
+          ? parseNgayVN(ngayKetThuc, true)
           : null
         : hienTai.ngayKetThuc;
     if ((trangThai || hienTai.trangThai) === "hoat-dong" && ngayKtKiemTra && new Date(ngayKtKiemTra) < new Date()) {
@@ -147,8 +148,8 @@ class KhuyenMaiService {
         ...(giamToiDa !== undefined && { giamToiDa: Number(giamToiDa) || 0 }),
         ...(donHangToiThieu !== undefined && { donHangToiThieu: Number(donHangToiThieu) || 0 }),
         ...(soLuong !== undefined && { soLuong: Number(soLuong) }),
-        ...(ngayBatDau !== undefined && { ngayBatDau: ngayBatDau ? new Date(ngayBatDau) : new Date() }),
-        ...(ngayKetThuc !== undefined && { ngayKetThuc: ngayKetThuc ? new Date(ngayKetThuc) : null }),
+        ...(ngayBatDau !== undefined && { ngayBatDau: ngayBatDau ? parseNgayVN(ngayBatDau, false) || new Date() : new Date() }),
+        ...(ngayKetThuc !== undefined && { ngayKetThuc: ngayKetThuc ? parseNgayVN(ngayKetThuc, true) : null }),
         ...(trangThai && { trangThai }),
       },
       { returnDocument: "after", runValidators: true }
@@ -193,6 +194,36 @@ class KhuyenMaiService {
       { trangThai: trangThaiMoi },
       { returnDocument: "after" }
     );
+  }
+
+  /**
+   * Hoàn lại 1 lượt sử dụng voucher khi đơn hàng bị hủy/xóa hoặc đặt hàng thất bại
+   * Nếu mã trước đó chuyển sang 'het-han' chỉ vì hết lượt và hiện vẫn còn hạn sử dụng -> tự động mở lại 'hoat-dong'
+   */
+  async hoanLuotSuDung(maCode) {
+    if (!maCode) return null;
+    const codeUpper = String(maCode).trim().toUpperCase();
+    if (!codeUpper) return null;
+
+    const kmSauHoan = await KhuyenMai.findOneAndUpdate(
+      { maCode: codeUpper, daSuDung: { $gt: 0 } },
+      { $inc: { daSuDung: -1 } },
+      { returnDocument: "after" }
+    );
+    if (!kmSauHoan) return null;
+
+    const homNay = new Date();
+    const conHan = !kmSauHoan.ngayKetThuc || new Date(kmSauHoan.ngayKetThuc) >= homNay;
+    const conLuot = !kmSauHoan.soLuong || kmSauHoan.soLuong <= 0 || kmSauHoan.daSuDung < kmSauHoan.soLuong;
+
+    if (kmSauHoan.trangThai === "het-han" && conHan && conLuot) {
+      await KhuyenMai.updateOne(
+        { _id: kmSauHoan._id, trangThai: "het-han" },
+        { $set: { trangThai: "hoat-dong" } }
+      );
+    }
+
+    return kmSauHoan;
   }
 }
 

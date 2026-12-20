@@ -7,7 +7,7 @@ const DonHang = require("../models/don-hang.model");
 const SanPham = require("../models/san-pham.model");
 const DanhMuc = require("../models/danh-muc.model");
 const KhuyenMai = require("../models/khuyen-mai.model");
-const { dinhDangTien, dinhDangNgay } = require("../utils/dinh-dang.util");
+const { dinhDangTien, dinhDangNgay, layDauNgayVN } = require("../utils/dinh-dang.util");
 
 const NHAN_TRANG_THAI_DON = {
   "cho-xac-nhan": "🟡 Chờ xác nhận",
@@ -389,11 +389,13 @@ class TelegramService {
       const hangNut = [];
       const moTaActions = [];
       for (const act of actions.slice(0, 3)) {
+        const actionId = act.id || act.actionId;
+        if (!actionId) continue;
         const tieuDeAct = act.title || act.summary || act.type || "Thao tác quản trị";
         moTaActions.push(`• <b>${escapeHtml(tieuDeAct)}</b>${act.summary && act.summary !== tieuDeAct ? `\n  <i>${escapeHtml(act.summary)}</i>` : ""}`);
         hangNut.push([
-          { text: `✅ Xác nhận: ${String(tieuDeAct).slice(0, 22)}`, callback_data: `ai_ok:${act.actionId}` },
-          { text: "❌ Hủy", callback_data: `ai_no:${act.actionId}` },
+          { text: `✅ Xác nhận: ${String(tieuDeAct).slice(0, 22)}`, callback_data: `ai_ok:${actionId}` },
+          { text: "❌ Hủy", callback_data: `ai_no:${actionId}` },
         ]);
       }
       phanBoSungAction = `\n\n⚡ <b>THAO TÁC CHỜ XÁC NHẬN:</b>\n${moTaActions.join("\n")}`;
@@ -744,8 +746,7 @@ ${thongTinDonTraCuu}
    * Gửi báo cáo nhanh hôm nay (dùng chung cho lệnh /thongke & nút nhanh)
    */
   async guiBaoCaoNhanh(chatId) {
-    const dauNgay = new Date();
-    dauNgay.setHours(0, 0, 0, 0);
+    const dauNgay = layDauNgayVN(new Date());
 
     const [donHomNay, choDuyet, dangXuLy, monSapHet] = await Promise.all([
       DonHang.find({ createdAt: { $gte: dauNgay } }).lean(),
@@ -904,10 +905,9 @@ ${thongTinDonTraCuu}
       const troLyAiService = require("./tro-ly-ai.service");
       try {
         if (laXacNhan) {
-          const kq = await troLyAiService.xacNhanVaThucThiCrud(actionId, {
-            _id: `tg_${chatId}`,
-            hoTen: tenNguoiBam,
+          const kq = await troLyAiService.xacNhanVaThucThiCrud(actionId, `tg_${chatId}`, {
             vaiTro: "admin",
+            hoTen: tenNguoiBam,
           });
           await this.goiApi("answerCallbackQuery", {
             callback_query_id: callbackId,

@@ -138,7 +138,30 @@ block scripts
         if (daChuyenTrang) return false;
         try {
           const res = await fetch("/thanh-toan/kiem-tra/#{donHang.maDonHang}");
-          const data = await res.json();
+          const data = await res.json().catch(() => ({}));
+
+          if (res.status === 409 || data.daHuy) {
+            daChuyenTrang = true;
+            clearInterval(pollingTimer);
+            clearInterval(interval);
+            Swal.fire({
+              icon: "warning",
+              title: "Đơn hàng đã bị hủy",
+              text: data.thongBao || "Đơn hàng này đã bị hủy, vui lòng không thực hiện chuyển khoản!",
+              confirmButtonColor: "#b02d21",
+            }).then(() => {
+              window.location.href = "/tai-khoan/don-hang";
+            });
+            return true;
+          }
+
+          if (res.status === 403) {
+            daChuyenTrang = true;
+            clearInterval(pollingTimer);
+            clearInterval(interval);
+            window.location.href = "/tai-khoan/don-hang";
+            return true;
+          }
 
           if (data.daThanhToan) {
             daChuyenTrang = true;

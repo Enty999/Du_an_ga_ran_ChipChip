@@ -111,9 +111,11 @@ class SanPhamService {
         .sort({ _id: 1 })
         .lean();
       const heSo = sapXep === "gia-tang" ? 1 : -1;
+      const tinhGiaHieuLuc = (sp) =>
+        sp.giaKhuyenMai > 0 && sp.giaKhuyenMai < sp.giaGoc ? sp.giaKhuyenMai : sp.giaGoc;
       tatCa.sort((a, b) => {
-        const giaA = a.giaKhuyenMai > 0 ? a.giaKhuyenMai : a.giaGoc;
-        const giaB = b.giaKhuyenMai > 0 ? b.giaKhuyenMai : b.giaGoc;
+        const giaA = tinhGiaHieuLuc(a);
+        const giaB = tinhGiaHieuLuc(b);
         return (giaA - giaB) * heSo;
       });
       danhSach = tatCa.slice(boQua, boQua + gioiHan);

@@ -40,19 +40,20 @@ aside.admin-sidebar#admin-sidebar
           span Mã khuyến mãi
         span.bb-sidebar-badge.bb-sidebar-badge--soft#sbBadgeKhuyenMai(style="display: none;") 0
 
-    li.admin-menu-item(class=activeMenu === 'nguoi-dung' ? 'active' : '')
-      a(href="/admin/nguoi-dung", title="Quản lý người dùng")
-        .bb-sb-item-left
-          i.fa-solid.fa-users
-          span Quản lý người dùng
-        span.bb-sidebar-badge#sbBadgeNguoiDung(style="display: none;") 0
+    if locals.nguoiDung && locals.nguoiDung.vaiTro === 'admin'
+      li.admin-menu-item(class=activeMenu === 'nguoi-dung' ? 'active' : '')
+        a(href="/admin/nguoi-dung", title="Quản lý người dùng")
+          .bb-sb-item-left
+            i.fa-solid.fa-users
+            span Quản lý người dùng
+          span.bb-sidebar-badge#sbBadgeNguoiDung(style="display: none;") 0
 
-    li.admin-menu-item(class=activeMenu === 'cau-hinh-ai' ? 'active' : '')
-      a(href="/admin/cau-hinh-ai", title="Cấu hình & Chọn Model AI")
-        .bb-sb-item-left
-          i.fa-solid.fa-wand-magic-sparkles
-          span Cấu hình Model AI
-        span.bb-sidebar-badge.bb-sidebar-badge--soft AI
+      li.admin-menu-item(class=activeMenu === 'cau-hinh-ai' ? 'active' : '')
+        a(href="/admin/cau-hinh-ai", title="Cấu hình & Chọn Model AI")
+          .bb-sb-item-left
+            i.fa-solid.fa-wand-magic-sparkles
+            span Cấu hình Model AI
+          span.bb-sidebar-badge.bb-sidebar-badge--soft AI
 
     li.admin-menu-separator(style="margin-top: 20px; border-top: 1px dashed rgba(255,255,255,0.25); padding-top: 15px;")
       a.admin-menu-link--store(href="/api-docs", target="_blank", title="Mở tài liệu Swagger OpenAPI 3.0.3")

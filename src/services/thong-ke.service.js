@@ -4,6 +4,13 @@ const SanPham = require("../models/san-pham.model");
 const DanhMuc = require("../models/danh-muc.model");
 const KhuyenMai = require("../models/khuyen-mai.model");
 const NguoiDung = require("../models/nguoi-dung.model");
+const {
+  layDauNgayVN,
+  layCuoiNgayVN,
+  layDauThangVN,
+  layDauNamVN,
+  layThongTinNgayVN,
+} = require("../utils/dinh-dang.util");
 
 class ThongKeService {
   /**
@@ -26,15 +33,8 @@ class ThongKeService {
   taoDieuKienThoiGian(thamSo = "tat-ca") {
     const { khoangThoiGian, tuNgay, denNgay } = this.chuanHoaThamSo(thamSo);
     const hienTai = new Date();
-    const batDauHomNay = new Date(
-      hienTai.getFullYear(),
-      hienTai.getMonth(),
-      hienTai.getDate(),
-      0,
-      0,
-      0,
-      0
-    );
+    const ttHienTaiVN = layThongTinNgayVN(hienTai);
+    const batDauHomNay = layDauNgayVN(hienTai, 0);
 
     // Ưu tiên nếu người dùng chọn khoảng Từ ngày -> Đến ngày tùy chỉnh
     if (tuNgay || denNgay) {
@@ -72,8 +72,7 @@ class ThongKeService {
           loaiKhoang: "hom-nay",
         };
       case "hom-qua": {
-        const batDauHomQua = new Date(batDauHomNay);
-        batDauHomQua.setDate(batDauHomQua.getDate() - 1);
+        const batDauHomQua = layDauNgayVN(hienTai, -1);
         return {
           dieuKien: { createdAt: { $gte: batDauHomQua, $lt: batDauHomNay } },
           nhanThoiGian: "Hôm qua",
@@ -83,8 +82,7 @@ class ThongKeService {
         };
       }
       case "7-ngay": {
-        const bayNgayTruoc = new Date(batDauHomNay);
-        bayNgayTruoc.setDate(bayNgayTruoc.getDate() - 6);
+        const bayNgayTruoc = layDauNgayVN(hienTai, -6);
         return {
           dieuKien: { createdAt: { $gte: bayNgayTruoc } },
           nhanThoiGian: "7 ngày qua",
@@ -94,8 +92,7 @@ class ThongKeService {
         };
       }
       case "30-ngay": {
-        const baMuoiNgayTruoc = new Date(batDauHomNay);
-        baMuoiNgayTruoc.setDate(baMuoiNgayTruoc.getDate() - 29);
+        const baMuoiNgayTruoc = layDauNgayVN(hienTai, -29);
         return {
           dieuKien: { createdAt: { $gte: baMuoiNgayTruoc } },
           nhanThoiGian: "30 ngày qua",
@@ -105,20 +102,20 @@ class ThongKeService {
         };
       }
       case "thang-nay": {
-        const dauThang = new Date(hienTai.getFullYear(), hienTai.getMonth(), 1, 0, 0, 0, 0);
+        const dauThang = layDauThangVN(hienTai);
         return {
           dieuKien: { createdAt: { $gte: dauThang } },
-          nhanThoiGian: `Tháng ${hienTai.getMonth() + 1}/${hienTai.getFullYear()}`,
+          nhanThoiGian: `Tháng ${ttHienTaiVN.thang}/${ttHienTaiVN.nam}`,
           mocBatDau: dauThang,
           mocKetThuc: hienTai,
           loaiKhoang: "thang-nay",
         };
       }
       case "nam-nay": {
-        const dauNam = new Date(hienTai.getFullYear(), 0, 1, 0, 0, 0, 0);
+        const dauNam = layDauNamVN(hienTai);
         return {
           dieuKien: { createdAt: { $gte: dauNam } },
-          nhanThoiGian: `Năm ${hienTai.getFullYear()}`,
+          nhanThoiGian: `Năm ${ttHienTaiVN.nam}`,
           mocBatDau: dauNam,
           mocKetThuc: hienTai,
           loaiKhoang: "nam-nay",
@@ -211,13 +208,12 @@ class ThongKeService {
       (loaiKhoang === "tuy-chinh" && soNgayKhoang >= 1 && soNgayKhoang <= 45)
     ) {
       const mapNgay = new Map();
-      const start = new Date(mocBatDau);
-      start.setHours(0, 0, 0, 0);
-      const end = new Date(mocKetThuc);
-      end.setHours(23, 59, 59, 999);
+      const start = layDauNgayVN(mocBatDau, 0);
+      const end = layCuoiNgayVN(mocKetThuc, 0);
+      const ONE_DAY_MS = 24 * 3600 * 1000;
 
-      for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-        const lbl = formatNgayVN(d);
+      for (let t = start.getTime(); t <= end.getTime(); t += ONE_DAY_MS) {
+        const lbl = formatNgayVN(new Date(t));
         if (!mapNgay.has(lbl)) {
           mapNgay.set(lbl, { rev: 0, val: 0, cnt: 0 });
         }
@@ -259,7 +255,7 @@ class ThongKeService {
           rev: 0,
           val: 0,
           cnt: 0,
-          sortTime: new Date(dh.createdAt).setHours(0, 0, 0, 0),
+          sortTime: layDauNgayVN(dh.createdAt, 0).getTime(),
         });
       }
       const b = mapMoc.get(lbl);
@@ -272,11 +268,10 @@ class ThongKeService {
       }
     }
 
-    // Bổ sung thêm 5 ngày gần đây để biểu đồ có đường xu hướng tới hiện tại
+    // Bổ sung thêm 5 ngày gần đây để biểu đồ có đường xu hướng tới hiện tại (theo múi giờ VN +07:00)
+    const homNay = new Date();
     for (let i = 4; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      d.setHours(0, 0, 0, 0);
+      const d = layDauNgayVN(homNay, -i);
       const lbl = formatNgayVN(d);
       if (!mapMoc.has(lbl)) {
         mapMoc.set(lbl, { rev: 0, val: 0, cnt: 0, sortTime: d.getTime() });

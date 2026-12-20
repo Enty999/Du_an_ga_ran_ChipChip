@@ -383,8 +383,13 @@ async function dongBoGioHangTheoTaiKhoan() {
   }
 
   const userId = layUserIdHienTai();
-  if (!userId) return;
+  if (!userId) {
+    window.__chipchipCartSyncDone = true;
+    window.dispatchEvent(new CustomEvent("chipchip:cart-synced", { detail: docGioHang() }));
+    return;
+  }
 
+  window.__chipchipCartSyncDone = false;
   const userKey = `chipchip_cart_${userId}`;
   const guestCart = docGioHang(CART_GUEST_KEY);
 
@@ -394,32 +399,36 @@ async function dongBoGioHangTheoTaiKhoan() {
     luuGioHang(mergedLocal, userKey, true);
   }
 
+  let finalCart = docGioHang(userKey);
   try {
     const res = await fetch("/tai-khoan/gio-hang", {
       headers: { Accept: "application/json" },
       cache: "no-store",
     });
-    if (!res.ok) return;
-    const data = await res.json();
-    if (!data.thanhCong || !Array.isArray(data.gioHang)) return;
+    if (res.ok) {
+      const data = await res.json();
+      if (data.thanhCong && Array.isArray(data.gioHang)) {
+        finalCart = data.gioHang;
+        if (guestCart.length > 0) {
+          finalCart = gopGioHang(finalCart, guestCart);
+          localStorage.removeItem(CART_GUEST_KEY);
+          luuGioHang(finalCart, userKey, false);
+        } else {
+          luuGioHang(finalCart, userKey, true);
+        }
 
-    let finalCart = data.gioHang;
-    if (guestCart.length > 0) {
-      finalCart = gopGioHang(finalCart, guestCart);
-      localStorage.removeItem(CART_GUEST_KEY);
-      luuGioHang(finalCart, userKey, false);
-    } else {
-      luuGioHang(finalCart, userKey, true);
+        capNhatBadgeGioHang();
+        const cartEl = document.getElementById("cartOffcanvas");
+        if (cartEl && cartEl.classList.contains("show")) {
+          hienThiGioHangDrawer();
+        }
+      }
     }
-
-    capNhatBadgeGioHang();
-    const cartEl = document.getElementById("cartOffcanvas");
-    if (cartEl && cartEl.classList.contains("show")) {
-      hienThiGioHangDrawer();
-    }
-    window.dispatchEvent(new CustomEvent("chipchip:cart-synced", { detail: finalCart }));
   } catch (err) {
     console.error("Lỗi đồng bộ giỏ hàng từ server:", err);
+  } finally {
+    window.__chipchipCartSyncDone = true;
+    window.dispatchEvent(new CustomEvent("chipchip:cart-synced", { detail: finalCart }));
   }
 }
 
@@ -862,10 +871,16 @@ function themNhanhVaoGioHang(mon) {
     }
   }
 
-  const viTriTrung = cart.findIndex(item => 
-    item.id === mon.id && 
-    item.khauPhan === mon.khauPhan && 
-    item.doCay === mon.doCay
+  const kpMoi = String(mon.khauPhan || "Tiêu chuẩn").trim();
+  const dcMoi = String(mon.doCay || "Tiêu chuẩn").trim();
+  const gcMoi = String(mon.ghiChu || "").trim();
+
+  const viTriTrung = cart.findIndex(
+    (item) =>
+      item.id === mon.id &&
+      String(item.khauPhan || "Tiêu chuẩn").trim() === kpMoi &&
+      String(item.doCay || "Tiêu chuẩn").trim() === dcMoi &&
+      String(item.ghiChu || "").trim() === gcMoi
   );
 
   if (viTriTrung > -1) {
