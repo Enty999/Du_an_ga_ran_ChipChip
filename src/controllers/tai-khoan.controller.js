@@ -112,11 +112,10 @@ const trangDonHang = async (req, res) => {
     const now = Date.now();
     const donHangList = (ketQua.danhSach || []).map((don) => {
       const daTroiQua = now - new Date(don.createdAt).getTime();
-      // Xác thực hoàn toàn từ dữ liệu server (không phụ thuộc cookie trình duyệt)
-      // Không cho khách tự hủy trực tiếp đơn đã thanh toán online (cần liên hệ CSKH để hoàn tiền)
+      // Xác thực hoàn toàn từ dữ liệu server (createdAt), không phụ thuộc cookie trình duyệt
+      // Nếu đơn đã thanh toán VietQR, khi hủy hệ thống sẽ tự đánh dấu "hoan-tien" để cửa hàng hoàn tiền
       const coTheHuy =
         don.trangThaiDonHang === "cho-xac-nhan" &&
-        don.trangThaiThanhToan !== "da-thanh-toan" &&
         daTroiQua >= 0 &&
         daTroiQua < THOI_GIAN_HUY_DON_MS;
       const thoiGianConLaiGiay = coTheHuy
@@ -246,16 +245,8 @@ const huyDonHang = async (req, res) => {
       return res.status(400).json({ thanhCong: false, thongBao: "Đơn hàng đã được xác nhận, không thể hủy!" });
     }
 
-    if (donHang.trangThaiThanhToan === "da-thanh-toan") {
-      return res.status(400).json({
-        thanhCong: false,
-        thongBao: "Đơn hàng đã được thanh toán trực tuyến. Vui lòng liên hệ hotline cửa hàng để được hỗ trợ hủy đơn và hoàn tiền!",
-      });
-    }
-
-    const cookieKey = `huy_don_${donHang.maDonHang}`;
+    // Xác thực thời gian hủy hoàn toàn từ dữ liệu server (createdAt), không phụ thuộc cookie trình duyệt
     const daTroiQua = Date.now() - new Date(donHang.createdAt).getTime();
-
     if (daTroiQua > THOI_GIAN_HUY_DON_MS) {
       return res.status(400).json({
         thanhCong: false,
@@ -263,14 +254,21 @@ const huyDonHang = async (req, res) => {
       });
     }
 
-    await donHangService.capNhatTrangThai(id, {
+    const daThanhToanTruoc = donHang.trangThaiThanhToan === "da-thanh-toan";
+    const donSauHuy = await donHangService.capNhatTrangThai(id, {
       trangThaiDonHang: "da-huy",
       lyDoHuy,
-      nguonCapNhat: "Khách hàng tự hủy",
+      nguonCapNhat: daThanhToanTruoc ? "Khách hàng tự hủy (Cần hoàn tiền VietQR)" : "Khách hàng tự hủy",
     });
 
-    res.clearCookie(cookieKey);
-    return res.json({ thanhCong: true, thongBao: "Hủy đơn hàng thành công!" });
+    res.clearCookie(`huy_don_${donHang.maDonHang}`);
+    return res.json({
+      thanhCong: true,
+      canHoanTien: Boolean(daThanhToanTruoc && donSauHuy?.trangThaiThanhToan === "hoan-tien"),
+      thongBao: daThanhToanTruoc
+        ? "Hủy đơn hàng thành công! Hệ thống đã ghi nhận yêu cầu hoàn tiền cho đơn đã thanh toán."
+        : "Hủy đơn hàng thành công!",
+    });
   } catch (error) {
     console.error("[LỖI HỦY ĐƠN]:", error);
     return res.status(500).json({ thanhCong: false, thongBao: "Có lỗi xảy ra khi hủy đơn!" });

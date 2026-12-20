@@ -34,9 +34,9 @@ const capNhatTrangThai = (req, res, next) => {
     errors.push(`Trạng thái đơn hàng không hợp lệ! Phải là một trong: ${dsTrangThaiDH.join(", ")}`);
   }
 
-  const dsTrangThaiTT = ["chua-thanh-toan", "da-thanh-toan"];
+  const dsTrangThaiTT = ["chua-thanh-toan", "da-thanh-toan", "hoan-tien"];
   if (trangThaiThanhToan && !dsTrangThaiTT.includes(trangThaiThanhToan)) {
-    errors.push("Trạng thái thanh toán không hợp lệ! Phải là 'chua-thanh-toan' hoặc 'da-thanh-toan'");
+    errors.push("Trạng thái thanh toán không hợp lệ! Phải là 'chua-thanh-toan', 'da-thanh-toan' hoặc 'hoan-tien'");
   }
 
   if (errors.length > 0) {

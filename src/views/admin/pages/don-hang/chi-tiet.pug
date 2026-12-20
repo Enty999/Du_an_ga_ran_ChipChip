@@ -151,9 +151,10 @@ block content
             .mb-3
               label.form-label-custom Trạng thái thanh toán
               .w-100(data-bb-tip=tipTTChiTiet)
-                select.form-control-custom(name="trangThaiThanhToan", disabled=isChotChiTiet, style=isChotChiTiet ? 'opacity:0.75;cursor:not-allowed;' : '')
+                select.form-control-custom(name="trangThaiThanhToan", disabled=(donHang.trangThaiDonHang === 'da-giao'), style=(donHang.trangThaiDonHang === 'da-giao' ? 'opacity:0.75;cursor:not-allowed;' : ''))
                   option(value="chua-thanh-toan", selected=donHang.trangThaiThanhToan === 'chua-thanh-toan') ⏳ Chưa thanh toán
                   option(value="da-thanh-toan", selected=donHang.trangThaiThanhToan === 'da-thanh-toan') 💳 Đã thanh toán xong
+                  option(value="hoan-tien", selected=donHang.trangThaiThanhToan === 'hoan-tien') ↩️ Cần hoàn tiền / Đã hoàn tiền
 
             .mb-3
               label.form-label-custom Ghi chú nội bộ

@@ -135,7 +135,7 @@ block scripts
       let daChuyenTrang = false;
 
       async function kiemTraTienVe() {
-        if (daChuyenTrang) return false;
+        if (daChuyenTrang) return { ketQua: "stopped" };
         try {
           const res = await fetch("/thanh-toan/kiem-tra/#{donHang.maDonHang}");
           const data = await res.json().catch(() => ({}));
@@ -144,23 +144,38 @@ block scripts
             daChuyenTrang = true;
             clearInterval(pollingTimer);
             clearInterval(interval);
+            if (timerEl) timerEl.textContent = "Đã hủy";
+            const btnPaidEl = document.getElementById("btn-confirm-paid");
+            if (btnPaidEl) {
+              btnPaidEl.disabled = true;
+              btnPaidEl.innerHTML = `<i class="fas fa-ban me-2"></i>Đơn hàng đã bị hủy`;
+            }
+
             Swal.fire({
               icon: "warning",
               title: "Đơn hàng đã bị hủy",
-              text: data.thongBao || "Đơn hàng này đã bị hủy, vui lòng không thực hiện chuyển khoản!",
+              text: data.thongBao || "Đơn hàng này đã bị hủy. Vui lòng không chuyển khoản thêm!",
               confirmButtonColor: "#b02d21",
+              confirmButtonText: "Xem đơn hàng",
             }).then(() => {
               window.location.href = "/tai-khoan/don-hang";
             });
-            return true;
+            return { ketQua: "cancelled" };
           }
 
           if (res.status === 403) {
             daChuyenTrang = true;
             clearInterval(pollingTimer);
             clearInterval(interval);
-            window.location.href = "/tai-khoan/don-hang";
-            return true;
+            Swal.fire({
+              icon: "error",
+              title: "Không có quyền truy cập",
+              text: data.thongBao || "Bạn không có quyền kiểm tra đơn hàng này.",
+              confirmButtonColor: "#b02d21",
+            }).then(() => {
+              window.location.href = "/tai-khoan/don-hang";
+            });
+            return { ketQua: "forbidden" };
           }
 
           if (data.daThanhToan) {
@@ -180,12 +195,12 @@ block scripts
             setTimeout(() => {
               window.location.href = `/thanh-toan/thanh-cong?maDonHang=#{donHang.maDonHang}`;
             }, 1500);
-            return true;
+            return { ketQua: "paid" };
           }
-          return false;
+          return { ketQua: "pending" };
         } catch (err) {
           console.error("Lỗi kiểm tra thanh toán:", err);
-          return false;
+          return { ketQua: "error" };
         }
       }
 
@@ -199,8 +214,8 @@ block scripts
           btnPaid.disabled = true;
           btnPaid.innerHTML = `<span class="spinner-border spinner-border-sm me-2"></span>Đang kiểm tra với ngân hàng...`;
 
-          const thanhCong = await kiemTraTienVe();
-          if (!thanhCong) {
+          const status = await kiemTraTienVe();
+          if (status.ketQua === "pending" || status.ketQua === "error") {
             Swal.fire({
               icon: "info",
               title: "Chưa nhận được tiền",

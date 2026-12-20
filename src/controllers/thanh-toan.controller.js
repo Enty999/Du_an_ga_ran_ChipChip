@@ -14,11 +14,10 @@ const telegramService = require("../services/telegram.service");
  * Kiểm tra quyền sở hữu đơn hàng (chủ đơn hoặc admin/nhan-vien)
  */
 const kiemTraQuyenSoHuuDon = (donHang, nguoiDung) => {
-  if (!donHang) return false;
-  if (!donHang.maNguoiDung) return true; // Đơn khách vãng lai (nếu có)
-  if (!nguoiDung || !nguoiDung._id) return false;
+  if (!donHang || !nguoiDung || !nguoiDung._id) return false;
   if (nguoiDung.vaiTro === "admin" || nguoiDung.vaiTro === "nhan-vien") return true;
   const chuDonId = donHang.maNguoiDung?._id || donHang.maNguoiDung;
+  if (!chuDonId) return false;
   return String(chuDonId) === String(nguoiDung._id);
 };
 
@@ -26,7 +25,7 @@ const kiemTraQuyenSoHuuDon = (donHang, nguoiDung) => {
  * Đối soát giao dịch chuyển khoản thật qua SePay API
  * Trả về giao dịch khớp mã đơn + đủ tiền, hoặc null nếu chưa có tiền về
  */
-const kiemTraGiaoDichSePay = async (donHang) => {
+const timGiaoDichSePayKhop = async (maDonHang, tongThanhToan) => {
   const apiKey = process.env.SEPAY_API_KEY;
   if (!apiKey) {
     return { thieuCauHinh: true, giaoDich: null };
@@ -38,14 +37,19 @@ const kiemTraGiaoDichSePay = async (donHang) => {
       "Content-Type": "application/json",
     },
   });
+
+  if (!response.ok) {
+    throw new Error(`Không thể kết nối SePay API (HTTP ${response.status})`);
+  }
+
   const data = await response.json();
   const transactions = Array.isArray(data?.transactions) ? data.transactions : [];
-  const cleanMaDon = String(donHang.maDonHang || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const cleanMaDon = String(maDonHang || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
   const khopGiaoDich = transactions.find((gd) => {
     const noiDungCK = String(gd.transaction_content || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
     const soTienVao = parseFloat(gd.amount_in || 0);
-    return noiDungCK.includes(cleanMaDon) && soTienVao >= Number(donHang.tongThanhToan || 0);
+    return cleanMaDon && noiDungCK.includes(cleanMaDon) && soTienVao >= Number(tongThanhToan || 0);
   });
 
   return { thieuCauHinh: false, giaoDich: khopGiaoDich || null };
@@ -188,39 +192,13 @@ class ThanhToanController {
           if (voucher.soLuong > 0 && (voucher.daSuDung || 0) >= voucher.soLuong) continue;
 
           if (tongTienMon >= (voucher.donHangToiThieu || 0)) {
-            // Giữ chỗ nguyên tử (atomic) chặn vượt trần soLuong
-            const voucherGiuCho = await KhuyenMai.findOneAndUpdate(
-              {
-                _id: voucher._id,
-                trangThai: "hoat-dong",
-                $and: [
-                  {
-                    $or: [
-                      { ngayKetThuc: null },
-                      { ngayKetThuc: { $exists: false } },
-                      { ngayKetThuc: { $gte: homNay } },
-                    ],
-                  },
-                  {
-                    $or: [
-                      { soLuong: { $lte: 0 } },
-                      { $expr: { $lt: ["$daSuDung", "$soLuong"] } },
-                    ],
-                  },
-                ],
-              },
-              { $inc: { daSuDung: 1 } },
-              { returnDocument: "after" }
-            );
-
-            if (!voucherGiuCho) continue;
-
-            // Nếu vừa chạm trần số lượng -> đồng bộ ngay sang het-han
-            if (voucherGiuCho.soLuong > 0 && voucherGiuCho.daSuDung >= voucherGiuCho.soLuong) {
-              await KhuyenMai.updateOne(
-                { _id: voucherGiuCho._id, trangThai: "hoat-dong" },
-                { $set: { trangThai: "het-han" } }
-              );
+            // Giữ lượt nguyên tử trước khi tạo đơn để chặn race condition vượt trần soLuong
+            const voucherGiuCho = await khuyenMaiService.giuLuotSuDung(voucher._id);
+            if (!voucherGiuCho) {
+              return res.status(400).json({
+                thanhCong: false,
+                thongBao: `Mã giảm giá "${voucher.maCode}" đã hết lượt sử dụng hoặc hết hạn, vui lòng chọn mã khác!`,
+              });
             }
 
             let giamChoMa = 0;
@@ -301,12 +279,18 @@ class ThanhToanController {
   async renderVietQR(req, res) {
     try {
       const { maDonHang } = req.query;
+      if (!maDonHang) {
+        return res.redirect("/");
+      }
       const donHang = await DonHang.findOne({ maDonHang }).lean();
       if (!donHang) {
         return res.redirect("/");
       }
       if (!kiemTraQuyenSoHuuDon(donHang, res.locals.nguoiDung)) {
-        return res.status(403).redirect("/tai-khoan/don-hang");
+        return res.status(403).render("pages/auth/khong-co-quyen", {
+          title: "Không có quyền truy cập",
+          message: "Bạn không có quyền xem thông tin thanh toán của đơn hàng này.",
+        });
       }
       if (donHang.trangThaiDonHang === "da-huy") {
         return res.redirect("/tai-khoan/don-hang");
@@ -345,32 +329,47 @@ class ThanhToanController {
    */
   async xacNhanThanhToan(req, res) {
     try {
-      const { maDonHang } = req.body;
+      const maDonHang = String(req.body?.maDonHang || "").trim();
+      if (!maDonHang) {
+        return res.status(400).json({ thanhCong: false, thongBao: "Thiếu mã đơn hàng!" });
+      }
       const donCheck = await DonHang.findOne({ maDonHang });
       if (!donCheck) {
         return res.status(404).json({ thanhCong: false, thongBao: "Không tìm thấy đơn hàng" });
       }
       if (!kiemTraQuyenSoHuuDon(donCheck, res.locals.nguoiDung)) {
-        return res.status(403).json({ thanhCong: false, thongBao: "Bạn không có quyền xác nhận đơn hàng này!" });
+        return res.status(403).json({
+          thanhCong: false,
+          thongBao: "Bạn không có quyền xác nhận thanh toán cho đơn hàng này!",
+        });
       }
       if (donCheck.trangThaiDonHang === "da-huy") {
-        return res.status(409).json({ thanhCong: false, daHuy: true, thongBao: "Đơn hàng đã bị hủy, không thể xác nhận thanh toán" });
+        return res.status(409).json({
+          thanhCong: false,
+          daHuy: true,
+          thongBao: "Đơn hàng đã bị hủy, không thể xác nhận thanh toán",
+        });
       }
       if (donCheck.trangThaiThanhToan === "da-thanh-toan") {
-        return res.json({ thanhCong: true, maDonHang: donCheck.maDonHang });
+        return res.json({ thanhCong: true, daThanhToan: true, maDonHang: donCheck.maDonHang });
       }
 
-      // Bắt buộc đối soát giao dịch thật từ SePay trước khi cho phép đánh dấu đã thanh toán
-      const { thieuCauHinh, giaoDich } = await kiemTraGiaoDichSePay(donCheck);
+      // Bắt buộc đối soát giao dịch thật từ SePay trước khi đánh dấu đã thanh toán
+      const { thieuCauHinh, giaoDich: khopGiaoDich } = await timGiaoDichSePayKhop(
+        donCheck.maDonHang,
+        donCheck.tongThanhToan
+      );
       if (thieuCauHinh) {
         return res.status(503).json({
           thanhCong: false,
+          daThanhToan: false,
           thongBao: "Hệ thống chưa cấu hình cổng đối soát SePay, không thể tự xác nhận thanh toán!",
         });
       }
-      if (!giaoDich) {
+      if (!khopGiaoDich) {
         return res.status(400).json({
           thanhCong: false,
+          daThanhToan: false,
           thongBao: "Hệ thống chưa ghi nhận giao dịch chuyển khoản đủ tiền cho đơn hàng này. Vui lòng đợi vài giây rồi thử lại!",
         });
       }
@@ -382,21 +381,34 @@ class ThanhToanController {
           trangThaiThanhToan: { $ne: "da-thanh-toan" },
         },
         {
-          trangThaiThanhToan: "da-thanh-toan",
-          ...(donCheck.trangThaiDonHang === "cho-xac-nhan" ? { trangThaiDonHang: "da-xac-nhan" } : {}),
+          $set: {
+            trangThaiThanhToan: "da-thanh-toan",
+            ...(donCheck.trangThaiDonHang === "cho-xac-nhan" ? { trangThaiDonHang: "da-xac-nhan" } : {}),
+          },
         },
         { returnDocument: "after" }
       );
 
       if (!donHang) {
-        return res.json({ thanhCong: true, maDonHang: donCheck.maDonHang });
+        const donMoiNhat = await DonHang.findOne({ maDonHang });
+        if (donMoiNhat?.trangThaiDonHang === "da-huy") {
+          return res.status(409).json({
+            thanhCong: false,
+            daHuy: true,
+            thongBao: "Đơn hàng đã bị hủy, không thể xác nhận thanh toán",
+          });
+        }
+        if (donMoiNhat?.trangThaiThanhToan === "da-thanh-toan") {
+          return res.json({ thanhCong: true, daThanhToan: true, maDonHang });
+        }
+        return res.status(404).json({ thanhCong: false, thongBao: "Không tìm thấy đơn hàng" });
       }
 
-      const soTienNhan = Number(giaoDich.amount_in) || donHang.tongThanhToan || 0;
+      const soTienNhan = Number(khopGiaoDich.amount_in) || donHang.tongThanhToan;
       phatThongBaoAdmin({
         loai: "don-hang",
         tieuDe: `Đã thanh toán đơn #${donHang.maDonHang}`,
-        noiDung: `SePay xác nhận nhận ${dinhDangTien(soTienNhan)} cho đơn hàng`,
+        noiDung: `SePay xác nhận đã nhận ${dinhDangTien(soTienNhan)} qua chuyển khoản VietQR`,
         duongDan: `/admin/don-hang/chi-tiet/${donHang._id}`,
         bieuTuong: "receipt",
         mauSac: "success",
@@ -405,7 +417,7 @@ class ThanhToanController {
       });
       telegramService.thongBaoThanhToanThanhCong(donHang, soTienNhan, "VietQR / SePay xác nhận").catch(() => {});
 
-      return res.json({ thanhCong: true, maDonHang: donHang.maDonHang });
+      return res.json({ thanhCong: true, daThanhToan: true, maDonHang: donHang.maDonHang });
     } catch (error) {
       console.error("[LỖI XÁC NHẬN THANH TOÁN]:", error);
       res.status(500).json({ thanhCong: false, thongBao: error.message });
@@ -459,8 +471,11 @@ class ThanhToanController {
         return res.json({ daThanhToan: true, maDonHang: donHang.maDonHang });
       }
 
-      // 2. Gọi SePay API đối soát giao dịch
-      const { thieuCauHinh, giaoDich: khopGiaoDich } = await kiemTraGiaoDichSePay(donHang);
+      // 2. Gọi SePay API đối soát giao dịch khớp mã đơn & đủ tiền
+      const { thieuCauHinh, giaoDich: khopGiaoDich } = await timGiaoDichSePayKhop(
+        maDonHang,
+        donHang.tongThanhToan
+      );
       if (thieuCauHinh) {
         return res.json({ daThanhToan: false, thongBao: "Chưa cấu hình SePay API Key" });
       }
@@ -482,25 +497,34 @@ class ThanhToanController {
           { returnDocument: "after" }
         );
 
-        if (donCapNhat) {
-          const soTienNhan = Number(khopGiaoDich.amount_in) || donCapNhat.tongThanhToan;
-          phatThongBaoAdmin({
-            loai: "don-hang",
-            tieuDe: `SePay nhận tiền đơn #${donCapNhat.maDonHang}`,
-            noiDung: `Đã nhận ${dinhDangTien(soTienNhan)} qua chuyển khoản VietQR`,
-            duongDan: `/admin/don-hang/chi-tiet/${donCapNhat._id}`,
-            bieuTuong: "receipt",
-            mauSac: "success",
-            lamMoiDashboard: true,
-            duLieuBoSung: { maDonHang: donCapNhat.maDonHang, trangThaiThanhToan: "da-thanh-toan" },
-          });
-          telegramService
-            .thongBaoThanhToanThanhCong(donCapNhat, soTienNhan, "VietQR / SePay tự động")
-            .catch(() => {});
-          console.log(`[SEPAY THÀNH CÔNG]: Đơn hàng ${maDonHang} đã được thanh toán ${khopGiaoDich.amount_in}đ`);
+        if (!donCapNhat) {
+          const donMoiNhat = await DonHang.findById(donHang._id);
+          if (donMoiNhat?.trangThaiDonHang === "da-huy") {
+            return res.status(409).json({ daThanhToan: false, daHuy: true, thongBao: "Đơn hàng đã bị hủy" });
+          }
+          if (donMoiNhat?.trangThaiThanhToan === "da-thanh-toan") {
+            return res.json({ daThanhToan: true, maDonHang: donMoiNhat.maDonHang });
+          }
+          return res.json({ daThanhToan: false });
         }
 
-        return res.json({ daThanhToan: true, maDonHang: donHang.maDonHang });
+        const soTienNhan = Number(khopGiaoDich.amount_in) || donCapNhat.tongThanhToan;
+        phatThongBaoAdmin({
+          loai: "don-hang",
+          tieuDe: `SePay nhận tiền đơn #${donCapNhat.maDonHang}`,
+          noiDung: `Đã nhận ${dinhDangTien(soTienNhan)} qua chuyển khoản VietQR`,
+          duongDan: `/admin/don-hang/chi-tiet/${donCapNhat._id}`,
+          bieuTuong: "receipt",
+          mauSac: "success",
+          lamMoiDashboard: true,
+          duLieuBoSung: { maDonHang: donCapNhat.maDonHang, trangThaiThanhToan: "da-thanh-toan" },
+        });
+        telegramService
+          .thongBaoThanhToanThanhCong(donCapNhat, soTienNhan, "VietQR / SePay tự động")
+          .catch(() => {});
+
+        console.log(`[SEPAY THÀNH CÔNG]: Đơn hàng ${maDonHang} đã được thanh toán ${khopGiaoDich.amount_in}đ`);
+        return res.json({ daThanhToan: true, maDonHang: donCapNhat.maDonHang });
       }
 
       return res.json({ daThanhToan: false });

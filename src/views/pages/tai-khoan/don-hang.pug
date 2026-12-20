@@ -12,6 +12,7 @@ block content
                 img.rounded-circle.mb-3.object-fit-cover(
                   src=nguoiDung.anhDaiDien,
                   alt=tenHienThi,
+                  referrerpolicy="no-referrer",
                   style="width: 80px; height: 80px; box-shadow: 0 4px 12px rgba(234, 88, 12, 0.25);",
                   onerror="this.style.display='none'; if (this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';"
                 )
@@ -64,7 +65,7 @@ block content
                         span.fw-bold.text-dark Đơn hàng: 
                         span.badge.bg-dark.text-white= don.maDonHang
                         span.text-muted.small.ms-2= dinhDangNgay ? dinhDangNgay(don.createdAt) : ''
-                      div
+                      div.d-flex.flex-wrap.gap-1.align-items-center
                         if don.trangThaiDonHang === 'cho-xac-nhan'
                           span.badge.bg-warning.text-dark Chờ xác nhận
                         else if don.trangThaiDonHang === 'da-xac-nhan'
@@ -77,6 +78,12 @@ block content
                           span.badge.bg-success.text-white Đã giao thành công
                         else if don.trangThaiDonHang === 'da-huy'
                           span.badge.bg-danger.text-white Đã hủy
+                        if don.trangThaiThanhToan === 'hoan-tien'
+                          span.badge.bg-warning.text-dark
+                            i.fas.fa-rotate-left.me-1
+                            | Chờ hoàn tiền
+                        else if don.trangThaiThanhToan === 'da-thanh-toan' && don.trangThaiDonHang !== 'da-giao'
+                          span.badge.bg-success.bg-opacity-10.text-success.border.border-success-subtle Đã thanh toán
 
                     //- 2. Danh sách từng món ăn đã đặt (Chiếm trọn 100% chiều rộng)
                     .mb-3
@@ -106,14 +113,20 @@ block content
                         span.fw-bold.fs-5(style="color: #ea580c;")= dinhDangTien ? dinhDangTien(don.tongThanhToan) : don.tongThanhToan + 'đ'
 
                     //- 5. Ô hủy đơn trong thời gian cho phép (hoặc hiển thị lý do nếu đã hủy)
-                    if don.trangThaiDonHang === 'da-huy' && don.lyDoHuy
-                      .mt-2.pt-2.border-top.small.text-danger
-                        i.fas.fa-info-circle.me-1
-                        | Lý do hủy: #{don.lyDoHuy}
+                    if don.trangThaiDonHang === 'da-huy'
+                      if don.lyDoHuy
+                        .mt-2.pt-2.border-top.small.text-danger
+                          i.fas.fa-info-circle.me-1
+                          | Lý do hủy: #{don.lyDoHuy}
+                      if don.trangThaiThanhToan === 'hoan-tien'
+                        .mt-2.small.text-warning-emphasis.bg-warning-subtle.rounded-2.px-2.py-1
+                          i.fas.fa-rotate-left.me-1
+                          | Đơn đã thanh toán trước khi hủy — hệ thống đã ghi nhận yêu cầu hoàn tiền.
                     else if don.coTheHuy
                       .cancel-order-box.mt-3.pt-3.border-top(
                         data-order-id=don._id,
-                        data-remaining=don.thoiGianConLaiGiay
+                        data-remaining=don.thoiGianConLaiGiay,
+                        data-da-thanh-toan=(don.trangThaiThanhToan === 'da-thanh-toan' ? 'true' : 'false')
                       )
                         p.small.text-muted.mb-2
                           i.fas.fa-clock.text-warning.me-1
@@ -161,6 +174,9 @@ block content
             | Bạn có chắc chắn muốn hủy đơn hàng 
             span#modal-cancel-order-code.badge.bg-dark.text-white
             |  không?
+          p#modal-cancel-refund-note.small.text-warning-emphasis.bg-warning-subtle.rounded-3.p-2.mb-3(style="display: none;")
+            i.fas.fa-info-circle.me-1
+            | Đơn này đã thanh toán trực tuyến. Khi hủy, hệ thống sẽ tự động đánh dấu yêu cầu hoàn tiền để cửa hàng xử lý.
           p#modal-cancel-reason-preview.small.fst-italic.text-secondary.bg-light.rounded-3.p-2.mb-3(style="display: none;")
           #modal-cancel-error.alert.alert-danger.small.py-2.mb-3(style="display: none;")
           .d-flex.justify-content-center.gap-2.mt-3
@@ -226,6 +242,10 @@ block scripts
 
           if (modalOrderCode) {
             modalOrderCode.textContent = orderCodeBadge ? orderCodeBadge.textContent.trim() : "";
+          }
+          const modalRefundNote = document.getElementById("modal-cancel-refund-note");
+          if (modalRefundNote) {
+            modalRefundNote.style.display = box && box.dataset.daThanhToan === "true" ? "block" : "none";
           }
           if (modalReasonPreview) {
             if (pendingCancelReason) {

@@ -452,22 +452,21 @@ block scripts
           }
         });
       });
-      let fullCart = [];
-      let cart = [];
-      let subtotal = 0;
-      const shippingFee = 15000;
       const itemsList = document.getElementById("checkout-items-list");
       const subtotalEl = document.getElementById("checkout-subtotal");
       const totalEl = document.getElementById("checkout-total");
       const hiddenInput = document.getElementById("danhSachMonJson");
       const checkoutForm = document.getElementById("checkout-form");
       const btnSubmit = document.getElementById("btn-submit-order");
+
+      const shippingFee = 15000;
+      let subtotal = 0;
+      let tienGiamGiaHienTai = 0;
       const promoCheckboxes = document.querySelectorAll(".promo-checkbox");
       const couponMsg = document.getElementById("coupon-msg");
       const discountRow = document.getElementById("discount-row");
       const discountEl = document.getElementById("checkout-discount");
       const maGiamGiaHidden = document.getElementById("maGiamGiaHidden");
-      let tienGiamGiaHienTai = 0;
 
       function escapeHtmlCk(str) {
         return String(str ?? "")
@@ -477,100 +476,6 @@ block scripts
           .replace(/"/g, "&quot;")
           .replace(/'/g, "&#39;");
       }
-
-      function renderCheckoutCart(choDongBoServer = false) {
-        fullCart = window.docGioHang ? window.docGioHang() : [];
-        cart = fullCart.filter((item) => item.selected !== false);
-        subtotal = 0;
-
-        if (cart.length === 0) {
-          if (choDongBoServer && !window.__chipchipCartSyncDone) {
-            itemsList.innerHTML = `
-              <div class="text-center py-4 text-muted">
-                <div class="spinner-border spinner-border-sm text-danger mb-2" role="status"></div>
-                <p class="mb-0 small">Đang đồng bộ giỏ hàng từ tài khoản của bạn...</p>
-              </div>
-            `;
-            if (btnSubmit) {
-              btnSubmit.disabled = true;
-              btnSubmit.textContent = "Đang tải giỏ hàng...";
-            }
-            return;
-          }
-
-          itemsList.innerHTML = `
-            <div class="text-center py-4 text-muted">
-              <i class="fas fa-drumstick-bite fa-3x mb-3 opacity-50"></i>
-              <p class="mb-3">Giỏ hàng của bạn đang trống!</p>
-              <a href="/thuc-don" class="btn btn-outline-danger btn-sm rounded-pill">Quay lại chọn món</a>
-            </div>
-          `;
-          subtotalEl.textContent = "0đ";
-          totalEl.textContent = "0đ";
-          hiddenInput.value = "[]";
-          if (btnSubmit) {
-            btnSubmit.disabled = true;
-            btnSubmit.textContent = "Chưa có món trong giỏ";
-          }
-          if (promoCheckboxes.length > 0) capNhatKhuyenMai();
-          return;
-        }
-
-        itemsList.innerHTML = "";
-        cart.forEach((item) => {
-          const gia = Number(item.gia) || 0;
-          const soLuong = Number(item.soLuong) || 1;
-          const thanhTien = gia * soLuong;
-          subtotal += thanhTien;
-
-          const safeTen = escapeHtmlCk(item.tenSanPham);
-          const safeAnh = escapeHtmlCk(item.hinhAnh);
-          const safeKp = escapeHtmlCk(item.khauPhan || "Tiêu chuẩn");
-          const safeCay = item.doCay && item.doCay !== "Tiêu chuẩn" ? escapeHtmlCk(item.doCay) : "";
-          const safeGhiChu = item.ghiChu ? escapeHtmlCk(item.ghiChu) : "";
-
-          const row = document.createElement("div");
-          row.className = "d-flex gap-2 gap-sm-3 align-items-center p-2 rounded-3 bg-light flex-shrink-0 w-100 overflow-hidden";
-          const doCayBadge = safeCay
-            ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1">${safeCay}</span>`
-            : "";
-          row.innerHTML = `
-            <img src="${safeAnh}" alt="${safeTen}" class="rounded-3 object-fit-cover flex-shrink-0" style="width: 48px; height: 48px;">
-            <div class="flex-grow-1 min-w-0 overflow-hidden" style="flex: 1 1 0%; min-width: 0;">
-              <h6 class="fw-bold text-dark mb-1 text-truncate small">${safeTen}</h6>
-              <div class="text-muted small d-flex align-items-center flex-wrap gap-1">
-                <span>${safeKp}</span>
-                ${doCayBadge}
-                <span>| x${soLuong}</span>
-              </div>
-              ${safeGhiChu ? `<div class="text-muted fst-italic small text-truncate mt-1" title="${safeGhiChu}"><i class="fas fa-pen me-1"></i>${safeGhiChu}</div>` : ""}
-            </div>
-            <span class="fw-bold text-danger small flex-shrink-0">${thanhTien.toLocaleString("vi-VN")}đ</span>
-          `;
-          itemsList.appendChild(row);
-        });
-
-        subtotalEl.textContent = subtotal.toLocaleString("vi-VN") + "đ";
-        totalEl.textContent = (subtotal + shippingFee).toLocaleString("vi-VN") + "đ";
-        hiddenInput.value = JSON.stringify(cart);
-        if (btnSubmit) {
-          btnSubmit.disabled = false;
-          btnSubmit.innerHTML = `Xác nhận đặt hàng <i class="fas fa-arrow-right ms-2"></i>`;
-        }
-        if (promoCheckboxes.length > 0) {
-          capNhatKhuyenMai();
-        }
-      }
-
-      // 3. Hiệu ứng đổi border khi click chọn phương thức thanh toán
-      document.querySelectorAll(".payment-option").forEach((option) => {
-        option.addEventListener("click", () => {
-          document.querySelectorAll(".payment-option").forEach((o) => o.classList.remove("active"));
-          option.classList.add("active");
-          const radio = option.querySelector("input[type='radio']");
-          if (radio) radio.checked = true;
-        });
-      });
 
       function capNhatKhuyenMai() {
         let tongGiam = 0;
@@ -611,54 +516,177 @@ block scripts
         });
 
         tienGiamGiaHienTai = Math.min(tongGiam, subtotal);
-        maGiamGiaHidden.value = maDaChon.join(",");
+        if (maGiamGiaHidden) maGiamGiaHidden.value = maDaChon.join(",");
 
         if (tienGiamGiaHienTai > 0) {
-          discountRow.style.setProperty("display", "flex", "important");
-          discountEl.textContent = `-${tienGiamGiaHienTai.toLocaleString("vi-VN")}đ`;
+          if (discountRow) discountRow.style.setProperty("display", "flex", "important");
+          if (discountEl) discountEl.textContent = `-${tienGiamGiaHienTai.toLocaleString("vi-VN")}đ`;
           if (couponMsg) {
             couponMsg.style.display = "block";
             couponMsg.className = "small text-success mt-2";
             couponMsg.innerHTML = `<i class="fas fa-check-circle me-1"></i>Đang áp dụng mã <strong>${maDaChon[0]}</strong> (-${tienGiamGiaHienTai.toLocaleString("vi-VN")}đ)`;
           }
         } else {
-          discountRow.style.setProperty("display", "none", "important");
-          discountEl.textContent = "-0đ";
+          if (discountRow) discountRow.style.setProperty("display", "none", "important");
+          if (discountEl) discountEl.textContent = "-0đ";
           if (couponMsg) {
             couponMsg.style.display = "none";
             couponMsg.innerHTML = "";
           }
         }
 
-        const totalMoi = Math.max(0, subtotal + shippingFee - tienGiamGiaHienTai);
-        totalEl.textContent = totalMoi.toLocaleString("vi-VN") + "đ";
+        const totalMoi = Math.max(0, subtotal + (subtotal > 0 ? shippingFee : 0) - tienGiamGiaHienTai);
+        if (totalEl) totalEl.textContent = totalMoi.toLocaleString("vi-VN") + "đ";
       }
 
-      if (promoCheckboxes.length > 0) {
-        promoCheckboxes.forEach((cb) => {
-          cb.addEventListener("change", () => {
-            if (cb.checked) {
-              promoCheckboxes.forEach((other) => {
-                if (other !== cb) other.checked = false;
-              });
-            }
-            capNhatKhuyenMai();
-          });
+      function renderCheckoutEmpty() {
+        subtotal = 0;
+        if (itemsList) {
+          itemsList.innerHTML = `
+            <div class="text-center py-4 text-muted">
+              <i class="fas fa-drumstick-bite fa-3x mb-3 opacity-50"></i>
+              <p class="mb-3">Giỏ hàng của bạn đang trống!</p>
+              <a href="/thuc-don" class="btn btn-outline-danger btn-sm rounded-pill">Quay lại chọn món</a>
+            </div>
+          `;
+        }
+        if (subtotalEl) subtotalEl.textContent = "0đ";
+        if (totalEl) totalEl.textContent = "0đ";
+        if (hiddenInput) hiddenInput.value = "[]";
+        if (btnSubmit) {
+          btnSubmit.disabled = true;
+          btnSubmit.textContent = "Chưa có món trong giỏ";
+        }
+        capNhatKhuyenMai();
+      }
+
+      function renderCheckoutLoading() {
+        if (itemsList) {
+          itemsList.innerHTML = `
+            <div class="text-center py-4 text-muted">
+              <div class="spinner-border spinner-border-sm text-danger mb-2" role="status"></div>
+              <p class="small mb-0">Đang đồng bộ giỏ hàng của bạn...</p>
+            </div>
+          `;
+        }
+        if (btnSubmit) {
+          btnSubmit.disabled = true;
+          btnSubmit.textContent = "Đang đồng bộ giỏ hàng...";
+        }
+      }
+
+      function renderCheckoutCart() {
+        const fullCart = window.docGioHang ? window.docGioHang() : [];
+        const cart = fullCart.filter((item) => item.selected !== false);
+
+        if (cart.length === 0) {
+          renderCheckoutEmpty();
+          return;
+        }
+
+        subtotal = 0;
+        if (itemsList) itemsList.innerHTML = "";
+
+        cart.forEach((item) => {
+          const gia = Number(item.gia) || 0;
+          const soLuong = Number(item.soLuong) || 1;
+          const thanhTien = gia * soLuong;
+          subtotal += thanhTien;
+
+          const safeTen = escapeHtmlCk(item.tenSanPham);
+          const safeAnh = escapeHtmlCk(item.hinhAnh);
+          const safeKp = escapeHtmlCk(item.khauPhan || "Tiêu chuẩn");
+          const safeCay = item.doCay && item.doCay !== "Tiêu chuẩn" ? escapeHtmlCk(item.doCay) : "";
+          const safeGhiChu = item.ghiChu ? escapeHtmlCk(item.ghiChu) : "";
+
+          const row = document.createElement("div");
+          row.className = "d-flex gap-2 gap-sm-3 align-items-center p-2 rounded-3 bg-light flex-shrink-0 w-100 overflow-hidden";
+          const doCayBadge = safeCay
+            ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1">${safeCay}</span>`
+            : "";
+          row.innerHTML = `
+            <img src="${safeAnh}" alt="${safeTen}" class="rounded-3 object-fit-cover flex-shrink-0" style="width: 48px; height: 48px;">
+            <div class="flex-grow-1 min-w-0 overflow-hidden" style="flex: 1 1 0%; min-width: 0;">
+              <h6 class="fw-bold text-dark mb-1 text-truncate small">${safeTen}</h6>
+              <div class="text-muted small d-flex align-items-center flex-wrap gap-1">
+                <span>${safeKp}</span>
+                ${doCayBadge}
+                <span>| x${soLuong}</span>
+              </div>
+              ${safeGhiChu ? `<div class="text-muted fst-italic small text-truncate mt-1" title="${safeGhiChu}"><i class="fas fa-pen me-1"></i>${safeGhiChu}</div>` : ""}
+            </div>
+            <span class="fw-bold text-danger small flex-shrink-0">${thanhTien.toLocaleString("vi-VN")}đ</span>
+          `;
+          if (itemsList) itemsList.appendChild(row);
         });
+
+        const total = subtotal + shippingFee;
+        if (subtotalEl) subtotalEl.textContent = subtotal.toLocaleString("vi-VN") + "đ";
+        if (totalEl) totalEl.textContent = total.toLocaleString("vi-VN") + "đ";
+        if (hiddenInput) hiddenInput.value = JSON.stringify(cart);
+        if (btnSubmit) {
+          btnSubmit.disabled = false;
+          btnSubmit.innerHTML = `Xác nhận đặt hàng <i class="fas fa-arrow-right ms-2"></i>`;
+        }
+
+        capNhatKhuyenMai();
       }
 
-      // Render giỏ hàng ngay (nếu local trống và đang chờ đồng bộ server thì hiển thị trạng thái chờ)
-      renderCheckoutCart(true);
-
-      // Khi layout.js đồng bộ xong giỏ hàng từ MongoDB -> render lại trang thanh toán ngay
-      window.addEventListener("chipchip:cart-synced", () => {
-        renderCheckoutCart(false);
+      // Gắn sự kiện thanh toán & khuyến mãi 1 lần duy nhất
+      document.querySelectorAll(".payment-option").forEach((option) => {
+        option.addEventListener("click", () => {
+          document.querySelectorAll(".payment-option").forEach((o) => o.classList.remove("active"));
+          option.classList.add("active");
+          const radio = option.querySelector("input[type='radio']");
+          if (radio) radio.checked = true;
+        });
       });
+
+      promoCheckboxes.forEach((cb) => {
+        cb.addEventListener("change", () => {
+          if (cb.checked) {
+            promoCheckboxes.forEach((other) => {
+              if (other !== cb) other.checked = false;
+            });
+          }
+          capNhatKhuyenMai();
+        });
+      });
+
+      // Chờ sự kiện chipchip:cart-synced trước khi kết luận giỏ trống trên thiết bị mới
+      const coDangNhap = Boolean(document.body && document.body.dataset && document.body.dataset.userId);
+      const cartLocalBanDau = window.docGioHang ? window.docGioHang().filter((item) => item.selected !== false) : [];
+      if (coDangNhap && !window.chipchipCartSyncDone && cartLocalBanDau.length === 0) {
+        renderCheckoutLoading();
+        const syncFallback = setTimeout(() => {
+          if (!window.chipchipCartSyncDone) {
+            renderCheckoutCart();
+          }
+        }, 4000);
+        window.addEventListener(
+          "chipchip:cart-synced",
+          () => {
+            clearTimeout(syncFallback);
+            renderCheckoutCart();
+          },
+          { once: true }
+        );
+      } else {
+        renderCheckoutCart();
+        if (coDangNhap) {
+          window.addEventListener("chipchip:cart-synced", () => {
+            renderCheckoutCart();
+          });
+        }
+      }
 
       // 4. Xử lý Submit Form bằng Fetch AJAX
       checkoutForm.addEventListener("submit", async (e) => {
         e.preventDefault();
-        if (cart.length === 0) {
+        const fullCartHienTai = window.docGioHang ? window.docGioHang() : [];
+        const selectedHienTai = fullCartHienTai.filter((item) => item.selected !== false);
+        if (selectedHienTai.length === 0) {
+          renderCheckoutEmpty();
           Swal.fire({
             icon: "warning",
             title: "Giỏ hàng trống",
@@ -667,6 +695,7 @@ block scripts
           });
           return;
         }
+        if (hiddenInput) hiddenInput.value = JSON.stringify(selectedHienTai);
 
         if (dungDiaChiMoi()) {
           dongBoDiaChiDayDu();
@@ -732,7 +761,7 @@ block scripts
           }
 
           // Chỉ xóa các món đã được chọn thanh toán, giữ lại các món chưa chọn trong giỏ
-          const remainingCart = fullCart.filter((item) => item.selected === false);
+          const remainingCart = fullCartHienTai.filter((item) => item.selected === false);
           if (window.luuGioHang) {
             window.luuGioHang(remainingCart);
           }

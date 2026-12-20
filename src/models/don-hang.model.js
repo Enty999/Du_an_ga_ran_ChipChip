@@ -132,7 +132,7 @@ const soDoDonHang = new mongoose.Schema(
     // Trạng thái thanh toán
     trangThaiThanhToan: {
       type: String,
-      enum: ["chua-thanh-toan", "da-thanh-toan"],
+      enum: ["chua-thanh-toan", "da-thanh-toan", "hoan-tien"],
       default: "chua-thanh-toan",
     },
     // Trạng thái xử lý và giao đơn hàng:

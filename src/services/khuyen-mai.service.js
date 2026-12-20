@@ -197,6 +197,55 @@ class KhuyenMaiService {
   }
 
   /**
+   * Giữ chỗ nguyên tử 1 lượt sử dụng voucher (chặn race condition vượt trần soLuong)
+   */
+  async giuLuotSuDung(voucherId) {
+    if (!voucherId) return null;
+    const homNay = new Date();
+    const voucher = await KhuyenMai.findOneAndUpdate(
+      {
+        _id: voucherId,
+        trangThai: "hoat-dong",
+        $and: [
+          {
+            $or: [
+              { ngayBatDau: null },
+              { ngayBatDau: { $exists: false } },
+              { ngayBatDau: { $lte: homNay } },
+            ],
+          },
+          {
+            $or: [
+              { ngayKetThuc: null },
+              { ngayKetThuc: { $exists: false } },
+              { ngayKetThuc: { $gte: homNay } },
+            ],
+          },
+          {
+            $or: [
+              { soLuong: null },
+              { soLuong: { $exists: false } },
+              { soLuong: { $lte: 0 } },
+              { $expr: { $lt: [{ $ifNull: ["$daSuDung", 0] }, "$soLuong"] } },
+            ],
+          },
+        ],
+      },
+      { $inc: { daSuDung: 1 } },
+      { returnDocument: "after" }
+    );
+
+    if (voucher && voucher.soLuong > 0 && voucher.daSuDung >= voucher.soLuong) {
+      await KhuyenMai.updateOne(
+        { _id: voucher._id, trangThai: "hoat-dong" },
+        { $set: { trangThai: "het-han" } }
+      );
+    }
+
+    return voucher;
+  }
+
+  /**
    * Hoàn lại 1 lượt sử dụng voucher khi đơn hàng bị hủy/xóa hoặc đặt hàng thất bại
    * Nếu mã trước đó chuyển sang 'het-han' chỉ vì hết lượt và hiện vẫn còn hạn sử dụng -> tự động mở lại 'hoat-dong'
    */
@@ -217,9 +266,10 @@ class KhuyenMaiService {
     const conLuot = !kmSauHoan.soLuong || kmSauHoan.soLuong <= 0 || kmSauHoan.daSuDung < kmSauHoan.soLuong;
 
     if (kmSauHoan.trangThai === "het-han" && conHan && conLuot) {
-      await KhuyenMai.updateOne(
+      return await KhuyenMai.findOneAndUpdate(
         { _id: kmSauHoan._id, trangThai: "het-han" },
-        { $set: { trangThai: "hoat-dong" } }
+        { $set: { trangThai: "hoat-dong" } },
+        { returnDocument: "after" }
       );
     }
 

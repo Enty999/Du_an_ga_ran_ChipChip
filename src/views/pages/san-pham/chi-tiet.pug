@@ -157,13 +157,13 @@ block content
         - const giaBanCoBan = coKhuyenMai ? sanPham.giaKhuyenMai : sanPham.giaGoc
         - const giaKhoiDau = bienTheAdmin.length > 0 ? Number(bienTheAdmin[0].gia || giaBanCoBan) : giaBanCoBan
         - const phanTramGiam = coKhuyenMai ? Math.round(((sanPham.giaGoc - sanPham.giaKhuyenMai) / sanPham.giaGoc) * 100) : 0
-        .d-flex.align-items-baseline.gap-3.p-3.rounded-4.mb-4(style="background-color: #fbf8f5;")
+        .d-flex.align-items-center.flex-wrap.gap-2.gap-sm-3.p-3.rounded-4.mb-4(style="background-color: #fbf8f5;")
           span.fs-2.fw-bold(style="color: #b02d21;")#price-display
             = giaKhoiDau.toLocaleString('vi-VN') + 'đ'
           if coKhuyenMai && bienTheAdmin.length === 0
             span.fs-5.text-muted.text-decoration-line-through#original-price-display
               = sanPham.giaGoc.toLocaleString('vi-VN') + 'đ'
-            span.badge.bg-danger.rounded-pill Tiết kiệm #{phanTramGiam}%
+            span.badge.bg-danger.rounded-pill.flex-shrink-0 Tiết kiệm #{phanTramGiam}%
 
         //- Chọn khẩu phần / kích cỡ (chỉ hiện khi Admin có cài đặt)
         - const danhMucSlug = sanPham.maDanhMuc ? (sanPham.maDanhMuc.slug || '') : ''
@@ -223,10 +223,12 @@ block content
                 i.fas.fa-ban.me-2
                 span Tạm hết hàng / Ngừng phục vụ
             else
-              button.btn.btn-chipchip-red.btn-lg.fw-bold.rounded-pill.flex-grow-1.product-detail-add-btn#btn-add-to-cart(type="button")
-                i.fas.fa-shopping-bag.me-2
-                span#btn-cart-text
-                  | Thêm vào giỏ hàng - #{ giaKhoiDau.toLocaleString('vi-VN') }đ
+              button.btn.btn-chipchip-red.fw-bold.rounded-pill.flex-grow-1.product-detail-add-btn.py-2.px-4#btn-add-to-cart(type="button")
+                .d-flex.flex-column.align-items-center.lh-sm
+                  span
+                    i.fas.fa-shopping-bag.me-2
+                    | Thêm vào giỏ hàng
+                  span#btn-cart-price.mt-1(style="font-size: 0.92rem; opacity: 0.95;")= giaKhoiDau.toLocaleString('vi-VN') + 'đ'
 
         if cuaHang && cuaHang.camKetChatLuong
           p.text-muted.text-center(style="font-size: 11px;")
@@ -281,7 +283,7 @@ block scripts
 
       const priceDisplay = document.getElementById("price-display");
       const originalPriceDisplay = document.getElementById("original-price-display");
-      const btnCartText = document.getElementById("btn-cart-text");
+      const btnCartPrice = document.getElementById("btn-cart-price");
       const qtyInput = document.getElementById("qty-input");
 
       function updateTotalPrice() {
@@ -292,7 +294,7 @@ block scripts
           const originalTotal = currentOriginalPrice * quantity;
           originalPriceDisplay.textContent = originalTotal.toLocaleString("vi-VN") + "đ";
         }
-        if (btnCartText) btnCartText.textContent = `Thêm vào giỏ hàng - ${formatted}`;
+        if (btnCartPrice) btnCartPrice.textContent = formatted;
       }
 
       // Đồng bộ giá với biến thể đang active mặc định (nếu có)

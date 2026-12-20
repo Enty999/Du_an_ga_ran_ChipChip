@@ -1,7 +1,6 @@
 // Service Đơn Hàng: Xử lý nghiệp vụ đặt món, quản lý tiến trình và hoàn kho tự động
 const DonHang = require("../models/don-hang.model");
 const SanPham = require("../models/san-pham.model");
-const KhuyenMai = require("../models/khuyen-mai.model");
 const khuyenMaiService = require("./khuyen-mai.service");
 const { taoMaDonHang, dinhDangTien } = require("../utils/dinh-dang.util");
 const { phatThongBaoAdmin } = require("../config/socket.config");
@@ -154,40 +153,75 @@ class DonHangService {
       capNhat.trangThaiThanhToan = "da-thanh-toan";
     }
 
-    // 2. Hoàn lại tồn kho, giảm số lượng đã bán (không âm) & hoàn lượt dùng voucher nếu đơn chuyển sang "da-huy"
-    if (trangThaiDonHang && trangThaiCu !== "da-huy" && trangThaiDonHang === "da-huy") {
-      // Nếu đơn đã thanh toán trước đó (VD: VietQR/SePay) -> tự động gắn đánh dấu cần hoàn tiền trong ghi chú nội bộ
-      if (donHienTai.trangThaiThanhToan === "da-thanh-toan") {
+    // 2. Xử lý chuyển sang "da-huy" nguyên tử để tránh hoàn kho/voucher 2 lần khi có request đồng thời
+    const dangHuyDon = Boolean(trangThaiDonHang && trangThaiCu !== "da-huy" && trangThaiDonHang === "da-huy");
+    let donSau = null;
+
+    if (dangHuyDon) {
+      // Nếu đơn đã thanh toán (VD: VietQR/SePay) thì tự động đánh dấu cần hoàn tiền
+      if (donHienTai.trangThaiThanhToan === "da-thanh-toan" && !trangThaiThanhToan) {
+        capNhat.trangThaiThanhToan = "hoan-tien";
+        const ghiChuGoc = (capNhat.ghiChu !== undefined ? capNhat.ghiChu : (donHienTai.ghiChu || "")).trim();
         const nhanHoanTien = `[CẦN HOÀN TIỀN: ${dinhDangTien(donHienTai.tongThanhToan || 0)}]`;
-        const ghiChuHienCo = capNhat.ghiChu !== undefined ? capNhat.ghiChu : (donHienTai.ghiChu || "");
-        if (!ghiChuHienCo.includes("[CẦN HOÀN TIỀN")) {
-          capNhat.ghiChu = ghiChuHienCo ? `${ghiChuHienCo} | ${nhanHoanTien}` : nhanHoanTien;
+        if (!ghiChuGoc.includes("[CẦN HOÀN TIỀN")) {
+          capNhat.ghiChu = ghiChuGoc ? `${ghiChuGoc} | ${nhanHoanTien}` : nhanHoanTien;
         }
       }
 
+      donSau = await DonHang.findOneAndUpdate(
+        { _id: id, trangThaiDonHang: { $ne: "da-huy" } },
+        { $set: capNhat },
+        { returnDocument: "after" }
+      ).lean();
+
+      if (!donSau) {
+        throw new Error("Đơn hàng đã bị hủy trước đó — không thể hủy lặp lại!");
+      }
+
+      // Hoàn lại tồn kho và giảm số lượng đã bán (nguyên tử, không âm)
       for (const item of donHienTai.danhSachMon || []) {
-        if (item.maSanPham) {
-          const sp = await SanPham.findById(item.maSanPham);
-          if (sp) {
-            const tonMoi = (sp.soLuongTon || 0) + (item.soLuong || 0);
-            const daBanMoi = Math.max(0, (sp.daBan || 0) - (item.soLuong || 0));
-            await SanPham.findByIdAndUpdate(sp._id, {
-              $set: {
-                soLuongTon: tonMoi,
-                daBan: daBanMoi,
-                ...(sp.trangThai === "het-hang" && tonMoi > 0 ? { trangThai: "dang-ban" } : {}),
+        if (item.maSanPham && item.soLuong > 0) {
+          const sl = Number(item.soLuong) || 0;
+          const spSau = await SanPham.findOneAndUpdate(
+            { _id: item.maSanPham },
+            [
+              {
+                $set: {
+                  soLuongTon: { $add: [{ $ifNull: ["$soLuongTon", 0] }, sl] },
+                  daBan: { $max: [0, { $subtract: [{ $ifNull: ["$daBan", 0] }, sl] }] },
+                  trangThai: {
+                    $cond: [
+                      {
+                        $and: [
+                          { $eq: ["$trangThai", "het-hang"] },
+                          { $gt: [{ $add: [{ $ifNull: ["$soLuongTon", 0] }, sl] }, 0] },
+                        ],
+                      },
+                      "dang-ban",
+                      "$trangThai",
+                    ],
+                  },
+                },
               },
-            });
+            ],
+            { returnDocument: "after", updatePipeline: true }
+          );
+          if (!spSau) {
+            await SanPham.findByIdAndUpdate(item.maSanPham, {
+              $inc: { soLuongTon: sl },
+            }).catch(() => {});
           }
         }
       }
+
+      // Hoàn lượt dùng voucher và tự mở lại "hoat-dong" nếu còn hạn & còn lượt
       if (donHienTai.maGiamGia) {
         await khuyenMaiService.hoanLuotSuDung(donHienTai.maGiamGia).catch(() => {});
       }
       await this.dongBoTopBanChay();
+    } else {
+      donSau = await DonHang.findByIdAndUpdate(id, { $set: capNhat }, { returnDocument: "after" }).lean();
     }
-
-    const donSau = await DonHang.findByIdAndUpdate(id, capNhat, { returnDocument: "after" }).lean();
 
     if (donSau) {
       const nhanMoi = NHAN_TRANG_THAI_DON[donSau.trangThaiDonHang] || donSau.trangThaiDonHang;
@@ -430,28 +464,51 @@ class DonHangService {
    * Xóa đơn hàng (Chặn xóa đơn đã giao thành công; nếu đơn chưa hủy thì hoàn lại tồn kho trước khi xóa)
    */
   async xoa(id) {
-    const don = await DonHang.findById(id);
-    if (!don) {
+    const donCheck = await DonHang.findById(id).select("trangThaiDonHang").lean();
+    if (!donCheck) {
       throw new Error("Không tìm thấy đơn hàng cần xóa!");
     }
-    if (don.trangThaiDonHang === "da-giao") {
+    if (donCheck.trangThaiDonHang === "da-giao") {
       throw new Error("Không thể xóa đơn hàng đã giao thành công để bảo toàn báo cáo doanh thu!");
     }
+
+    // Xóa nguyên tử trước khi hoàn kho/voucher để chặn xóa đồng thời gây hoàn kho 2 lần
+    const don = await DonHang.findOneAndDelete({
+      _id: id,
+      trangThaiDonHang: { $ne: "da-giao" },
+    });
+    if (!don) {
+      throw new Error("Đơn hàng đã bị xóa hoặc đã giao thành công!");
+    }
+
     if (don.trangThaiDonHang !== "da-huy") {
       for (const item of don.danhSachMon || []) {
-        if (item.maSanPham) {
-          const sp = await SanPham.findById(item.maSanPham);
-          if (sp) {
-            const tonMoi = (sp.soLuongTon || 0) + (item.soLuong || 0);
-            const daBanMoi = Math.max(0, (sp.daBan || 0) - (item.soLuong || 0));
-            await SanPham.findByIdAndUpdate(sp._id, {
-              $set: {
-                soLuongTon: tonMoi,
-                daBan: daBanMoi,
-                ...(sp.trangThai === "het-hang" && tonMoi > 0 ? { trangThai: "dang-ban" } : {}),
+        if (item.maSanPham && item.soLuong > 0) {
+          const sl = Number(item.soLuong) || 0;
+          await SanPham.findOneAndUpdate(
+            { _id: item.maSanPham },
+            [
+              {
+                $set: {
+                  soLuongTon: { $add: [{ $ifNull: ["$soLuongTon", 0] }, sl] },
+                  daBan: { $max: [0, { $subtract: [{ $ifNull: ["$daBan", 0] }, sl] }] },
+                  trangThai: {
+                    $cond: [
+                      {
+                        $and: [
+                          { $eq: ["$trangThai", "het-hang"] },
+                          { $gt: [{ $add: [{ $ifNull: ["$soLuongTon", 0] }, sl] }, 0] },
+                        ],
+                      },
+                      "dang-ban",
+                      "$trangThai",
+                    ],
+                  },
+                },
               },
-            });
-          }
+            ],
+            { updatePipeline: true }
+          );
         }
       }
       if (don.maGiamGia) {
@@ -459,7 +516,7 @@ class DonHangService {
       }
       await this.dongBoTopBanChay();
     }
-    return await DonHang.findByIdAndDelete(id);
+    return don;
   }
 }
 

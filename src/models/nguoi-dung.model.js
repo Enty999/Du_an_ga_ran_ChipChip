@@ -111,8 +111,8 @@ const soDoNguoiDung = new mongoose.Schema(
 
 // Middleware Mongoose (pre-hook): Chạy tự động trước mỗi lần lưu (save) tài liệu vào cơ sở dữ liệu
 soDoNguoiDung.pre("save", async function () {
-  // Nếu trường mật khẩu không bị thay đổi (ví dụ: chỉ sửa họ tên hoặc email), bỏ qua việc mã hóa lại
-  if (!this.isModified("password")) return;
+  // Bỏ qua nếu mật khẩu không đổi hoặc đã được băm sẵn trước đó (VD: từ MaOTP)
+  if (!this.isModified("password") || this.$locals?.passwordDaBam) return;
 
   // Nếu mật khẩu đã được băm bcrypt sẵn (VD: chuyển từ bản ghi MaOTP đã hash) -> không băm kép
   if (typeof this.password === "string" && /^\$2[aby]\$\d{2}\$.{53}$/.test(this.password)) {

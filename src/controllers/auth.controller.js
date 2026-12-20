@@ -173,13 +173,15 @@ const xuLiXacNhanOTP = async (req, res) => {
     const daTonTai = await NguoiDung.findOne({ email: emailSach });
     if (!daTonTai) {
       // Tạo tài khoản chính thức qua Mongoose Model chuẩn (áp dụng đầy đủ schema defaults & chuẩn hóa; pre-save tự bỏ qua băm kép)
-      await NguoiDung.create({
+      const nguoiDungMoi = new NguoiDung({
         hoTen: maOTPStored.hoTen,
         email: emailSach,
         password: maOTPStored.password,
         vaiTro: "khach-hang",
         trangThai: "hoat-dong",
       });
+      nguoiDungMoi.$locals.passwordDaBam = true;
+      await nguoiDungMoi.save();
     }
 
     // Xóa bản ghi OTP sau khi sử dụng thành công

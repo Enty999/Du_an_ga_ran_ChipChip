@@ -376,6 +376,8 @@ function luuGioHang(cart, key = layCartStorageKey(), skipRemoteSync = false) {
   }
 }
 
+window.chipchipCartSyncDone = false;
+
 async function dongBoGioHangTheoTaiKhoan() {
   // Dọn key cũ dùng chung giữa mọi tài khoản để tránh rò rỉ giỏ hàng
   if (localStorage.getItem("chipchip_cart") !== null) {
@@ -384,11 +386,13 @@ async function dongBoGioHangTheoTaiKhoan() {
 
   const userId = layUserIdHienTai();
   if (!userId) {
+    window.chipchipCartSyncDone = true;
     window.__chipchipCartSyncDone = true;
     window.dispatchEvent(new CustomEvent("chipchip:cart-synced", { detail: docGioHang() }));
     return;
   }
 
+  window.chipchipCartSyncDone = false;
   window.__chipchipCartSyncDone = false;
   const userKey = `chipchip_cart_${userId}`;
   const guestCart = docGioHang(CART_GUEST_KEY);
@@ -416,18 +420,18 @@ async function dongBoGioHangTheoTaiKhoan() {
         } else {
           luuGioHang(finalCart, userKey, true);
         }
-
-        capNhatBadgeGioHang();
-        const cartEl = document.getElementById("cartOffcanvas");
-        if (cartEl && cartEl.classList.contains("show")) {
-          hienThiGioHangDrawer();
-        }
       }
     }
   } catch (err) {
     console.error("Lỗi đồng bộ giỏ hàng từ server:", err);
   } finally {
+    window.chipchipCartSyncDone = true;
     window.__chipchipCartSyncDone = true;
+    capNhatBadgeGioHang();
+    const cartEl = document.getElementById("cartOffcanvas");
+    if (cartEl && cartEl.classList.contains("show")) {
+      hienThiGioHangDrawer();
+    }
     window.dispatchEvent(new CustomEvent("chipchip:cart-synced", { detail: finalCart }));
   }
 }

@@ -13,6 +13,7 @@ block content
                 img.rounded-circle.mb-3.object-fit-cover(
                   src=nguoiDung.anhDaiDien,
                   alt=tenHienThi,
+                  referrerpolicy="no-referrer",
                   style="width: 80px; height: 80px; box-shadow: 0 4px 12px rgba(234, 88, 12, 0.25);",
                   onerror="this.style.display='none'; if (this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';"
                 )
@@ -27,9 +28,7 @@ block content
               h5.fw-bold.mb-1= tenHienThi
               p.text-muted.small.mb-2= nguoiDung.email
 
-              span.badge.rounded-pill.px-3.py-2.text-white(style="background-color: #ea580c;")
-                i.fas.fa-crown.me-1
-                | Thành viên ChipChip VIP
+
 
           //- Menu chuyển hướng nhanh giữa các trang tài khoản
           .list-group.shadow-sm.rounded-4.border-0.overflow-hidden
