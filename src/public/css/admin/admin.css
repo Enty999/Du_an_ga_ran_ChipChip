@@ -2654,6 +2654,41 @@ select.form-control-custom option:disabled {
   margin: 0 !important;
 }
 
+.bb-date-range-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #FAF6F1;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1.5px solid #DFD3C7;
+}
+
+.bb-date-input-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #8D7B6F;
+  font-size: 12px;
+}
+
+.bb-date-input {
+  border: none;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 600;
+  color: #4A3E3D;
+  outline: none;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.bb-date-sep {
+  color: #A89A8E;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .order-filter-reset-btn {
   display: inline-flex;
   align-items: center;
