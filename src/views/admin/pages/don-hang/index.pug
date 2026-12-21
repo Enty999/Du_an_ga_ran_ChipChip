@@ -25,15 +25,51 @@ block content
             | #{thongKeNhanh.daThanhToan} đã trả
 
   //- ========================================================
-  //- 2. BỘ LỌC TỰ ĐỘNG REALTIME (CHUẨN BATHBOOM - KHÔNG DÙNG NÚT LỌC)
+  //- 2. BỘ LỌC THÔNG MINH REALTIME (MỐC THỜI GIAN + TỪ KHÓA + TRẠNG THÁI)
   //- ========================================================
-  .filter-card-compact
+  .filter-card-compact.order-smart-filter-card
+    //- Hàng 1: Mốc thời gian nhanh (Hôm nay, Hôm qua, 7 ngày, 30 ngày, Tháng này + Chọn ngày)
+    .order-time-filter-bar
+      .order-time-presets
+        span.order-time-label
+          i.fa-solid.fa-calendar-days(style="color: #C98F91;")
+          | Thời gian:
+        button.order-time-chip(type="button", data-time-preset="tat-ca", class=(!boLoc.khoangThoiGian || boLoc.khoangThoiGian === 'tat-ca') && !boLoc.tuNgay && !boLoc.denNgay ? 'is-active' : '', onclick="window.chonMocThoiGianDon('tat-ca')")
+          | Tất cả
+        button.order-time-chip(type="button", data-time-preset="hom-nay", class=boLoc.khoangThoiGian === 'hom-nay' ? 'is-active' : '', onclick="window.chonMocThoiGianDon('hom-nay')")
+          | Hôm nay
+          span.order-time-chip-count#countDonHomNay 0
+        button.order-time-chip(type="button", data-time-preset="hom-qua", class=boLoc.khoangThoiGian === 'hom-qua' ? 'is-active' : '', onclick="window.chonMocThoiGianDon('hom-qua')")
+          | Hôm qua
+          span.order-time-chip-count#countDonHomQua 0
+        button.order-time-chip(type="button", data-time-preset="7-ngay", class=boLoc.khoangThoiGian === '7-ngay' ? 'is-active' : '', onclick="window.chonMocThoiGianDon('7-ngay')")
+          | 7 ngày qua
+        button.order-time-chip(type="button", data-time-preset="30-ngay", class=boLoc.khoangThoiGian === '30-ngay' ? 'is-active' : '', onclick="window.chonMocThoiGianDon('30-ngay')")
+          | 30 ngày qua
+        button.order-time-chip(type="button", data-time-preset="thang-nay", class=boLoc.khoangThoiGian === 'thang-nay' ? 'is-active' : '', onclick="window.chonMocThoiGianDon('thang-nay')")
+          | Tháng này
+
+      .order-time-range-group
+        .bb-date-range-picker.order-date-range-picker
+          .bb-date-input-wrap
+            i.fa-regular.fa-calendar
+            input#realtime-from-date-order.bb-date-input(type="date", value=boLoc.tuNgay || '', title="Từ ngày", onchange="window.locDonTheoKhoangNgay()")
+          span.bb-date-sep &rarr;
+          .bb-date-input-wrap
+            i.fa-regular.fa-calendar-check
+            input#realtime-to-date-order.bb-date-input(type="date", value=boLoc.denNgay || '', title="Đến ngày", onchange="window.locDonTheoKhoangNgay()")
+        button#btnResetLocDon.order-filter-reset-btn(type="button", style="display: none;", onclick="window.xoaToanBoBoLocDon()", title="Xóa toàn bộ bộ lọc")
+          i.fa-solid.fa-rotate-left
+          span Đặt lại
+
+    //- Hàng 2: Tìm kiếm từ khóa + Trạng thái đơn + Thanh toán + Bộ đếm
     .realtime-filter-wrap
       //- Tìm kiếm realtime
       .realtime-search-box
         i.fa-solid.fa-magnifying-glass.realtime-search-icon
         input#realtime-search-order.realtime-search-input(
           type="text",
+          value=boLoc.tuKhoa || '',
           placeholder="Gõ từ khóa để lọc mã đơn #HD, tên khách, SĐT, địa chỉ, món ăn..."
         )
         button#realtime-clear-order.realtime-search-clear(type="button", title="Xóa từ khóa") &times;
@@ -41,25 +77,28 @@ block content
       //- Lọc theo Trạng thái đơn realtime
       div(style="min-width: 175px;")
         select#realtime-status-order.realtime-select(data-filter-key="trangthaidh", style="width: 100%;")
-          option(value="tat-ca") -- Trạng thái đơn --
-          option(value="cho-xac-nhan") 🟠 Chờ duyệt
-          option(value="da-xac-nhan") 🔵 Đã nhận
-          option(value="dang-che-bien") 🟣 Đang chiên gà
-          option(value="dang-giao") 🚚 Đang giao hàng
-          option(value="da-giao") 🟢 Hoàn tất đơn
-          option(value="da-huy") 🔴 Đã hủy đơn
+          option(value="tat-ca", selected=boLoc.trangThaiDonHang === 'tat-ca') -- Trạng thái đơn --
+          option(value="cho-xac-nhan", selected=boLoc.trangThaiDonHang === 'cho-xac-nhan') 🟠 Chờ duyệt
+          option(value="da-xac-nhan", selected=boLoc.trangThaiDonHang === 'da-xac-nhan') 🔵 Đã nhận
+          option(value="dang-che-bien", selected=boLoc.trangThaiDonHang === 'dang-che-bien') 🟣 Đang chiên gà
+          option(value="dang-giao", selected=boLoc.trangThaiDonHang === 'dang-giao') 🚚 Đang giao hàng
+          option(value="da-giao", selected=boLoc.trangThaiDonHang === 'da-giao') 🟢 Hoàn tất đơn
+          option(value="da-huy", selected=boLoc.trangThaiDonHang === 'da-huy') 🔴 Đã hủy đơn
 
       //- Lọc theo Thanh toán realtime
       div(style="min-width: 165px;")
         select#realtime-payment-order.realtime-select(data-filter-key="trangthaitt", style="width: 100%;")
-          option(value="tat-ca") -- Thanh toán --
-          option(value="chua-thanh-toan") ⏳ Chưa thanh toán
-          option(value="da-thanh-toan") 💳 Đã thanh toán
+          option(value="tat-ca", selected=boLoc.trangThaiThanhToan === 'tat-ca') -- Thanh toán --
+          option(value="chua-thanh-toan", selected=boLoc.trangThaiThanhToan === 'chua-thanh-toan') ⏳ Chưa thanh toán
+          option(value="da-thanh-toan", selected=boLoc.trangThaiThanhToan === 'da-thanh-toan') 💳 Đã thanh toán
 
       //- Huy hiệu đếm realtime
       span#realtime-count-order.realtime-count-badge
         i.fa-solid.fa-filter(style="font-size: 10px; color: #8E9F8E;")
         | Đang hiển thị
+
+    //- Hàng 3: Tóm tắt thông minh theo bộ lọc đang chọn (tự động hiện khi lọc)
+    #orderFilterSummaryStrip.order-filter-summary-strip(style="display: none;")
 
   //- ========================================================
   //- 3. BẢNG DANH SÁCH ĐƠN HÀNG (VIỀN CỰC ĐẬM CHUẨN BATHBOOM)
@@ -82,7 +121,14 @@ block content
           if orders && orders.length > 0
             each don in orders
               - const isHuy = don.trangThaiDonHang === 'da-huy';
-              tr(class=isHuy ? 'row-disabled is-disabled' : '', data-trangthaidh=don.trangThaiDonHang, data-trangthaitt=don.trangThaiThanhToan)
+              - const ngayIsoVN = typeof dinhDangNgayIsoVN === 'function' ? dinhDangNgayIsoVN(don.createdAt) : '';
+              tr(
+                class=isHuy ? 'row-disabled is-disabled' : '',
+                data-trangthaidh=don.trangThaiDonHang,
+                data-trangthaitt=don.trangThaiThanhToan,
+                data-ngay-vn=ngayIsoVN,
+                data-tongtien=Number(don.tongThanhToan || 0)
+              )
                 //- 1. Mã đơn
                 td(style="text-align: center; font-weight: 700; color: #8E9F8E;")
                   | ##{don.maDonHang}
@@ -318,25 +364,302 @@ block content
             i.fa-solid.fa-arrows-rotate
             span Cập nhật trạng thái
 
-  //- Script điều khiển Modal Đơn Hàng & Realtime Filter
+  //- Script điều khiển Modal Đơn Hàng & Bộ Lọc Thông Minh Realtime
   script.
-    document.addEventListener("DOMContentLoaded", () => {
-      if (window.initRealtimeTableFilter) {
-        window.initRealtimeTableFilter({
-          tableSelector: ".table-custom",
-          searchInputId: "realtime-search-order",
-          clearBtnId: "realtime-clear-order",
-          selectIds: ["realtime-status-order", "realtime-payment-order"],
-          countBadgeId: "realtime-count-order",
+    (function () {
+      const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+      let mocThoiGianHienTai = !{JSON.stringify(boLoc.khoangThoiGian || 'tat-ca')};
+
+      // Lấy chuỗi ngày YYYY-MM-DD chuẩn múi giờ Việt Nam (UTC+7)
+      function layNgayIsoVN(lechNgay = 0) {
+        const vnNow = new Date(Date.now() + VN_OFFSET_MS);
+        const target = new Date(Date.UTC(
+          vnNow.getUTCFullYear(),
+          vnNow.getUTCMonth(),
+          vnNow.getUTCDate() + Number(lechNgay || 0)
+        ));
+        const y = target.getUTCFullYear();
+        const m = String(target.getUTCMonth() + 1).padStart(2, "0");
+        const d = String(target.getUTCDate()).padStart(2, "0");
+        return `${y}-${m}-${d}`;
+      }
+
+      function layDauThangIsoVN() {
+        const vnNow = new Date(Date.now() + VN_OFFSET_MS);
+        const y = vnNow.getUTCFullYear();
+        const m = String(vnNow.getUTCMonth() + 1).padStart(2, "0");
+        return `${y}-${m}-01`;
+      }
+
+      function formatNgayVN(iso) {
+        if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
+        const [y, m, d] = iso.split("-");
+        return `${d}/${m}/${y}`;
+      }
+
+      function capNhatNutPresetActive(preset) {
+        document.querySelectorAll(".order-time-chip[data-time-preset]").forEach((btn) => {
+          btn.classList.toggle("is-active", btn.getAttribute("data-time-preset") === preset);
         });
       }
-      // Tự động rào khóa các trạng thái không hợp lệ & khóa cứng đơn Đã giao / Đã hủy
-      if (typeof window.khoaOptionTrangThaiDon === "function") {
-        document.querySelectorAll("select.table-status-select").forEach((sel) => {
-          window.khoaOptionTrangThaiDon(sel, sel.getAttribute("data-current-val") || sel.value);
-        });
+
+      function dongBoUrlBoLoc() {
+        const url = new URL(window.location.href);
+        const tuNgay = document.getElementById("realtime-from-date-order")?.value || "";
+        const denNgay = document.getElementById("realtime-to-date-order")?.value || "";
+
+        if (mocThoiGianHienTai && mocThoiGianHienTai !== "tat-ca") {
+          url.searchParams.set("khoangThoiGian", mocThoiGianHienTai);
+        } else {
+          url.searchParams.delete("khoangThoiGian");
+        }
+
+        if (mocThoiGianHienTai === "tuy-chon" && (tuNgay || denNgay)) {
+          if (tuNgay) url.searchParams.set("tuNgay", tuNgay);
+          else url.searchParams.delete("tuNgay");
+          if (denNgay) url.searchParams.set("denNgay", denNgay);
+          else url.searchParams.delete("denNgay");
+        } else {
+          url.searchParams.delete("tuNgay");
+          url.searchParams.delete("denNgay");
+        }
+
+        window.history.replaceState({}, document.title, url.pathname + url.search);
       }
-    });
+
+      function demNhanhDonTheoNgay() {
+        const homNay = layNgayIsoVN(0);
+        const homQua = layNgayIsoVN(-1);
+        let soHomNay = 0;
+        let soHomQua = 0;
+
+        document.querySelectorAll(".table-custom tbody tr[data-ngay-vn]").forEach((row) => {
+          const ngay = row.getAttribute("data-ngay-vn") || "";
+          if (ngay === homNay) soHomNay++;
+          else if (ngay === homQua) soHomQua++;
+        });
+
+        const elHomNay = document.getElementById("countDonHomNay");
+        const elHomQua = document.getElementById("countDonHomQua");
+        if (elHomNay) {
+          elHomNay.textContent = soHomNay;
+          elHomNay.classList.toggle("has-orders", soHomNay > 0);
+        }
+        if (elHomQua) {
+          elHomQua.textContent = soHomQua;
+          elHomQua.classList.toggle("has-orders", soHomQua > 0);
+        }
+      }
+
+      function tinhKhoangNgayTheoPreset(preset) {
+        const homNay = layNgayIsoVN(0);
+        switch (preset) {
+          case "hom-nay":
+            return { tu: homNay, den: homNay };
+          case "hom-qua": {
+            const hq = layNgayIsoVN(-1);
+            return { tu: hq, den: hq };
+          }
+          case "7-ngay":
+            return { tu: layNgayIsoVN(-6), den: homNay };
+          case "30-ngay":
+            return { tu: layNgayIsoVN(-29), den: homNay };
+          case "thang-nay":
+            return { tu: layDauThangIsoVN(), den: homNay };
+          default:
+            return { tu: "", den: "" };
+        }
+      }
+
+      function layNhanThoiGian() {
+        const tu = document.getElementById("realtime-from-date-order")?.value || "";
+        const den = document.getElementById("realtime-to-date-order")?.value || "";
+        const mapTen = {
+          "hom-nay": `Hôm nay (${formatNgayVN(layNgayIsoVN(0))})`,
+          "hom-qua": `Hôm qua (${formatNgayVN(layNgayIsoVN(-1))})`,
+          "7-ngay": "7 ngày qua",
+          "30-ngay": "30 ngày qua",
+          "thang-nay": "Tháng này",
+        };
+        if (mapTen[mocThoiGianHienTai]) return mapTen[mocThoiGianHienTai];
+        if (tu && den) return tu === den ? `Ngày ${formatNgayVN(tu)}` : `${formatNgayVN(tu)} → ${formatNgayVN(den)}`;
+        if (tu) return `Từ ${formatNgayVN(tu)}`;
+        if (den) return `Đến ${formatNgayVN(den)}`;
+        return "";
+      }
+
+      function capNhatTomTatBoLoc({ matchedRows }) {
+        const strip = document.getElementById("orderFilterSummaryStrip");
+        const resetBtn = document.getElementById("btnResetLocDon");
+        const tu = document.getElementById("realtime-from-date-order")?.value || "";
+        const den = document.getElementById("realtime-to-date-order")?.value || "";
+        const kw = document.getElementById("realtime-search-order")?.value.trim() || "";
+        const st = document.getElementById("realtime-status-order")?.value || "tat-ca";
+        const tt = document.getElementById("realtime-payment-order")?.value || "tat-ca";
+
+        const dangLoc = Boolean(tu || den || kw || st !== "tat-ca" || tt !== "tat-ca" || (mocThoiGianHienTai && mocThoiGianHienTai !== "tat-ca"));
+        if (resetBtn) resetBtn.style.display = dangLoc ? "inline-flex" : "none";
+
+        if (!strip) return;
+        if (!dangLoc) {
+          strip.style.display = "none";
+          return;
+        }
+
+        let tongGiaTri = 0;
+        let soChoDuyet = 0;
+        let soHoanTat = 0;
+        let soDaHuy = 0;
+
+        matchedRows.forEach((row) => {
+          const trangThai = row.getAttribute("data-trangthaidh") || "";
+          const tien = Number(row.getAttribute("data-tongtien") || 0);
+          if (trangThai === "da-huy") {
+            soDaHuy++;
+          } else {
+            tongGiaTri += tien;
+          }
+          if (trangThai === "cho-xac-nhan") soChoDuyet++;
+          if (trangThai === "da-giao") soHoanTat++;
+        });
+
+        const nhanThoiGian = layNhanThoiGian();
+        const parts = [];
+        if (nhanThoiGian) {
+          parts.push(`<span class="order-summary-tag"><i class="fa-regular fa-clock"></i> ${nhanThoiGian}</span>`);
+        }
+        parts.push(`<span><strong>${matchedRows.length}</strong> đơn phù hợp</span>`);
+        parts.push(`<span class="order-summary-dot">•</span>`);
+        parts.push(`<span>Tổng giá trị (trừ hủy): <strong style="color: #B85D60;">${tongGiaTri.toLocaleString("vi-VN")}đ</strong></span>`);
+        if (soChoDuyet > 0) {
+          parts.push(`<span class="order-summary-dot">•</span>`);
+          parts.push(`<span style="color: #E65100; font-weight: 600;">${soChoDuyet} chờ duyệt</span>`);
+        }
+        if (soHoanTat > 0) {
+          parts.push(`<span class="order-summary-dot">•</span>`);
+          parts.push(`<span style="color: #2E7D32; font-weight: 600;">${soHoanTat} hoàn tất</span>`);
+        }
+        if (soDaHuy > 0) {
+          parts.push(`<span class="order-summary-dot">•</span>`);
+          parts.push(`<span style="color: #888;">${soDaHuy} đã hủy</span>`);
+        }
+
+        strip.innerHTML = parts.join(" ");
+        strip.style.display = "flex";
+      }
+
+      window.chonMocThoiGianDon = function (preset) {
+        mocThoiGianHienTai = preset || "tat-ca";
+        const { tu, den } = tinhKhoangNgayTheoPreset(mocThoiGianHienTai);
+        const tuEl = document.getElementById("realtime-from-date-order");
+        const denEl = document.getElementById("realtime-to-date-order");
+        if (tuEl) tuEl.value = tu;
+        if (denEl) denEl.value = den;
+
+        capNhatNutPresetActive(mocThoiGianHienTai);
+        dongBoUrlBoLoc();
+        if (typeof window.refreshAdminTablePagination === "function") {
+          window.refreshAdminTablePagination(true);
+        }
+      };
+
+      window.locDonTheoKhoangNgay = function () {
+        const tuEl = document.getElementById("realtime-from-date-order");
+        const denEl = document.getElementById("realtime-to-date-order");
+        let tu = tuEl ? tuEl.value : "";
+        let den = denEl ? denEl.value : "";
+
+        // Tự động đảo chiều thông minh nếu người dùng chọn Từ ngày > Đến ngày
+        if (tu && den && tu > den) {
+          const tmp = tu;
+          tu = den;
+          den = tmp;
+          if (tuEl) tuEl.value = tu;
+          if (denEl) denEl.value = den;
+        }
+
+        // Tự động nhận diện nếu khớp Hôm nay / Hôm qua / Tất cả
+        const homNay = layNgayIsoVN(0);
+        const homQua = layNgayIsoVN(-1);
+        if (!tu && !den) {
+          mocThoiGianHienTai = "tat-ca";
+        } else if (tu === homNay && den === homNay) {
+          mocThoiGianHienTai = "hom-nay";
+        } else if (tu === homQua && den === homQua) {
+          mocThoiGianHienTai = "hom-qua";
+        } else {
+          mocThoiGianHienTai = "tuy-chon";
+        }
+
+        capNhatNutPresetActive(mocThoiGianHienTai);
+        dongBoUrlBoLoc();
+        if (typeof window.refreshAdminTablePagination === "function") {
+          window.refreshAdminTablePagination(true);
+        }
+      };
+
+      window.xoaToanBoBoLocDon = function () {
+        const searchEl = document.getElementById("realtime-search-order");
+        const statusEl = document.getElementById("realtime-status-order");
+        const payEl = document.getElementById("realtime-payment-order");
+        const tuEl = document.getElementById("realtime-from-date-order");
+        const denEl = document.getElementById("realtime-to-date-order");
+
+        if (searchEl) searchEl.value = "";
+        if (statusEl) statusEl.value = "tat-ca";
+        if (payEl) payEl.value = "tat-ca";
+        if (tuEl) tuEl.value = "";
+        if (denEl) denEl.value = "";
+
+        mocThoiGianHienTai = "tat-ca";
+        capNhatNutPresetActive("tat-ca");
+        dongBoUrlBoLoc();
+        if (typeof window.refreshAdminTablePagination === "function") {
+          window.refreshAdminTablePagination(true);
+        }
+      };
+
+      document.addEventListener("DOMContentLoaded", () => {
+        demNhanhDonTheoNgay();
+
+        // Nếu mở trang kèm ?khoangThoiGian=... (VD: hom-nay) thì tự điền ngày tương ứng
+        const tuEl = document.getElementById("realtime-from-date-order");
+        const denEl = document.getElementById("realtime-to-date-order");
+        if (mocThoiGianHienTai && mocThoiGianHienTai !== "tat-ca" && mocThoiGianHienTai !== "tuy-chon" && (!tuEl?.value && !denEl?.value)) {
+          const { tu, den } = tinhKhoangNgayTheoPreset(mocThoiGianHienTai);
+          if (tuEl) tuEl.value = tu;
+          if (denEl) denEl.value = den;
+        }
+
+        if (window.initRealtimeTableFilter) {
+          window.initRealtimeTableFilter({
+            tableSelector: ".table-custom",
+            searchInputId: "realtime-search-order",
+            clearBtnId: "realtime-clear-order",
+            selectIds: ["realtime-status-order", "realtime-payment-order"],
+            countBadgeId: "realtime-count-order",
+            customRowFilter: (row) => {
+              const tu = tuEl ? tuEl.value : "";
+              const den = denEl ? denEl.value : "";
+              if (!tu && !den) return true;
+              const ngayRow = row.getAttribute("data-ngay-vn") || "";
+              if (!ngayRow) return false;
+              if (tu && ngayRow < tu) return false;
+              if (den && ngayRow > den) return false;
+              return true;
+            },
+            onFilterChange: capNhatTomTatBoLoc,
+          });
+        }
+
+        // Tự động rào khóa các trạng thái không hợp lệ & khóa cứng đơn Đã giao / Đã hủy
+        if (typeof window.khoaOptionTrangThaiDon === "function") {
+          document.querySelectorAll("select.table-status-select").forEach((sel) => {
+            window.khoaOptionTrangThaiDon(sel, sel.getAttribute("data-current-val") || sel.value);
+          });
+        }
+      });
+    })();
 
     function apDungKhoaModalDonHang(trangThaiDH) {
       const selDH = document.getElementById("modal_dh_trangThaiDH");

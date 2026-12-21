@@ -371,11 +371,14 @@ const donHangApi = {
   // [GET] /admin/api/don-hang
   layDanhSach: async (req, res) => {
     try {
-      const { tuKhoa, trangThaiDonHang, trangThaiThanhToan, trang, gioiHan } = req.query;
+      const { tuKhoa, trangThaiDonHang, trangThaiThanhToan, khoangThoiGian, tuNgay, denNgay, trang, gioiHan } = req.query;
       const ketQua = await donHangService.layDanhSach({
         tuKhoa,
         trangThaiDonHang,
         trangThaiThanhToan,
+        khoangThoiGian,
+        tuNgay,
+        denNgay,
         trang: Number(trang) || 1,
         gioiHan: Number(gioiHan) || 10,
       });

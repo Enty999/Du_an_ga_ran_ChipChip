@@ -851,6 +851,8 @@ window.initRealtimeTableFilter = function ({
   selectIds = [],
   countBadgeId = "realtime-count-badge",
   pageSizeDefault = 20,
+  customRowFilter = null,
+  onFilterChange = null,
 }) {
   const table = document.querySelector(tableSelector);
   const searchInput = document.getElementById(searchInputId);
@@ -974,7 +976,12 @@ window.initRealtimeTableFilter = function ({
         }
       }
 
-      if (matchKeyword && matchSelects) {
+      let matchCustom = true;
+      if (typeof customRowFilter === "function") {
+        matchCustom = Boolean(customRowFilter(row));
+      }
+
+      if (matchKeyword && matchSelects && matchCustom) {
         matchedRows.push(row);
       } else {
         row.style.display = "none";
@@ -994,6 +1001,10 @@ window.initRealtimeTableFilter = function ({
 
     if (countBadge) {
       countBadge.innerHTML = `<i class="fa-solid fa-filter" style="font-size: 10px; color: #8E9F8E;"></i> Hiển thị <b>${visibleCount}</b> / ${totalRows}`;
+    }
+
+    if (typeof onFilterChange === "function") {
+      onFilterChange({ matchedRows, totalRows, visibleCount });
     }
 
     veThanhPhanTrang(visibleCount, totalRows, startIdx, endIdx, totalPages);

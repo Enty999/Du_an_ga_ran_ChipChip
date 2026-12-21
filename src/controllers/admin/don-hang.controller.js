@@ -9,7 +9,13 @@
  *   - `xuLiXoa`             : Xử lý xóa đơn hàng (chặn đơn Đã giao, hoàn kho nếu đơn chưa hủy)
  */
 const donHangService = require("../../services/don-hang.service");
-const { dinhDangTien, dinhDangNgay } = require("../../utils/dinh-dang.util");
+const { dinhDangTien, dinhDangNgay, layThongTinNgayVN } = require("../../utils/dinh-dang.util");
+
+const dinhDangNgayIsoVN = (ngay) => {
+  const tt = layThongTinNgayVN(ngay);
+  if (!tt) return "";
+  return `${tt.nam}-${String(tt.thang).padStart(2, "0")}-${String(tt.ngay).padStart(2, "0")}`;
+};
 
 /**
  * [GET] /admin/don-hang
@@ -17,14 +23,14 @@ const { dinhDangTien, dinhDangNgay } = require("../../utils/dinh-dang.util");
  */
 const index = async (req, res) => {
   try {
-    const { tuKhoa, trangThaiDonHang, trangThaiThanhToan, trang } = req.query;
+    const { tuKhoa, trangThaiDonHang, trangThaiThanhToan, khoangThoiGian, tuNgay, denNgay, trang } = req.query;
 
     const ketQua = await donHangService.layDanhSach({
       tuKhoa,
       trangThaiDonHang,
       trangThaiThanhToan,
       trang: trang || 1,
-      gioiHan: Number(req.query.gioiHan) || 100,
+      gioiHan: Number(req.query.gioiHan) || 200,
     });
 
     res.render("admin/pages/don-hang/index", {
@@ -39,9 +45,13 @@ const index = async (req, res) => {
         tuKhoa: tuKhoa || "",
         trangThaiDonHang: trangThaiDonHang || "tat-ca",
         trangThaiThanhToan: trangThaiThanhToan || "tat-ca",
+        khoangThoiGian: khoangThoiGian || "tat-ca",
+        tuNgay: tuNgay || "",
+        denNgay: denNgay || "",
       },
       dinhDangTien,
       dinhDangNgay,
+      dinhDangNgayIsoVN,
       thongBao: req.query.thongBao || null,
       loi: req.query.loi || null,
     });

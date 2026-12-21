@@ -2,7 +2,15 @@
 const DonHang = require("../models/don-hang.model");
 const SanPham = require("../models/san-pham.model");
 const khuyenMaiService = require("./khuyen-mai.service");
-const { taoMaDonHang, dinhDangTien } = require("../utils/dinh-dang.util");
+const {
+  taoMaDonHang,
+  dinhDangTien,
+  layDauNgayVN,
+  layCuoiNgayVN,
+  layDauThangVN,
+  layDauNamVN,
+  parseNgayVN,
+} = require("../utils/dinh-dang.util");
 const { phatThongBaoAdmin } = require("../config/socket.config");
 const telegramService = require("./telegram.service");
 
@@ -33,6 +41,9 @@ class DonHangService {
     tuKhoa = "",
     trangThaiDonHang = "",
     trangThaiThanhToan = "",
+    khoangThoiGian = "",
+    tuNgay = "",
+    denNgay = "",
     maNguoiDung = "",
     trang = 1,
     gioiHan = 10,
@@ -57,6 +68,51 @@ class DonHangService {
 
     if (trangThaiThanhToan && trangThaiThanhToan !== "tat-ca") {
       dieuKien.trangThaiThanhToan = trangThaiThanhToan;
+    }
+
+    // Lọc theo mốc thời gian thông minh chuẩn múi giờ Việt Nam (UTC+7)
+    const bayGio = new Date();
+    let mocTu = null;
+    let mocDen = null;
+
+    if (tuNgay || denNgay) {
+      mocTu = parseNgayVN(tuNgay, false);
+      mocDen = parseNgayVN(denNgay, true);
+    } else if (khoangThoiGian && khoangThoiGian !== "tat-ca") {
+      switch (khoangThoiGian) {
+        case "hom-nay":
+          mocTu = layDauNgayVN(bayGio, 0);
+          mocDen = layCuoiNgayVN(bayGio, 0);
+          break;
+        case "hom-qua":
+          mocTu = layDauNgayVN(bayGio, -1);
+          mocDen = layCuoiNgayVN(bayGio, -1);
+          break;
+        case "7-ngay":
+          mocTu = layDauNgayVN(bayGio, -6);
+          mocDen = layCuoiNgayVN(bayGio, 0);
+          break;
+        case "30-ngay":
+          mocTu = layDauNgayVN(bayGio, -29);
+          mocDen = layCuoiNgayVN(bayGio, 0);
+          break;
+        case "thang-nay":
+          mocTu = layDauThangVN(bayGio);
+          mocDen = layCuoiNgayVN(bayGio, 0);
+          break;
+        case "nam-nay":
+          mocTu = layDauNamVN(bayGio);
+          mocDen = layCuoiNgayVN(bayGio, 0);
+          break;
+        default:
+          break;
+      }
+    }
+
+    if (mocTu || mocDen) {
+      dieuKien.createdAt = {};
+      if (mocTu) dieuKien.createdAt.$gte = mocTu;
+      if (mocDen) dieuKien.createdAt.$lte = mocDen;
     }
 
     if (maNguoiDung) {
