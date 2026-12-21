@@ -11,7 +11,7 @@
  *   - `xuLiXoa`          : Xóa tài khoản (chặn xóa tài khoản Admin & chính mình)
  */
 const nguoiDungService = require("../../services/nguoi-dung.service");
-const { dinhDangNgay } = require("../../utils/dinh-dang.util");
+const { dinhDangNgay, dinhDangTien } = require("../../utils/dinh-dang.util");
 
 /**
  * [GET] /admin/nguoi-dung
@@ -19,12 +19,14 @@ const { dinhDangNgay } = require("../../utils/dinh-dang.util");
  */
 const index = async (req, res) => {
   try {
-    const { tuKhoa, vaiTro, trangThai, trang } = req.query;
+    const { tuKhoa, vaiTro, trangThai, mucMuaHang, sapXepTheo, trang } = req.query;
 
     const ketQua = await nguoiDungService.layDanhSach({
       tuKhoa,
       vaiTro,
       trangThai,
+      mucMuaHang,
+      sapXepTheo,
       trang: trang || 1,
       gioiHan: Number(req.query.gioiHan) || 100,
     });
@@ -41,8 +43,11 @@ const index = async (req, res) => {
         tuKhoa: tuKhoa || "",
         vaiTro: vaiTro || "tat-ca",
         trangThai: trangThai || "tat-ca",
+        mucMuaHang: mucMuaHang || "tat-ca",
+        sapXepTheo: sapXepTheo || "moi-nhat",
       },
       dinhDangNgay,
+      dinhDangTien,
       thongBao: req.query.thongBao || null,
       loi: req.query.loi || null,
     });

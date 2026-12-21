@@ -1,6 +1,7 @@
 // Service Người Dùng: Xử lý quản lý tài khoản và phân quyền khách hàng / admin
 const mongoose = require("mongoose");
 const NguoiDung = require("../models/nguoi-dung.model");
+const DonHang = require("../models/don-hang.model");
 const bcrypt = require("bcryptjs");
 
 class NguoiDungService {
@@ -28,12 +29,60 @@ class NguoiDungService {
     return { id, vaiTro };
   }
   /**
-   * Lấy danh sách người dùng với bộ lọc, phân trang và thống kê nhanh theo vai trò
+   * Tổng hợp thống kê số đơn hàng & tổng chi tiêu theo từng tài khoản người dùng
+   */
+  async layThongKeDonHangTheoNguoiDung() {
+    const ketQua = await DonHang.aggregate([
+      { $match: { maNguoiDung: { $ne: null } } },
+      {
+        $group: {
+          _id: "$maNguoiDung",
+          soDonHang: {
+            $sum: { $cond: [{ $ne: ["$trangThaiDonHang", "da-huy"] }, 1, 0] },
+          },
+          soDonHoanThanh: {
+            $sum: { $cond: [{ $eq: ["$trangThaiDonHang", "da-giao"] }, 1, 0] },
+          },
+          soDonDaHuy: {
+            $sum: { $cond: [{ $eq: ["$trangThaiDonHang", "da-huy"] }, 1, 0] },
+          },
+          tongChiTieu: {
+            $sum: {
+              $cond: [
+                { $ne: ["$trangThaiDonHang", "da-huy"] },
+                { $ifNull: ["$tongThanhToan", 0] },
+                0,
+              ],
+            },
+          },
+          ngayMuaGanNhat: { $max: "$createdAt" },
+        },
+      },
+    ]);
+
+    const banDo = new Map();
+    for (const muc of ketQua) {
+      if (!muc._id) continue;
+      banDo.set(String(muc._id), {
+        soDonHang: Number(muc.soDonHang) || 0,
+        soDonHoanThanh: Number(muc.soDonHoanThanh) || 0,
+        soDonDaHuy: Number(muc.soDonDaHuy) || 0,
+        tongChiTieu: Number(muc.tongChiTieu) || 0,
+        ngayMuaGanNhat: muc.ngayMuaGanNhat || null,
+      });
+    }
+    return banDo;
+  }
+
+  /**
+   * Lấy danh sách người dùng với bộ lọc, thống kê đơn hàng đã mua, sắp xếp & phân trang
    */
   async layDanhSach({
     tuKhoa = "",
     vaiTro = "",
     trangThai = "",
+    mucMuaHang = "",
+    sapXepTheo = "",
     trang = 1,
     gioiHan = 10,
     sapXep = { createdAt: -1 },
@@ -60,24 +109,92 @@ class NguoiDungService {
       dieuKien.trangThai = trangThai;
     }
 
-    const [tongSo, soKhachHang, soNhanVien, soAdmin, soBiKhoa] = await Promise.all([
-      NguoiDung.countDocuments(dieuKien),
+    const [soKhachHang, soNhanVien, soAdmin, soBiKhoa, banDoDonHang] = await Promise.all([
       NguoiDung.countDocuments({ vaiTro: "khach-hang" }),
       NguoiDung.countDocuments({ vaiTro: "nhan-vien" }),
       NguoiDung.countDocuments({ vaiTro: "admin" }),
       NguoiDung.countDocuments({ trangThai: "khoa" }),
+      this.layThongKeDonHangTheoNguoiDung(),
     ]);
 
-    const tongSoTrang = Math.ceil(tongSo / gioiHan) || 1;
-    const trangHienTai = Math.max(1, Math.min(Number(trang), tongSoTrang));
-    const boQua = (trangHienTai - 1) * gioiHan;
+    let soDaMuaHang = 0;
+    for (const tk of banDoDonHang.values()) {
+      if (tk.soDonHang > 0) soDaMuaHang += 1;
+    }
 
-    const danhSach = await NguoiDung.find(dieuKien)
-      .select("-password")
-      .sort(sapXep)
-      .skip(boQua)
-      .limit(gioiHan)
-      .lean();
+    const ganThongKeDon = (u) => {
+      const tk = banDoDonHang.get(String(u._id)) || {
+        soDonHang: 0,
+        soDonHoanThanh: 0,
+        soDonDaHuy: 0,
+        tongChiTieu: 0,
+        ngayMuaGanNhat: null,
+      };
+      return {
+        ...u,
+        soDonHang: tk.soDonHang,
+        soDonHoanThanh: tk.soDonHoanThanh,
+        soDonDaHuy: tk.soDonDaHuy,
+        tongChiTieu: tk.tongChiTieu,
+        ngayMuaGanNhat: tk.ngayMuaGanNhat,
+      };
+    };
+
+    const coLocHoacSapXepTheoDon =
+      (mucMuaHang && mucMuaHang !== "tat-ca") ||
+      ["mua-nhieu-nhat", "mua-it-nhat", "chi-tieu-cao-nhat", "ten-az"].includes(sapXepTheo);
+
+    let danhSach = [];
+    let tongSo = 0;
+    let tongSoTrang = 1;
+    let trangHienTai = 1;
+
+    if (coLocHoacSapXepTheoDon) {
+      const tatCaPhuHop = await NguoiDung.find(dieuKien)
+        .select("-password")
+        .sort(sapXep)
+        .lean();
+
+      let daGan = tatCaPhuHop.map(ganThongKeDon);
+
+      if (mucMuaHang === "da-mua") {
+        daGan = daGan.filter((u) => u.soDonHang >= 1);
+      } else if (mucMuaHang === "than-thiet") {
+        daGan = daGan.filter((u) => u.soDonHang >= 3);
+      } else if (mucMuaHang === "chua-mua") {
+        daGan = daGan.filter((u) => u.soDonHang === 0);
+      }
+
+      if (sapXepTheo === "mua-nhieu-nhat") {
+        daGan.sort((a, b) => b.soDonHang - a.soDonHang || b.tongChiTieu - a.tongChiTieu);
+      } else if (sapXepTheo === "mua-it-nhat") {
+        daGan.sort((a, b) => a.soDonHang - b.soDonHang || a.tongChiTieu - b.tongChiTieu);
+      } else if (sapXepTheo === "chi-tieu-cao-nhat") {
+        daGan.sort((a, b) => b.tongChiTieu - a.tongChiTieu || b.soDonHang - a.soDonHang);
+      } else if (sapXepTheo === "ten-az") {
+        daGan.sort((a, b) => (a.hoTen || "").localeCompare(b.hoTen || "", "vi"));
+      }
+
+      tongSo = daGan.length;
+      tongSoTrang = Math.ceil(tongSo / gioiHan) || 1;
+      trangHienTai = Math.max(1, Math.min(Number(trang), tongSoTrang));
+      const boQua = (trangHienTai - 1) * gioiHan;
+      danhSach = daGan.slice(boQua, boQua + gioiHan);
+    } else {
+      tongSo = await NguoiDung.countDocuments(dieuKien);
+      tongSoTrang = Math.ceil(tongSo / gioiHan) || 1;
+      trangHienTai = Math.max(1, Math.min(Number(trang), tongSoTrang));
+      const boQua = (trangHienTai - 1) * gioiHan;
+
+      const banGhi = await NguoiDung.find(dieuKien)
+        .select("-password")
+        .sort(sapXep)
+        .skip(boQua)
+        .limit(gioiHan)
+        .lean();
+
+      danhSach = banGhi.map(ganThongKeDon);
+    }
 
     return {
       danhSach,
@@ -90,6 +207,7 @@ class NguoiDungService {
         nhanVien: soNhanVien,
         admin: soAdmin,
         biKhoa: soBiKhoa,
+        daMuaHang: soDaMuaHang,
       },
     };
   }

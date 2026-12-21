@@ -23,6 +23,9 @@ block content
         span.stat-pill.stat-pill-admin(title="Tài khoản quản trị viên")
           i.fa-solid.fa-shield-halved(style="font-size: 10px;")
           | #{thongKeNhanh ? thongKeNhanh.admin : 1} Admin
+        span.stat-pill.stat-pill-active(title="Số tài khoản đã từng đặt đơn hàng hợp lệ")
+          i.fa-solid.fa-bag-shopping(style="font-size: 10px;")
+          | #{thongKeNhanh ? (thongKeNhanh.daMuaHang || 0) : 0} đã mua hàng
 
     div(style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;")
       button.btn-open-modal(type="button", onclick="openAdminModal('modalThemNguoiDung')")
@@ -64,6 +67,42 @@ block content
         i.fa-solid.fa-filter(style="font-size: 10px; color: #8E9F8E;")
         | Đang hiển thị
 
+    //- Thanh chip lọc nhanh & sắp xếp theo lượt mua hàng (Realtime)
+    .user-order-quickbar
+      .user-order-chips#userOrderQuickChips
+        button.order-time-chip.is-active(type="button", data-chip-mode="tat-ca")
+          i.fa-solid.fa-layer-group(style="font-size: 11px;")
+          span Tất cả
+        button.order-time-chip(type="button", data-chip-mode="mua-nhieu-nhat")
+          i.fa-solid.fa-trophy(style="font-size: 11px; color: #D48806;")
+          span Mua nhiều nhất
+        button.order-time-chip(type="button", data-chip-mode="chi-tieu-cao-nhat")
+          i.fa-solid.fa-coins(style="font-size: 11px; color: #B86B11;")
+          span Chi tiêu cao nhất
+        button.order-time-chip(type="button", data-chip-mode="da-mua")
+          i.fa-solid.fa-bag-shopping(style="font-size: 11px; color: #2E7D32;")
+          span Đã từng mua
+        button.order-time-chip(type="button", data-chip-mode="than-thiet")
+          i.fa-solid.fa-crown(style="font-size: 11px; color: #C98F91;")
+          span Khách thân thiết (≥ 3 đơn)
+        button.order-time-chip(type="button", data-chip-mode="chua-mua")
+          i.fa-regular.fa-clock(style="font-size: 11px;")
+          span Chưa mua đơn nào
+
+      .user-order-sort-group
+        label.user-order-sort-label(for="realtime-sort-user")
+          i.fa-solid.fa-arrow-down-wide-short.me-1
+          | Sắp xếp:
+        select#realtime-sort-user.realtime-select(style="min-width: 185px; height: 34px !important; font-size: 12.5px;")
+          option(value="moi-nhat", selected=boLoc.sapXepTheo === 'moi-nhat') 🕒 Mới tạo nhất
+          option(value="mua-nhieu-nhat", selected=boLoc.sapXepTheo === 'mua-nhieu-nhat') 🏆 Mua nhiều đơn nhất
+          option(value="chi-tieu-cao-nhat", selected=boLoc.sapXepTheo === 'chi-tieu-cao-nhat') 💰 Chi tiêu cao nhất
+          option(value="mua-it-nhat", selected=boLoc.sapXepTheo === 'mua-it-nhat') 📉 Mua ít đơn nhất
+          option(value="ten-az", selected=boLoc.sapXepTheo === 'ten-az') 🔤 Tên A → Z
+        button#btnResetUserOrderFilter.order-filter-reset-btn(type="button", style="display: none;", title="Đặt lại bộ lọc & sắp xếp")
+          i.fa-solid.fa-rotate-left
+          span Đặt lại
+
   //- ========================================================
   //- 3. BẢNG DANH SÁCH NGƯỜI DÙNG (VIỀN CỰC ĐẬM CHUẨN BATHBOOM)
   //- ========================================================
@@ -77,6 +116,7 @@ block content
             th(style="width: 130px; text-align: center;") Số điện thoại
             th(style="text-align: left; min-width: 180px;") Địa chỉ
             th(style="width: 125px; text-align: center;") Vai trò
+            th(style="width: 135px; text-align: center;") Đơn đã mua
             th(style="width: 135px; text-align: center;") Khóa / Mở
             th(style="width: 110px; text-align: center;") Ngày tạo
             th(style="width: 110px; text-align: center;") Thao tác
@@ -84,9 +124,22 @@ block content
           if nguoiDungList && nguoiDungList.length > 0
             each u, index in nguoiDungList
               - const isKhoa = u.trangThai === 'khoa';
-              tr(class=isKhoa ? 'row-disabled is-disabled' : '', data-vaitro=u.vaiTro, data-trangthai=u.trangThai)
+              - const soDon = Number(u.soDonHang) || 0;
+              - const soDonHoanThanh = Number(u.soDonHoanThanh) || 0;
+              - const soDonDaHuy = Number(u.soDonDaHuy) || 0;
+              - const tongChiTieu = Number(u.tongChiTieu) || 0;
+              - const ngayTaoMs = u.createdAt ? new Date(u.createdAt).getTime() : 0;
+              tr(
+                class=isKhoa ? 'row-disabled is-disabled' : '',
+                data-vaitro=u.vaiTro,
+                data-trangthai=u.trangThai,
+                data-sodon=soDon,
+                data-chitieu=tongChiTieu,
+                data-ngaytao=ngayTaoMs,
+                data-hoten-sort=(u.hoTen || '').toLowerCase()
+              )
                 //- 1. STT
-                td(style="text-align: center; font-weight: 700; color: #888;")
+                td.user-stt-cell(style="text-align: center; font-weight: 700; color: #888;")
                   | ##{index + 1}
 
                 //- 2. Họ tên & Avatar
@@ -142,6 +195,23 @@ block content
                     span.bb-badge.bb-badge--blue
                       i.fa-solid.fa-user(style="font-size: 9.5px;")
                       | Khách hàng
+
+                //- 6. Đơn đã mua & Tổng chi tiêu
+                td(style="text-align: center;")
+                  .user-order-cell
+                    if soDon > 0
+                      - const pillClass = soDon >= 5 ? 'user-order-pill--vip' : (soDon >= 3 ? 'user-order-pill--hot' : 'user-order-pill--active');
+                      - const pillIcon = soDon >= 5 ? 'fa-crown' : (soDon >= 3 ? 'fa-fire' : 'fa-bag-shopping');
+                      - const tuKhoaDon = encodeURIComponent(u.email || u.SDT || u.hoTen || '');
+                      - const tipDon = `${soDon} đơn hợp lệ (${soDonHoanThanh} đã giao${soDonDaHuy > 0 ? `, ${soDonDaHuy} đã hủy` : ''}) • Tổng chi tiêu: ${dinhDangTien(tongChiTieu)} — Nhấn để xem đơn hàng`;
+                      a.user-order-pill(class=pillClass, href=`/admin/don-hang?tuKhoa=${tuKhoaDon}`, title=tipDon)
+                        i.fa-solid(class=pillIcon, style="font-size: 10.5px;")
+                        span #{soDon} đơn
+                      if tongChiTieu > 0
+                        span.user-order-spend(title=`Tổng giá trị các đơn không bị hủy`)= dinhDangTien(tongChiTieu)
+                    else
+                      span.user-order-pill.user-order-pill--zero(title=soDonDaHuy > 0 ? `Chưa có đơn hợp lệ (${soDonDaHuy} đơn đã hủy)` : "Khách hàng chưa đặt đơn nào")
+                        | 0 đơn
 
                 //- 6. Trạng thái: CÔNG TẮC 3D BẬT / TẮT (Khóa cứng đối với tài khoản đang đăng nhập + Tooltip)
                 td(style="text-align: center;")
@@ -207,7 +277,7 @@ block content
                           i.fa-solid.fa-trash-can
           else
             tr
-              td(colspan="8", style="text-align: center; padding: 45px 20px; color: #888;")
+              td(colspan="9", style="text-align: center; padding: 45px 20px; color: #888;")
                 i.fa-solid.fa-users(style="font-size: 32px; color: #DCD4CC; margin-bottom: 8px; display: block;")
                 strong Không tìm thấy tài khoản người dùng nào.
                 p.small.text-muted Thử tìm với từ khóa hoặc điều kiện lọc khác.
@@ -475,9 +545,67 @@ block content
             i.fa-solid.fa-floppy-disk
             span Lưu thay đổi
 
-  //- Script điều khiển Modal Người Dùng & Realtime Filter
+  //- Script điều khiển Modal Người Dùng, Bộ lọc & Sắp xếp Realtime
   script.
     document.addEventListener("DOMContentLoaded", () => {
+      const tbody = document.querySelector(".table-custom tbody");
+      const sortSelect = document.getElementById("realtime-sort-user");
+      const chipsWrap = document.getElementById("userOrderQuickChips");
+      const resetBtn = document.getElementById("btnResetUserOrderFilter");
+      let activeOrderFilter = "tat-ca"; // tat-ca | da-mua | than-thiet | chua-mua
+
+      function capNhatTrangThaiNutDatLai() {
+        if (!resetBtn) return;
+        const dangLoc = activeOrderFilter !== "tat-ca" || (sortSelect && sortSelect.value !== "moi-nhat");
+        resetBtn.style.display = dangLoc ? "inline-flex" : "none";
+      }
+
+      function sapXepBangNguoiDung() {
+        if (!tbody || !sortSelect) return;
+        const kieu = sortSelect.value || "moi-nhat";
+        const emptyRow = tbody.querySelector(".realtime-empty-row");
+        const rows = Array.from(tbody.querySelectorAll("tr")).filter(
+          (r) => !r.classList.contains("empty-row") && !r.classList.contains("realtime-empty-row") && r.querySelectorAll("td").length > 1
+        );
+
+        rows.sort((a, b) => {
+          const donA = Number(a.getAttribute("data-sodon")) || 0;
+          const donB = Number(b.getAttribute("data-sodon")) || 0;
+          const chiA = Number(a.getAttribute("data-chitieu")) || 0;
+          const chiB = Number(b.getAttribute("data-chitieu")) || 0;
+          const ngayA = Number(a.getAttribute("data-ngaytao")) || 0;
+          const ngayB = Number(b.getAttribute("data-ngaytao")) || 0;
+          const tenA = a.getAttribute("data-hoten-sort") || "";
+          const tenB = b.getAttribute("data-hoten-sort") || "";
+
+          if (kieu === "mua-nhieu-nhat") return donB - donA || chiB - chiA || ngayB - ngayA;
+          if (kieu === "chi-tieu-cao-nhat") return chiB - chiA || donB - donA || ngayB - ngayA;
+          if (kieu === "mua-it-nhat") return donA - donB || chiA - chiB || ngayB - ngayA;
+          if (kieu === "ten-az") return tenA.localeCompare(tenB, "vi");
+          return ngayB - ngayA;
+        });
+
+        rows.forEach((r) => tbody.appendChild(r));
+        if (emptyRow) tbody.appendChild(emptyRow);
+      }
+
+      function capNhatSTTvaHuyChuong(matchedRows) {
+        const kieu = sortSelect ? sortSelect.value : "moi-nhat";
+        const hienHuyChuong = kieu === "mua-nhieu-nhat" || kieu === "chi-tieu-cao-nhat";
+        const huyChuong = ["🥇", "🥈", "🥉"];
+
+        matchedRows.forEach((row, idx) => {
+          const sttCell = row.querySelector(".user-stt-cell");
+          if (!sttCell) return;
+          const soDon = Number(row.getAttribute("data-sodon")) || 0;
+          if (hienHuyChuong && idx < 3 && soDon > 0) {
+            sttCell.innerHTML = `<span class="user-rank-medal" title="Top ${idx + 1} khách mua nhiều">${huyChuong[idx]}</span>`;
+          } else {
+            sttCell.textContent = `#${idx + 1}`;
+          }
+        });
+      }
+
       if (window.initRealtimeTableFilter) {
         window.initRealtimeTableFilter({
           tableSelector: ".table-custom",
@@ -485,6 +613,73 @@ block content
           clearBtnId: "realtime-clear-user",
           selectIds: ["realtime-role-user", "realtime-status-user"],
           countBadgeId: "realtime-count-user",
+          customRowFilter: (row) => {
+            const soDon = Number(row.getAttribute("data-sodon")) || 0;
+            if (activeOrderFilter === "da-mua") return soDon >= 1;
+            if (activeOrderFilter === "than-thiet") return soDon >= 3;
+            if (activeOrderFilter === "chua-mua") return soDon === 0;
+            return true;
+          },
+          onFilterChange: ({ matchedRows }) => {
+            capNhatSTTvaHuyChuong(matchedRows);
+          },
+        });
+      }
+
+      if (sortSelect) {
+        sortSelect.addEventListener("change", () => {
+          sapXepBangNguoiDung();
+          capNhatTrangThaiNutDatLai();
+          if (window.refreshAdminTablePagination) {
+            window.refreshAdminTablePagination(true);
+          }
+        });
+      }
+
+      if (chipsWrap) {
+        chipsWrap.querySelectorAll(".order-time-chip").forEach((chip) => {
+          chip.addEventListener("click", () => {
+            chipsWrap.querySelectorAll(".order-time-chip").forEach((c) => c.classList.remove("is-active"));
+            chip.classList.add("is-active");
+
+            const mode = chip.getAttribute("data-chip-mode") || "tat-ca";
+            if (mode === "mua-nhieu-nhat") {
+              activeOrderFilter = "da-mua";
+              if (sortSelect) sortSelect.value = "mua-nhieu-nhat";
+            } else if (mode === "chi-tieu-cao-nhat") {
+              activeOrderFilter = "da-mua";
+              if (sortSelect) sortSelect.value = "chi-tieu-cao-nhat";
+            } else if (mode === "da-mua" || mode === "than-thiet" || mode === "chua-mua") {
+              activeOrderFilter = mode;
+              if (sortSelect) sortSelect.value = mode === "chua-mua" ? "moi-nhat" : "mua-nhieu-nhat";
+            } else {
+              activeOrderFilter = "tat-ca";
+              if (sortSelect) sortSelect.value = "moi-nhat";
+            }
+
+            sapXepBangNguoiDung();
+            capNhatTrangThaiNutDatLai();
+            if (window.refreshAdminTablePagination) {
+              window.refreshAdminTablePagination(true);
+            }
+          });
+        });
+      }
+
+      if (resetBtn) {
+        resetBtn.addEventListener("click", () => {
+          activeOrderFilter = "tat-ca";
+          if (sortSelect) sortSelect.value = "moi-nhat";
+          if (chipsWrap) {
+            chipsWrap.querySelectorAll(".order-time-chip").forEach((c) => {
+              c.classList.toggle("is-active", c.getAttribute("data-chip-mode") === "tat-ca");
+            });
+          }
+          sapXepBangNguoiDung();
+          capNhatTrangThaiNutDatLai();
+          if (window.refreshAdminTablePagination) {
+            window.refreshAdminTablePagination(true);
+          }
         });
       }
     });

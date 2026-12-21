@@ -289,11 +289,13 @@ const nguoiDungApi = {
   // [GET] /admin/api/nguoi-dung
   layDanhSach: async (req, res) => {
     try {
-      const { tuKhoa, vaiTro, trangThai, trang, gioiHan } = req.query;
+      const { tuKhoa, vaiTro, trangThai, mucMuaHang, sapXepTheo, trang, gioiHan } = req.query;
       const ketQua = await nguoiDungService.layDanhSach({
         tuKhoa,
         vaiTro,
         trangThai,
+        mucMuaHang,
+        sapXepTheo,
         trang: Number(trang) || 1,
         gioiHan: Number(gioiHan) || 10,
       });

@@ -2748,3 +2748,115 @@ select.form-control-custom option:disabled {
     justify-content: space-between;
   }
 }
+
+/* ==========================================================================
+   TRANG QUẢN LÝ NGƯỜI DÙNG: CỘT ĐƠN ĐÃ MUA & THANH LỌC / SẮP XẾP THÔNG MINH
+   ========================================================================== */
+.user-order-quickbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #E2D7CC;
+}
+
+.user-order-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.user-order-sort-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.user-order-sort-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #7B6E6D;
+  white-space: nowrap;
+}
+
+.user-order-cell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.user-order-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none !important;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+  white-space: nowrap;
+}
+
+a.user-order-pill:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(74, 62, 61, 0.14);
+}
+
+.user-order-pill--vip {
+  background: linear-gradient(135deg, #FFF3D1 0%, #FFE29A 100%);
+  color: #8C5600 !important;
+  border: 1.5px solid #E8B84B;
+}
+
+.user-order-pill--hot {
+  background: #FCEAEB;
+  color: #B44D52 !important;
+  border: 1.5px solid #E5B4B6;
+}
+
+.user-order-pill--active {
+  background: #EAF4EA;
+  color: #2E6F34 !important;
+  border: 1.5px solid #C3DFC5;
+}
+
+.user-order-pill--zero {
+  background: #F4F1EE;
+  color: #9A8F89 !important;
+  border: 1px solid #E3DCD5;
+  font-weight: 600;
+}
+
+.user-order-spend {
+  font-size: 11px;
+  font-weight: 600;
+  color: #7B6E6D;
+  white-space: nowrap;
+}
+
+.user-rank-medal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  line-height: 1;
+}
+
+@media (max-width: 768px) {
+  .user-order-quickbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .user-order-sort-group {
+    justify-content: space-between;
+  }
+}
