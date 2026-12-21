@@ -173,20 +173,28 @@ block content
                       | Khách hàng
 
                 //- 6. Đơn đã mua & Tổng chi tiêu
-                td(style="text-align: center;")
-                  .user-order-cell
+                td(style="text-align: center; vertical-align: middle;")
+                  .user-order-cell(style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;")
                     if soDon > 0
                       - const pillClass = soDon >= 5 ? 'user-order-pill--vip' : (soDon >= 3 ? 'user-order-pill--hot' : 'user-order-pill--active');
                       - const pillIcon = soDon >= 5 ? 'fa-crown' : (soDon >= 3 ? 'fa-fire' : 'fa-bag-shopping');
                       - const tuKhoaDon = encodeURIComponent(u.email || u.SDT || u.hoTen || '');
                       - const tipDon = `${soDon} đơn hợp lệ (${soDonHoanThanh} đã giao${soDonDaHuy > 0 ? `, ${soDonDaHuy} đã hủy` : ''}) • Tổng chi tiêu: ${dinhDangTien(tongChiTieu)} — Nhấn để xem đơn hàng`;
-                      a.user-order-pill(class=pillClass, href=`/admin/don-hang?tuKhoa=${tuKhoaDon}`, title=tipDon)
+                      a.user-order-pill(
+                        class=pillClass,
+                        href=`/admin/don-hang?tuKhoa=${tuKhoaDon}`,
+                        title=tipDon,
+                        style="display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; text-decoration: none;"
+                      )
                         i.fa-solid(class=pillIcon, style="font-size: 10.5px;")
                         span #{soDon} đơn
                       if tongChiTieu > 0
-                        span.user-order-spend(title=`Tổng giá trị các đơn không bị hủy`)= dinhDangTien(tongChiTieu)
+                        span.user-order-spend(style="display: block; font-size: 11px; font-weight: 600; color: #7B6E6D; white-space: nowrap;", title="Tổng giá trị các đơn không bị hủy")= dinhDangTien(tongChiTieu)
                     else
-                      span.user-order-pill.user-order-pill--zero(title=soDonDaHuy > 0 ? `Chưa có đơn hợp lệ (${soDonDaHuy} đơn đã hủy)` : "Khách hàng chưa đặt đơn nào")
+                      span.user-order-pill.user-order-pill--zero(
+                        style="display: inline-flex; align-items: center; white-space: nowrap;",
+                        title=soDonDaHuy > 0 ? `Chưa có đơn hợp lệ (${soDonDaHuy} đơn đã hủy)` : "Khách hàng chưa đặt đơn nào"
+                      )
                         | 0 đơn
 
                 //- 6. Trạng thái: CÔNG TẮC 3D BẬT / TẮT (Khóa cứng đối với tài khoản đang đăng nhập + Tooltip)
