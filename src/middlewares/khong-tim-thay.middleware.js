@@ -1,13 +1,16 @@
 // Middleware Xử lý lỗi 404 Not Found chuẩn Express.js
+const { phanHoiLoi } = require("../utils/phan-hoi.util");
+
 const khongTimThay = (req, res, next) => {
   const isApi = req.originalUrl.includes("/api") || req.xhr || req.headers.accept?.includes("application/json");
 
   if (isApi) {
-    return res.status(404).json({
-      success: false,
-      message: `Tài nguyên hoặc endpoint API '${req.method} ${req.originalUrl}' không tồn tại!`,
-      error: "ROUTE_NOT_FOUND",
-    });
+    return phanHoiLoi(
+      res,
+      404,
+      `Tài nguyên hoặc endpoint API '${req.method} ${req.originalUrl}' không tồn tại!`,
+      "ROUTE_NOT_FOUND"
+    );
   }
 
   res.status(404).render("pages/auth/khong-co-quyen", {

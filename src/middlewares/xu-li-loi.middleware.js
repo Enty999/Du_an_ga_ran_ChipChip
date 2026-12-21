@@ -1,4 +1,6 @@
 // Middleware Xử lý lỗi tập trung chuẩn Express.js (Global Error Handling)
+const { phanHoiLoi } = require("../utils/phan-hoi.util");
+
 const xuLiLoi = (err, req, res, next) => {
   let maLoi = err.status || err.statusCode || 500;
   let thongBao = err.message || "Đã xảy ra lỗi máy chủ nội bộ!";
@@ -38,11 +40,12 @@ const xuLiLoi = (err, req, res, next) => {
   const isApi = req.originalUrl.includes("/api") || req.xhr || req.headers.accept?.includes("application/json");
 
   if (isApi) {
-    return res.status(maLoi).json({
-      success: false,
-      message: thongBao,
-      error: process.env.NODE_ENV === "development" ? err.stack : undefined,
-    });
+    return phanHoiLoi(
+      res,
+      maLoi,
+      thongBao,
+      process.env.NODE_ENV === "development" ? err.stack : null
+    );
   }
 
   // Nếu là SSR: Render trang lỗi hoặc chuyển hướng với thông báo

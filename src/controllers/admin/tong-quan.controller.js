@@ -10,7 +10,7 @@ const { dinhDangTien, dinhDangNgay } = require("../../utils/dinh-dang.util");
 
 const index = async (req, res) => {
   try {
-    const khoangThoiGian = req.query.khoangThoiGian || "tat-ca";
+    const khoangThoiGian = req.query.khoangThoiGian || "7-ngay";
     const tuNgay = req.query.tuNgay || "";
     const denNgay = req.query.denNgay || "";
     const duLieuThongKe = await thongKeService.layTongQuan({

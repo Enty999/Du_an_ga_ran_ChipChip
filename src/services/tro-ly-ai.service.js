@@ -1,4 +1,4 @@
-const crypto = require("crypto");
+﻿const crypto = require("crypto");
 const SanPham = require("../models/san-pham.model");
 const DanhMuc = require("../models/danh-muc.model");
 const DonHang = require("../models/don-hang.model");
@@ -56,9 +56,9 @@ function layCauHinhAi() {
     .filter((m, idx, arr) => m && arr.indexOf(m) === idx);
 
   return {
-    apiKey: (process.env.AI_API_KEY || "sk-656311fcdb6648af-zp87wj-792424a4").trim(),
+    apiKey: (process.env.AI_API_KEY || "").trim(),
     proxyEndpoint: (
-      process.env.AI_PROXY_ENDPOINT || "https://api-trikun.up.railway.app/v1/chat/completions"
+      process.env.AI_PROXY_ENDPOINT || ""
     ).trim(),
     proxyModel: (
       boNhoCauHinhAi?.proxyModel ||

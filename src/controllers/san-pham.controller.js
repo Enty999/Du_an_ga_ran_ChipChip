@@ -1,7 +1,6 @@
-// Controller Sản Phẩm (Phía Khách Hàng): Xử lý hiển thị thực đơn, chi tiết món & API tồn kho giỏ hàng
-const SanPham = require("../models/san-pham.model");
-const DanhMuc = require("../models/danh-muc.model");
+// Controller Sản Phẩm (Phía Khách Hàng): Thin Controller gọi Service xử lý thực đơn, chi tiết món & tồn kho
 const sanPhamService = require("../services/san-pham.service");
+const danhMucService = require("../services/danh-muc.service");
 
 class SanPhamController {
   /**
@@ -24,18 +23,15 @@ class SanPhamController {
       };
       const sapXep = bangSapXep[sapXepKey] || bangSapXep["mac-dinh"];
 
-      // 1. Chỉ lấy các danh mục ĐANG HIỂN THỊ (đồng bộ 100% với Admin)
-      const danhMucs = await DanhMuc.find({ trangThai: "hien-thi" }).sort({ thuTu: 1 }).lean();
+      const danhMucs = await danhMucService.layTatCa({ trangThai: "hien-thi" });
       const dsIdDanhMucHienThi = danhMucs.map((d) => d._id);
 
-      // 2. Xác định bộ lọc danh mục
       let maDanhMucLoc = dsIdDanhMucHienThi;
       if (danhMucSlug && danhMucSlug !== "all") {
         const dmObj = danhMucs.find((d) => d.slug === danhMucSlug);
         maDanhMucLoc = dmObj ? dmObj._id : [];
       }
 
-      // 3. Truy vấn danh sách món qua Service
       const ketQua = await sanPhamService.layDanhSach({
         trangThai: "dang-ban",
         maDanhMuc: maDanhMucLoc,
@@ -87,19 +83,7 @@ class SanPhamController {
         .map((id) => id.trim())
         .filter((id) => /^[a-fA-F0-9]{24}$/.test(id));
 
-      if (rawIds.length === 0) {
-        return res.json({ thanhCong: true, tonKho: {} });
-      }
-
-      const dsSanPham = await SanPham.find({ _id: { $in: rawIds } })
-        .select("_id soLuongTon trangThai")
-        .lean();
-
-      const tonKho = {};
-      dsSanPham.forEach((sp) => {
-        tonKho[String(sp._id)] = sp.trangThai === "dang-ban" ? Number(sp.soLuongTon) || 0 : 0;
-      });
-
+      const tonKho = await sanPhamService.layTonKhoTheoIds(rawIds);
       return res.json({ thanhCong: true, tonKho });
     } catch (error) {
       return res.status(500).json({ thanhCong: false, thongBao: error.message });
@@ -108,36 +92,22 @@ class SanPhamController {
 
   /**
    * [GET] /san-pham/:slug
-   * Hiển thị chi tiết món ăn + 3 món gợi ý ngẫu nhiên (đồng bộ danh mục hiển thị)
+   * Hiển thị chi tiết món ăn + 3 món gợi ý ngẫu nhiên
    */
   async renderChiTiet(req, res, next) {
     try {
-      const { slug } = req.params;
+      const danhMucsHienThi = await danhMucService.layTatCa({ trangThai: "hien-thi" });
+      const dsIdDanhMucHienThi = danhMucsHienThi.map((d) => d._id);
 
-      const sanPham = await SanPham.findOne({ slug, trangThai: "dang-ban" }).populate("maDanhMuc");
-
-      if (!sanPham || (sanPham.maDanhMuc && sanPham.maDanhMuc.trangThai === "an")) {
+      const ketQua = await sanPhamService.layChiTietTheoSlug(req.params.slug, dsIdDanhMucHienThi);
+      if (!ketQua) {
         return next();
       }
 
-      const danhMucsHienThi = await DanhMuc.find({ trangThai: "hien-thi" }).select("_id").lean();
-      const dsIdDanhMucHienThi = danhMucsHienThi.map((d) => d._id);
-
-      const monGoiY = await SanPham.aggregate([
-        {
-          $match: {
-            _id: { $ne: sanPham._id },
-            trangThai: "dang-ban",
-            maDanhMuc: { $in: dsIdDanhMucHienThi },
-          },
-        },
-        { $sample: { size: 3 } },
-      ]);
-
       return res.render("pages/san-pham/chi-tiet", {
-        title: `${sanPham.tenSanPham} - Gà Rán ChipChip`,
-        sanPham,
-        monGoiY,
+        title: `${ketQua.sanPham.tenSanPham} - Gà Rán ChipChip`,
+        sanPham: ketQua.sanPham,
+        monGoiY: ketQua.monGoiY,
       });
     } catch (error) {
       return next(error);

@@ -1,5 +1,5 @@
 // Controller Tài Khoản: Quản lý thông tin cá nhân, đổi mật khẩu và đơn hàng của khách hàng
-const NguoiDung = require("../models/nguoi-dung.model");
+const taiKhoanService = require("../services/tai-khoan.service");
 const nguoiDungService = require("../services/nguoi-dung.service");
 const donHangService = require("../services/don-hang.service");
 const { dinhDangTien, dinhDangNgay } = require("../utils/dinh-dang.util");
@@ -43,7 +43,7 @@ const xuLiCapNhat = async (req, res) => {
       });
     }
 
-    const nguoiDungCapNhat = await NguoiDung.findById(userId).select("-password");
+    const nguoiDungCapNhat = await taiKhoanService.layNguoiDungKhongMatKhau(userId);
     if (!nguoiDungCapNhat) {
       return res.redirect("/auth/dang-nhap");
     }
@@ -83,7 +83,7 @@ const xuLiCapNhat = async (req, res) => {
       }
     }
 
-    await nguoiDungCapNhat.save();
+    await taiKhoanService.luuNguoiDung(nguoiDungCapNhat);
     res.locals.nguoiDung = nguoiDungCapNhat;
 
     res.render("pages/tai-khoan/thong-tin", {
@@ -197,7 +197,7 @@ const doiMatKhau = async (req, res) => {
     }
 
     // 5. Tìm người dùng trong DB
-    const nguoiDung = await NguoiDung.findById(userId);
+    const nguoiDung = await taiKhoanService.layNguoiDungKemMatKhau(userId);
     if (!nguoiDung) {
       return res.redirect("/auth/dang-nhap");
     }
@@ -213,7 +213,7 @@ const doiMatKhau = async (req, res) => {
 
     // 7. Cập nhật mật khẩu mới và lưu lại
     nguoiDung.password = matKhauMoi;
-    await nguoiDung.save();
+    await taiKhoanService.luuNguoiDung(nguoiDung);
 
     res.render("pages/tai-khoan/doi-mat-khau", {
       title: "Đổi mật khẩu",
@@ -319,7 +319,7 @@ const themDiaChi = async (req, res) => {
       return res.redirect(`/tai-khoan?message=${encodeURIComponent(msg)}`);
     }
 
-    const nguoiDung = await NguoiDung.findById(userId).select("-password");
+    const nguoiDung = await taiKhoanService.layNguoiDungKhongMatKhau(userId);
     if (!nguoiDung) return res.redirect("/auth/dang-nhap");
 
     if (!Array.isArray(nguoiDung.soDiaChi)) nguoiDung.soDiaChi = [];
@@ -357,7 +357,7 @@ const themDiaChi = async (req, res) => {
       nguoiDung.SDT = sdtSach;
     }
 
-    await nguoiDung.save();
+    await taiKhoanService.luuNguoiDung(nguoiDung);
 
     if (laYeuCauJson(req)) {
       return res.json({
@@ -383,7 +383,7 @@ const datDiaChiMacDinh = async (req, res) => {
   try {
     const userId = res.locals.nguoiDung._id;
     const { diaChiId } = req.params;
-    const nguoiDung = await NguoiDung.findById(userId).select("-password");
+    const nguoiDung = await taiKhoanService.layNguoiDungKhongMatKhau(userId);
     if (!nguoiDung) return res.redirect("/auth/dang-nhap");
 
     let timThay = false;
@@ -403,7 +403,7 @@ const datDiaChiMacDinh = async (req, res) => {
       return res.redirect("/tai-khoan");
     }
 
-    await nguoiDung.save();
+    await taiKhoanService.luuNguoiDung(nguoiDung);
     if (laYeuCauJson(req)) {
       return res.json({ thanhCong: true, thongBao: "Đã đặt làm địa chỉ mặc định!", soDiaChi: nguoiDung.soDiaChi });
     }
@@ -422,7 +422,7 @@ const xoaDiaChi = async (req, res) => {
   try {
     const userId = res.locals.nguoiDung._id;
     const { diaChiId } = req.params;
-    const nguoiDung = await NguoiDung.findById(userId).select("-password");
+    const nguoiDung = await taiKhoanService.layNguoiDungKhongMatKhau(userId);
     if (!nguoiDung) return res.redirect("/auth/dang-nhap");
 
     const cu = nguoiDung.soDiaChi || [];
@@ -441,7 +441,7 @@ const xoaDiaChi = async (req, res) => {
       }
     }
 
-    await nguoiDung.save();
+    await taiKhoanService.luuNguoiDung(nguoiDung);
     if (laYeuCauJson(req)) {
       return res.json({ thanhCong: true, thongBao: "Đã xóa địa chỉ!", soDiaChi: nguoiDung.soDiaChi });
     }
@@ -481,10 +481,10 @@ const chuanHoaGioHang = (danhSach) => {
 const layGioHang = async (req, res) => {
   try {
     const userId = res.locals.nguoiDung._id;
-    const nguoiDung = await NguoiDung.findById(userId).select("gioHang").lean();
+    const gioHang = await taiKhoanService.layGioHang(userId);
     return res.json({
       thanhCong: true,
-      gioHang: Array.isArray(nguoiDung?.gioHang) ? nguoiDung.gioHang : [],
+      gioHang,
     });
   } catch (error) {
     return res.status(500).json({ thanhCong: false, thongBao: error.message });
@@ -498,7 +498,7 @@ const luuGioHangDb = async (req, res) => {
   try {
     const userId = res.locals.nguoiDung._id;
     const gioHangSach = chuanHoaGioHang(req.body?.gioHang);
-    await NguoiDung.findByIdAndUpdate(userId, { gioHang: gioHangSach });
+    await taiKhoanService.luuGioHang(userId, gioHangSach);
     return res.json({ thanhCong: true, gioHang: gioHangSach });
   } catch (error) {
     return res.status(500).json({ thanhCong: false, thongBao: error.message });
@@ -517,8 +517,4 @@ module.exports = {
   xoaDiaChi,
   layGioHang,
   luuGioHangDb,
-  // Alias tương thích
-  renderThongTin: trangThongTin,
-  xuLiCapNhatThongTin: xuLiCapNhat,
-  renderDonHang: trangDonHang,
 };

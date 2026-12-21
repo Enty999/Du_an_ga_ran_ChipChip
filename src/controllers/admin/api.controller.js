@@ -445,7 +445,7 @@ const tongQuanApi = {
   // [GET] /admin/api/tong-quan
   layThongKe: async (req, res) => {
     try {
-      const khoangThoiGian = req.query.khoangThoiGian || "tat-ca";
+      const khoangThoiGian = req.query.khoangThoiGian || "7-ngay";
       const tuNgay = req.query.tuNgay || "";
       const denNgay = req.query.denNgay || "";
       const duLieu = await thongKeService.layTongQuan({

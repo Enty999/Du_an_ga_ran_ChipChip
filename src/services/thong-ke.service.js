@@ -16,12 +16,12 @@ class ThongKeService {
   /**
    * Chuẩn hóa tham số đầu vào (hỗ trợ cả truyền string `khoangThoiGian` hoặc object `{ khoangThoiGian, tuNgay, denNgay }`)
    */
-  chuanHoaThamSo(thamSo = "tat-ca") {
+  chuanHoaThamSo(thamSo = "7-ngay") {
     if (typeof thamSo === "string") {
-      return { khoangThoiGian: thamSo || "tat-ca", tuNgay: "", denNgay: "" };
+      return { khoangThoiGian: thamSo || "7-ngay", tuNgay: "", denNgay: "" };
     }
     return {
-      khoangThoiGian: thamSo?.khoangThoiGian || "tat-ca",
+      khoangThoiGian: thamSo?.khoangThoiGian || "7-ngay",
       tuNgay: thamSo?.tuNgay || "",
       denNgay: thamSo?.denNgay || "",
     };
@@ -30,7 +30,7 @@ class ThongKeService {
   /**
    * Tạo điều kiện lọc thời gian và nhãn hiển thị theo mốc hoặc khoảng ngày tùy chỉnh
    */
-  taoDieuKienThoiGian(thamSo = "tat-ca") {
+  taoDieuKienThoiGian(thamSo = "7-ngay") {
     const { khoangThoiGian, tuNgay, denNgay } = this.chuanHoaThamSo(thamSo);
     const hienTai = new Date();
     const ttHienTaiVN = layThongTinNgayVN(hienTai);
@@ -291,84 +291,82 @@ class ThongKeService {
 
   /**
    * Lấy tổng quan các chỉ số kinh doanh chính (KPI Cards & Charts)
+   * Mặc định chỉ truy vấn 7 ngày gần nhất ("7-ngay") và gom toàn bộ truy vấn song song để tải trang cực nhanh
    */
-  async layTongQuan(thamSo = "tat-ca") {
+  async layTongQuan(thamSo = "7-ngay") {
     const { khoangThoiGian, tuNgay, denNgay } = this.chuanHoaThamSo(thamSo);
     const { dieuKien: locThoiGian, nhanThoiGian, mocBatDau, mocKetThuc, loaiKhoang } =
       this.taoDieuKienThoiGian({ khoangThoiGian, tuNgay, denNgay });
 
-    // 1. Thống kê số lượng đơn hàng theo đầy đủ 6 trạng thái trong Database
+    // Gom toàn bộ thống kê đơn hàng, sản phẩm, người dùng, đơn gần đây & biểu đồ vào 1 đợt Promise.all song song
     const [
-      tongDonHang,
-      donChoXacNhan,
-      donDaXacNhan,
-      donDangCheBien,
-      donDangGiao,
-      donHoanTat,
-      donDaHuy,
-    ] = await Promise.all([
-      DonHang.countDocuments(locThoiGian),
-      DonHang.countDocuments({ ...locThoiGian, trangThaiDonHang: "cho-xac-nhan" }),
-      DonHang.countDocuments({ ...locThoiGian, trangThaiDonHang: "da-xac-nhan" }),
-      DonHang.countDocuments({ ...locThoiGian, trangThaiDonHang: "dang-che-bien" }),
-      DonHang.countDocuments({ ...locThoiGian, trangThaiDonHang: "dang-giao" }),
-      DonHang.countDocuments({ ...locThoiGian, trangThaiDonHang: "da-giao" }),
-      DonHang.countDocuments({ ...locThoiGian, trangThaiDonHang: "da-huy" }),
-    ]);
-
-    // 2. Tổng doanh thu thực thu & Tổng giá trị đơn đặt trong khoảng thời gian đã chọn
-    const [ketQuaDoanhThu, ketQuaGiaTriDon] = await Promise.all([
-      DonHang.aggregate([
-        {
-          $match: {
-            ...locThoiGian,
-            trangThaiDonHang: { $ne: "da-huy" },
-            $or: [{ trangThaiThanhToan: "da-thanh-toan" }, { trangThaiDonHang: "da-giao" }],
-          },
-        },
-        {
-          $group: {
-            _id: null,
-            tongDoanhThu: { $sum: "$tongThanhToan" },
-          },
-        },
-      ]),
-      DonHang.aggregate([
-        {
-          $match: {
-            ...locThoiGian,
-            trangThaiDonHang: { $ne: "da-huy" },
-          },
-        },
-        {
-          $group: {
-            _id: null,
-            tongGiaTriDon: { $sum: "$tongThanhToan" },
-          },
-        },
-      ]),
-    ]);
-
-    const tongDoanhThu = ketQuaDoanhThu.length > 0 ? ketQuaDoanhThu[0].tongDoanhThu : 0;
-    const tongGiaTriDonDat = ketQuaGiaTriDon.length > 0 ? ketQuaGiaTriDon[0].tongGiaTriDon : 0;
-
-    // 3. Số lượng món ăn, danh mục và người dùng
-    const [
-      tongSanPham,
-      sanPhamDangBan,
-      sanPhamHetHang,
+      donHangStatsArr,
+      sanPhamStatsArr,
+      nguoiDungStatsArr,
       tongDanhMuc,
-      tongKhachHang,
-      tongNguoiDung,
       donHangMoiNhat,
       monBanChayNhat,
+      duLieuBieuDo,
     ] = await Promise.all([
-      SanPham.countDocuments(),
-      SanPham.countDocuments({ trangThai: "dang-ban" }),
-      SanPham.countDocuments({ trangThai: "het-hang" }),
+      DonHang.aggregate([
+        { $match: locThoiGian },
+        {
+          $group: {
+            _id: null,
+            tongDonHang: { $sum: 1 },
+            donChoXacNhan: { $sum: { $cond: [{ $eq: ["$trangThaiDonHang", "cho-xac-nhan"] }, 1, 0] } },
+            donDaXacNhan: { $sum: { $cond: [{ $eq: ["$trangThaiDonHang", "da-xac-nhan"] }, 1, 0] } },
+            donDangCheBien: { $sum: { $cond: [{ $eq: ["$trangThaiDonHang", "dang-che-bien"] }, 1, 0] } },
+            donDangGiao: { $sum: { $cond: [{ $eq: ["$trangThaiDonHang", "dang-giao"] }, 1, 0] } },
+            donHoanTat: { $sum: { $cond: [{ $eq: ["$trangThaiDonHang", "da-giao"] }, 1, 0] } },
+            donDaHuy: { $sum: { $cond: [{ $eq: ["$trangThaiDonHang", "da-huy"] }, 1, 0] } },
+            tongDoanhThu: {
+              $sum: {
+                $cond: [
+                  {
+                    $and: [
+                      { $ne: ["$trangThaiDonHang", "da-huy"] },
+                      {
+                        $or: [
+                          { $eq: ["$trangThaiThanhToan", "da-thanh-toan"] },
+                          { $eq: ["$trangThaiDonHang", "da-giao"] },
+                        ],
+                      },
+                    ],
+                  },
+                  "$tongThanhToan",
+                  0,
+                ],
+              },
+            },
+            tongGiaTriDonDat: {
+              $sum: {
+                $cond: [{ $ne: ["$trangThaiDonHang", "da-huy"] }, "$tongThanhToan", 0],
+              },
+            },
+          },
+        },
+      ]),
+      SanPham.aggregate([
+        {
+          $group: {
+            _id: null,
+            tongSanPham: { $sum: 1 },
+            sanPhamDangBan: { $sum: { $cond: [{ $eq: ["$trangThai", "dang-ban"] }, 1, 0] } },
+            sanPhamHetHang: { $sum: { $cond: [{ $eq: ["$trangThai", "het-hang"] }, 1, 0] } },
+          },
+        },
+      ]),
+      NguoiDung.aggregate([
+        {
+          $group: {
+            _id: null,
+            tongNguoiDung: { $sum: 1 },
+            tongKhachHang: { $sum: { $cond: [{ $eq: ["$vaiTro", "khach-hang"] }, 1, 0] } },
+          },
+        },
+      ]),
       DanhMuc.countDocuments(),
-      NguoiDung.countDocuments({ vaiTro: "khach-hang" }),
-      NguoiDung.countDocuments(),
       DonHang.find(locThoiGian)
         .populate("maNguoiDung", "hoTen email")
         .sort({ createdAt: -1 })
@@ -379,9 +377,34 @@ class ThongKeService {
         .sort({ daBan: -1 })
         .limit(5)
         .lean(),
+      this.xayDungDuLieuBieuDo({
+        dieuKien: locThoiGian,
+        loaiKhoang,
+        mocBatDau,
+        mocKetThuc,
+      }),
     ]);
 
-    // 4. Cơ cấu đầy đủ 6 trạng thái đơn hàng
+    const dhStats = donHangStatsArr[0] || {};
+    const spStats = sanPhamStatsArr[0] || {};
+    const ndStats = nguoiDungStatsArr[0] || {};
+
+    const tongDonHang = dhStats.tongDonHang || 0;
+    const donChoXacNhan = dhStats.donChoXacNhan || 0;
+    const donDaXacNhan = dhStats.donDaXacNhan || 0;
+    const donDangCheBien = dhStats.donDangCheBien || 0;
+    const donDangGiao = dhStats.donDangGiao || 0;
+    const donHoanTat = dhStats.donHoanTat || 0;
+    const donDaHuy = dhStats.donDaHuy || 0;
+    const tongDoanhThu = dhStats.tongDoanhThu || 0;
+    const tongGiaTriDonDat = dhStats.tongGiaTriDonDat || 0;
+
+    const tongSanPham = spStats.tongSanPham || 0;
+    const sanPhamDangBan = spStats.sanPhamDangBan || 0;
+    const sanPhamHetHang = spStats.sanPhamHetHang || 0;
+    const tongKhachHang = ndStats.tongKhachHang || 0;
+    const tongNguoiDung = ndStats.tongNguoiDung || 0;
+
     const donutLabels = [
       "Chờ xác nhận",
       "Đã nhận đơn",
@@ -400,14 +423,7 @@ class ThongKeService {
     ];
     const donutColors = ["#FFA726", "#29B6F6", "#AB47BC", "#1E88E5", "#66BB6A", "#EF5350"];
 
-    // 5. Dữ liệu biểu đồ động theo đúng bộ lọc thời gian
-    const { chartLabels, chartRevenue, chartOrderValue, chartOrders } =
-      await this.xayDungDuLieuBieuDo({
-        dieuKien: locThoiGian,
-        loaiKhoang,
-        mocBatDau,
-        mocKetThuc,
-      });
+    const { chartLabels, chartRevenue, chartOrderValue, chartOrders } = duLieuBieuDo;
 
     return {
       khoangThoiGian: tuNgay || denNgay ? "tuy-chinh" : khoangThoiGian,

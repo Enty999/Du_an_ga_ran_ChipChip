@@ -1,4 +1,4 @@
-// Service Bot Telegram ChipChip:
+﻿// Service Bot Telegram ChipChip:
 // 1. Thông báo realtime đơn hàng, thanh toán VietQR, cảnh báo tồn kho & duyệt đơn 1 chạm
 // 2. AI Chatbot 2 chiều tích hợp 9Router + MongoDB thật:
 //    - Chế độ Admin (TELEGRAM_CHAT_ID): Chat tự nhiên tra cứu DB, báo cáo, đề xuất CRUD kèm nút Xác nhận/Hủy
@@ -75,7 +75,7 @@ class TelegramService {
   }
 
   layWebsiteUrl() {
-    return (process.env.WEBSITE_URL || "https://chipchip.onrender.com").trim().replace(/\/+$/, "");
+    return (process.env.WEBSITE_URL || `http://localhost:${process.env.PORT || 3000}`).trim().replace(/\/+$/, "");
   }
 
   choPhepAiKhachHang() {

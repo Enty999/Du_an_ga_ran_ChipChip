@@ -215,6 +215,10 @@ class NguoiDungService {
   /**
    * Lấy chi tiết người dùng theo ID
    */
+  async timTheoEmail(email) {
+    return NguoiDung.findOne({ email: String(email).toLowerCase().trim() });
+  }
+
   async layTheoId(id) {
     return await NguoiDung.findById(id).select("-password").lean();
   }

@@ -37,6 +37,15 @@ const renderTrangChu = async (req, res) => {
   }
 };
 
+/**
+ * [GET] /gioi-thieu
+ * Trang giới thiệu thương hiệu ChipChip
+ */
+const renderGioiThieu = (req, res) => {
+  res.render("pages/gioi-thieu/gioi-thieu", { title: "Về ChipChip" });
+};
+
 module.exports = {
   renderTrangChu,
+  renderGioiThieu,
 };

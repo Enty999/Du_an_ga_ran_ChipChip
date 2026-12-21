@@ -1,13 +1,10 @@
 // Controller Auth (Quản lý xác thực người dùng và điều hướng giao diện)
 
-// Import model Người Dùng để thao tác với bảng/collection người dùng trong cơ sở dữ liệu
-const NguoiDung = require("../models/nguoi-dung.model");
+// Import service Xác Thực để thao tác dữ liệu người dùng và mã OTP
+const dichVuXacThuc = require("../services/xac-thuc.service");
 
 // Import thư viện jsonwebtoken dùng để tạo và xác thực JWT token
 const jwt = require("jsonwebtoken");
-
-// Import model MaOTP để thao tác với bảng/collection mã OTP trong cơ sở dữ liệu
-const MaOTP = require("../models/OTP.model");
 
 // Import service Email để gửi mã OTP
 const dichVuEmail = require("../services/email.service");
@@ -35,7 +32,7 @@ const xuLiDangKy = async (req, res) => {
     const hoTenSach = String(hoTen || "").trim();
 
     // Kiểm tra xem email này đã tồn tại trong cơ sở dữ liệu hay chưa
-    const nguoiDungHienCo = await NguoiDung.findOne({ email: emailSach });
+    const nguoiDungHienCo = await dichVuXacThuc.timNguoiDungTheoEmail(emailSach);
     if (nguoiDungHienCo) {
       // Nếu đã tồn tại tài khoản với email này trả lỗi
       return res.render("pages/auth/dang-ky", {
@@ -49,10 +46,10 @@ const xuLiDangKy = async (req, res) => {
     const maOTPMoi = taoMaOTP();
 
     // Xóa OTP cũ nếu đã gửi trước đó (dùng email đã chuẩn hóa)
-    await MaOTP.deleteMany({ email: emailSach });
+    await dichVuXacThuc.xoaOTPTheoEmail(emailSach);
 
     // Lưu thông tin người dùng tạm thời cùng mã OTP vào cơ sở dữ liệu
-    await MaOTP.create({
+    await dichVuXacThuc.taoOTP({
       email: emailSach,
       maOTP: maOTPMoi,
       hoTen: hoTenSach,
@@ -84,18 +81,7 @@ const xuLiDangNhap = async (req, res) => {
     const input = (email || "").trim().toLowerCase();
 
     // Tìm kiếm tài khoản linh hoạt: theo email, hoặc nếu nhập "admin" thì tìm tài khoản quản trị
-    let timNguoiDung = await NguoiDung.findOne({
-      $or: [
-        { email: input },
-        ...(input === "admin"
-          ? [
-              { email: "admin@chipchip.vn" },
-              { email: "admin@gmail.com" },
-              { vaiTro: "admin" },
-            ]
-          : []),
-      ],
-    });
+    let timNguoiDung = await dichVuXacThuc.timNguoiDungDangNhap(input);
 
     if (!timNguoiDung) {
       return res.render("pages/auth/dang-nhap", {
@@ -159,7 +145,7 @@ const xuLiXacNhanOTP = async (req, res) => {
     const maOTPSach = String(req.body.maOTP || "").trim();
 
     // Tìm mã OTP trong database theo email đã chuẩn hóa
-    const maOTPStored = await MaOTP.findOne({ email: emailSach, maOTP: maOTPSach });
+    const maOTPStored = await dichVuXacThuc.timOTP(emailSach, maOTPSach);
     // Nếu không tìm thấy mã OTP
     if (!maOTPStored) {
       return res.render("pages/auth/xac-nhan-otp", {
@@ -170,22 +156,14 @@ const xuLiXacNhanOTP = async (req, res) => {
     }
 
     // Kiểm tra tránh trường hợp tạo trùng nếu người dùng bấm gửi 2 lần liên tiếp
-    const daTonTai = await NguoiDung.findOne({ email: emailSach });
+    const daTonTai = await dichVuXacThuc.timNguoiDungTheoEmail(emailSach);
     if (!daTonTai) {
       // Tạo tài khoản chính thức qua Mongoose Model chuẩn (áp dụng đầy đủ schema defaults & chuẩn hóa; pre-save tự bỏ qua băm kép)
-      const nguoiDungMoi = new NguoiDung({
-        hoTen: maOTPStored.hoTen,
-        email: emailSach,
-        password: maOTPStored.password,
-        vaiTro: "khach-hang",
-        trangThai: "hoat-dong",
-      });
-      nguoiDungMoi.$locals.passwordDaBam = true;
-      await nguoiDungMoi.save();
+      await dichVuXacThuc.taoNguoiDungTuOTP(maOTPStored, emailSach);
     }
 
     // Xóa bản ghi OTP sau khi sử dụng thành công
-    await MaOTP.deleteMany({ email: emailSach });
+    await dichVuXacThuc.xoaOTPTheoEmail(emailSach);
     // Chuyển hướng sang trang đăng nhập thành công
     res.redirect("/auth/dang-nhap");
   } catch (error) {
@@ -329,7 +307,7 @@ const xuLiCallbackGoogle = async (req, res) => {
     }
 
     const emailClean = String(profile.email).trim().toLowerCase();
-    let nguoiDung = await NguoiDung.findOne({ email: emailClean });
+    let nguoiDung = await dichVuXacThuc.timNguoiDungTheoEmail(emailClean);
 
     if (nguoiDung) {
       if (nguoiDung.trangThai === "khoa") {
@@ -348,9 +326,9 @@ const xuLiCallbackGoogle = async (req, res) => {
         nguoiDung.anhDaiDien = String(profile.picture);
         canLuu = true;
       }
-      if (canLuu) await nguoiDung.save();
+      if (canLuu) await dichVuXacThuc.luuNguoiDung(nguoiDung);
     } else {
-      nguoiDung = await NguoiDung.create({
+      nguoiDung = await dichVuXacThuc.taoNguoiDung({
         hoTen: String(profile.name || emailClean.split("@")[0]).trim(),
         email: emailClean,
         password: crypto.randomBytes(24).toString("hex"),
@@ -397,7 +375,7 @@ const xuLiQuenMatKhau = async (req, res) => {
     const emailClean = (email || "").trim().toLowerCase();
 
     // 1. Kiểm tra tài khoản có tồn tại không
-    const nguoiDung = await NguoiDung.findOne({ email: emailClean });
+    const nguoiDung = await dichVuXacThuc.timNguoiDungTheoEmail(emailClean);
     if (!nguoiDung) {
       return res.render("pages/auth/quen-mat-khau", {
         title: "Quên mật khẩu",
@@ -423,7 +401,7 @@ const xuLiQuenMatKhau = async (req, res) => {
     // 4. Lưu mã OTP đã băm + thời gian hết hạn (5 phút) vào tài khoản User
     nguoiDung.resetPasswordOTP = hashedOTP;
     nguoiDung.resetPasswordExpires = new Date(Date.now() + 5 * 60 * 1000);
-    await nguoiDung.save();
+    await dichVuXacThuc.luuNguoiDung(nguoiDung);
 
     // 5. Gửi email chứa mã OTP gốc cho người dùng
     await dichVuEmail.guiEmailQuenMatKhau(emailClean, maOTP);
@@ -475,10 +453,7 @@ const xuLiDatLaiMatKhau = async (req, res) => {
     }
 
     // 2. Tìm người dùng có OTP còn hiệu lực (chưa quá 5 phút)
-    const nguoiDung = await NguoiDung.findOne({
-      email: emailClean,
-      resetPasswordExpires: { $gt: Date.now() },
-    });
+    const nguoiDung = await dichVuXacThuc.timNguoiDungOTPConHan(emailClean);
 
     if (!nguoiDung || !nguoiDung.resetPasswordOTP) {
       return res.render("pages/auth/dat-lai-mat-khau", {
@@ -512,7 +487,7 @@ const xuLiDatLaiMatKhau = async (req, res) => {
     nguoiDung.password = password;
     nguoiDung.resetPasswordOTP = null;
     nguoiDung.resetPasswordExpires = null;
-    await nguoiDung.save();
+    await dichVuXacThuc.luuNguoiDung(nguoiDung);
 
     // 5. Chuyển về trang đăng nhập kèm cờ thông báo thành công
     res.redirect("/auth/dang-nhap?doiMatKhau=thanhcong");

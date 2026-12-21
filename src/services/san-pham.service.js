@@ -379,6 +379,42 @@ class SanPhamService {
       { returnDocument: "after" }
     );
   }
+
+  /**
+   * Lấy tồn kho thực tế của danh sách món theo mảng ID (dùng đồng bộ giỏ hàng Client)
+   */
+  async layTonKhoTheoIds(rawIds = []) {
+    if (!Array.isArray(rawIds) || rawIds.length === 0) return {};
+    const dsSanPham = await SanPham.find({ _id: { $in: rawIds } })
+      .select("_id soLuongTon trangThai")
+      .lean();
+    const tonKho = {};
+    dsSanPham.forEach((sp) => {
+      tonKho[String(sp._id)] = sp.trangThai === "dang-ban" ? Number(sp.soLuongTon) || 0 : 0;
+    });
+    return tonKho;
+  }
+
+  /**
+   * Lấy chi tiết món ăn đang bán theo slug và 3 món gợi ý ngẫu nhiên cùng thuộc danh mục đang mở
+   */
+  async layChiTietTheoSlug(slug, dsIdDanhMucHienThi = []) {
+    const sanPham = await SanPham.findOne({ slug, trangThai: "dang-ban" }).populate("maDanhMuc");
+    if (!sanPham || (sanPham.maDanhMuc && sanPham.maDanhMuc.trangThai === "an")) {
+      return null;
+    }
+    const monGoiY = await SanPham.aggregate([
+      {
+        $match: {
+          _id: { $ne: sanPham._id },
+          trangThai: "dang-ban",
+          maDanhMuc: { $in: dsIdDanhMucHienThi },
+        },
+      },
+      { $sample: { size: 3 } },
+    ]);
+    return { sanPham, monGoiY };
+  }
 }
 
 module.exports = new SanPhamService();
