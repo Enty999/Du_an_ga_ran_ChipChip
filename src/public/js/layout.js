@@ -590,14 +590,14 @@ function tinhTongSoLuongSanPham(cart, productId, excludeIndex = -1) {
 function capNhatBadgeGioHang() {
   try {
     const cart = docGioHang();
-    const tongSoLuong = cart.reduce((tong, item) => tong + (Number(item.soLuong) || 0), 0);
+    const tongSoMon = cart.length;
     const badge = document.getElementById("cart-badge");
     if (badge) {
-      badge.textContent = tongSoLuong;
+      badge.textContent = tongSoMon;
     }
     const badgeMobile = document.getElementById("cart-badge-mobile");
     if (badgeMobile) {
-      badgeMobile.textContent = tongSoLuong;
+      badgeMobile.textContent = tongSoMon;
     }
   } catch (err) {
     console.error("Lỗi đọc giỏ hàng từ localStorage:", err);
@@ -630,8 +630,8 @@ function hienThiGioHangDrawer() {
 
   if (!itemsList) return;
 
-  const tongSoLuong = cart.reduce((sum, item) => sum + (Number(item.soLuong) || 0), 0);
-  if (drawerCount) drawerCount.textContent = `${tongSoLuong} món`;
+  const tongSoMon = cart.length;
+  if (drawerCount) drawerCount.textContent = `${tongSoMon} món`;
 
   // Giỏ hàng trống
   if (cart.length === 0) {
@@ -660,7 +660,7 @@ function hienThiGioHangDrawer() {
 
     if (isSelected) {
       tongTien += thanhTien;
-      soMonDaChon += soLuong;
+      soMonDaChon += 1;
     } else {
       tatCaDaChon = false;
     }
