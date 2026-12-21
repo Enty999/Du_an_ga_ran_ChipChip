@@ -2750,40 +2750,8 @@ select.form-control-custom option:disabled {
 }
 
 /* ==========================================================================
-   TRANG QUẢN LÝ NGƯỜI DÙNG: CỘT ĐƠN ĐÃ MUA & THANH LỌC / SẮP XẾP THÔNG MINH
+   TRANG QUẢN LÝ NGƯỜI DÙNG: CỘT ĐƠN ĐÃ MUA & HUY CHƯƠNG XẾP HẠNG
    ========================================================================== */
-.user-order-quickbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px dashed #E2D7CC;
-}
-
-.user-order-chips {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.user-order-sort-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.user-order-sort-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: #7B6E6D;
-  white-space: nowrap;
-}
-
 .user-order-cell {
   display: inline-flex;
   flex-direction: column;
@@ -2849,14 +2817,4 @@ a.user-order-pill:hover {
   justify-content: center;
   font-size: 15px;
   line-height: 1;
-}
-
-@media (max-width: 768px) {
-  .user-order-quickbar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .user-order-sort-group {
-    justify-content: space-between;
-  }
 }
